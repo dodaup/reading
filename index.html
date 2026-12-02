@@ -284,7 +284,7 @@ const fmtMin=m=>{m=Math.round(+m||0);const h=Math.floor(m/60),r=m%60;return h?`$
 const num=n=>(+n||0).toLocaleString('ko-KR');
 const fmtHM=m=>{m=Math.round(+m||0);const h=Math.floor(m/60),r=m%60;return h?`${h}h${r?' '+r+'m':''}`:`${r}m`};
 const GRADES=['7세','초1','초2','초3','초4','초5','초6','중1','중2','중3','고1','고2','고3'];
-const schoolYear=s=>{const y=+s.slice(0,4),m=+s.slice(5,7);return m>=3?y:y-1};
+const schoolYear=s=>+s.slice(0,4);
 const pctOf=(a,t)=>t>0?Math.round(a/t*100):0;
 
 /* ---------- 저장 ---------- */
@@ -369,14 +369,14 @@ function vHome(){const k=kid(),t=today(),d=new Date(),st=stats([k],t,t),G=goals(
  return`<section>
  <div class="hello"><div><h1>${kidLabel(k)}</h1><p>${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일</p></div><button class="btn sm" data-a="new" style="flex:none">+ 새 기록</button></div>
  ${needBackup?`<div class="banner"><span>기록은 이 기기에만 저장돼요. 일주일에 한 번은 백업해 두세요.</span><button class="btn" data-a="export">지금 백업</button></div>`:''}
- <div class="tiles">${CATS.map(c=>{const x=st[c.k],g=G[c.k],p=pctOf(x.min,g);return`<button class="tile" style="--c:${c.c}" data-a="new" data-cat="${c.k}"><span class="n"><span class="nm">${c.n}</span>${g?`<b class="${p>=100?'ok':''}">${p}%</b>`:''}</span><span class="v"><span class="td">오늘</span>${fmtHM(x.min)}${c.count?` <small>${num(x.pages)}쪽</small>`:(x.titles.size?` <small>${x.titles.size}편</small>`:'')}</span><span class="s">${g?`목표 ${fmtHM(g)}`:'목표 미설정'}</span><i class="gb" style="width:${Math.min(100,p)}%"></i></button>`}).join('')}</div>
+ <div class="tiles">${CATS.map(c=>{const x=st[c.k],g=G[c.k],p=pctOf(x.min,g);return`<button class="tile" style="--c:${c.c}" data-a="new" data-cat="${c.k}"><span class="n"><span class="nm">${c.n}</span>${g?`<b class="${p>=100?'ok':''}">${p}%</b>`:''}</span><span class="v">${fmtHM(x.min)}</span><span class="s">${g?`목표 ${fmtHM(g)}`:'목표 미설정'}</span><i class="gb" style="width:${Math.min(100,p)}%"></i></button>`}).join('')}</div>
  ${engLine(st,G)}
  <div class="grid2" style="margin-top:0">
   <div class="card"><div class="ch"><h2>오늘 기록</h2><span class="mut">총 ${fmtHM(logs.reduce((a,x)=>a+(+x.l.min||0),0))}</span></div>${dayGroups([k],t,false)}</div>
   <div class="card"><div class="ch"><h2>진행 중</h2><a class="lnk" href="#list">전체 목록</a></div>${active.length?active.map(entryRow).join(''):'<p class="empty">아직 기록이 없어요. 위 칸을 눌러 첫 기록을 남겨 보세요.</p>'}</div>
  </div></section>`}
 function engLine(st,G){const ec=CATS.filter(c=>c.lang==='en'||c.type==='video');const m=ec.reduce((a,c)=>a+st[c.k].min,0),g=ec.reduce((a,c)=>a+G[c.k],0),p=pctOf(m,g);
- return`<div class="card engt"><div class="et"><span class="en">영어 3종<small>(흘듣+집듣+영책) · 오늘</small></span><b class="ev">${fmtHM(m)}</b><span class="eg ${g&&p>=100?'ok':''}">${g?`목표 ${fmtHM(g)}<br>${p}%`:'목표 미설정'}</span></div>${g?`<div class="tr" style="--c:var(--pri);margin-top:8px;height:10px"><i style="width:${Math.min(100,p)}%"></i></div>`:''}</div>`}
+ return`<div class="card engt"><div class="et"><span class="en">영어 3종</span><b class="ev">${fmtHM(m)}</b><span class="eg ${g&&p>=100?'ok':''}">${g?`목표 ${fmtHM(g)}<br>${p}%`:'목표 미설정'}</span></div>${g?`<div class="tr" style="--c:var(--pri);margin-top:8px;height:10px"><i style="width:${Math.min(100,p)}%"></i></div>`:''}</div>`}
 function dayGroups(kids,d,showGoal){const G=goals(kids);const out=[];
  for(const c of CATS){const rows=new Map();let m=0,p=0;
   for(const e of D.entries){if(!kids.includes(e.kid)||e.cat!==c.k)continue;for(const l of e.logs){if(l.date!==d)continue;m+=+l.min||0;p+=+l.pages||0;const r=rows.get(e.id)||{e,m:0,p:0};r.m+=+l.min||0;r.p+=+l.pages||0;rows.set(e.id,r)}}
@@ -412,7 +412,7 @@ function daySummary(kids,d){const st=stats(kids,d,d),G=goals(kids),dd=pd(d);cons
  return`<div class="card mt"><div class="ch"><h2>${dd.getMonth()+1}월 ${dd.getDate()}일 (${WD[dd.getDay()]}) 기록</h2><span class="mut">총 ${fmtHM(tot)}</span></div>
  <p class="mut" style="margin:-4px 0 8px;font-size:14px">영어 3종 <b style="color:var(--ink)">${fmtHM(eng)}</b> · 한책 <b style="color:var(--ink)">${fmtHM(st.kor.min)}</b></p>
  ${dayGroups(kids,d,true)}
- ${done.length?`<p style="margin:12px 0 8px"><b>완독</b> ${done.map(e=>esc(tt(e).title)).join(', ')}</p>`:''}
+ 
  <button class="btn ghost" data-a="newday" data-d="${d}">+ 이 날짜로 기록 추가</button></div>`}
 
 /* ---------- 화면: 책장 ---------- */
@@ -442,11 +442,11 @@ function vList(){const k=kid(),m=UI.listMonth,first=pd(m+'-01'),st=m+'-01',en=ym
  const secs=CATS.map(c=>{const es=D.entries.filter(x=>x.kid===k&&x.cat===c.k&&inM(x)).sort((a,b)=>lastIn(b).localeCompare(lastIn(a)));if(!es.length)return'';
   const done=es.filter(x=>x.status==='done'&&x.doneAt>=st&&x.doneAt<=en).length;
   const op=!!(UI.listOpen||{})[c.k],nb=new Set(es.map(x=>x.titleId)).size;
-  return`<div class="card mt"><button class="lhead" data-a="ltog" data-v="${c.k}" aria-expanded="${op}"><span class="ct" style="--c:${c.c};color:var(--ink);font-size:17px;font-weight:700">${c.n}</span><span class="lcnt">${c.type==='video'?`${nb}편`:`읽은 책 ${nb}권${c.count?` · 완독 ${done}권`:''}`}</span><span class="chev" aria-hidden="true">${op?'▲':'▼'}</span></button>${op?`<div class="covers" style="margin-top:12px">${es.map(x=>{const t=tt(x),u=safeUrl(t.cover),d=x.status==='done'&&x.doneAt>=st&&x.doneAt<=en;return`<div class="cv" title="${esc(t.title)}" role="img" aria-label="${esc(t.title)}">${u?`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="cvph" style="background:${c.c}">${esc(t.title)}</span>`}${d?'<i class="cvd">완독</i>':''}</div>`}).join('')}</div>`:''}</div>`}).join('');
+  return`<div class="card mt"><button class="lhead" data-a="ltog" data-v="${c.k}" aria-expanded="${op}"><span class="ct" style="--c:${c.c};color:var(--ink);font-size:17px;font-weight:700">${c.n}</span><span class="lcnt">${c.type==='video'?`${nb}편`:`${done}권`}</span><span class="chev" aria-hidden="true">${op?'▲':'▼'}</span></button>${op?`<div class="covers" style="margin-top:12px">${es.map(x=>{const t=tt(x),u=safeUrl(t.cover),d=x.status==='done'&&x.doneAt>=st&&x.doneAt<=en;return`<div class="cv" title="${esc(t.title)}" role="img" aria-label="${esc(t.title)}">${u?`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="cvph" style="background:${c.c}">${esc(t.title)}</span>`}${d?'<i class="cvd">완독</i>':''}</div>`}).join('')}</div>`:''}</div>`}).join('');
  return`<section><div class="ph"><h1>${kidLabel(k)}의 목록</h1><button class="btn sm" data-a="new">+ 새 기록</button></div>
  <div class="pnav"><button class="arr" data-a="lmove" data-n="-1" aria-label="이전 달">‹</button><b>${first.getFullYear()}년 ${first.getMonth()+1}월</b><button class="arr" data-a="lmove" data-n="1" aria-label="다음 달">›</button><button class="btn ghost" data-a="lthis">이번 달</button></div>
  ${secs||'<p class="empty">이 달에는 기록이 없어요.</p>'}
- <p class="help" style="margin-top:12px">영역 이름을 누르면 그 달 표지가 펼쳐져요. 초록 ‘완독’ 표시는 이 달에 다 읽은 책이에요.</p></section>`}
+ <p class="help" style="margin-top:12px">권수는 그 달 완독한 책 수예요. 영역 이름을 누르면 그 달 읽은 책 표지가 펼쳐지고, 초록 ‘완독’ 표시는 그 달에 다 읽은 책이에요.</p></section>`}
 function listRows(){const k=kid(),q=UI.q.trim().toLowerCase();
  const rows=D.entries.filter(e=>e.kid===k&&(UI.cat==='all'||e.cat===UI.cat)&&(UI.st==='all'||(UI.st==='done'?e.status==='done':(CAT[e.cat].count&&e.status!=='done')))&&(!q||((tt(e).title||'')+' '+(tt(e).author||'')).toLowerCase().includes(q))).sort((a,b)=>lastDate(b).localeCompare(lastDate(a))||(b.updated||0)-(a.updated||0));
  return rows.length?rows.map(entryRow).join(''):`<p class="empty">${D.entries.some(e=>e.kid===k)?'조건에 맞는 기록이 없어요.':'아직 기록이 없어요.'}</p>`}
@@ -459,7 +459,7 @@ const rowName=r=>r.n||CAT[r.k].n,rowColor=r=>r.sum?'var(--ink)':CAT[r.k].c;
 const rowVal=(st,r)=>r.sum?r.sum.reduce((a,k)=>a+st[k].min,0):st[r.k].min;
 const rowGoal=(G,r)=>r.sum?r.sum.reduce((a,k)=>a+G[k],0):G[r.k];
 function monthNav(m){const f=pd(m+'-01');return`<div class="pnav"><button class="arr" data-a="smon" data-n="-1" aria-label="이전 달">‹</button><b>${f.getFullYear()}년 ${f.getMonth()+1}월</b><button class="arr" data-a="smon" data-n="1" aria-label="다음 달">›</button><button class="btn ghost" data-a="smon" data-n="0">이번 달</button></div>`}
-function yearNav(k,sy){const g=gradeOf(k,sy+'-03-01');return`<div class="pnav"><button class="arr" data-a="syr" data-n="-1" aria-label="이전 학년">‹</button><b>${sy}년${g?` (${g})`:''}<small style="display:block;font-size:13px;font-weight:400;color:var(--mut)">${sy}.3 ~ ${sy+1}.2</small></b><button class="arr" data-a="syr" data-n="1" aria-label="다음 학년">›</button><button class="btn ghost" data-a="syr" data-n="0">올해</button></div>`}
+function yearNav(k,sy){const g=gradeOf(k,sy+'-01-01');return`<div class="pnav"><button class="arr" data-a="syr" data-n="-1" aria-label="이전 학년">‹</button><b>${sy}년${g?` (${g})`:''}<small style="display:block;font-size:13px;font-weight:400;color:var(--mut)">${sy}.1 ~ ${sy}.12</small></b><button class="arr" data-a="syr" data-n="1" aria-label="다음 학년">›</button><button class="btn ghost" data-a="syr" data-n="0">올해</button></div>`}
 function vStats(){const k=D.settings.kids.some(x=>x.id===UI.statKid)?UI.statKid:kid();
  const tabs=[['goal','목표 대비'],['days','학습일'],['avg','일평균'],['area','영역별']];
  const body=({goal:stGoal,days:stDays,avg:stAvg,area:stArea}[UI.stTab]||stGoal)(k);
@@ -467,17 +467,17 @@ function vStats(){const k=D.settings.kids.some(x=>x.id===UI.statKid)?UI.statKid:
  <div class="seg">${D.settings.kids.map(x=>`<button data-a="skid" data-v="${esc(x.id)}" aria-pressed="${x.id===k}">${esc(x.name)}</button>`).join('')}</div>
  <div class="seg">${tabs.map(([v,n])=>`<button data-a="stab" data-v="${v}" aria-pressed="${(UI.stTab||'goal')===v}">${n}</button>`).join('')}</div>
  ${body}</section>`}
-function goalCard(k,title,sub,s,e){const days=elapsed(s,e),st=stats([k],s,e),G=goals([k]);
+function goalCard(k,title,sub,s,e){const days=dayDiff(s,e)+1,st=stats([k],s,e),G=goals([k]);
  const rows=ROWS.map(r=>{const a=rowVal(st,r),g=rowGoal(G,r)*days,p=pctOf(a,g);return`<div class="gr ${g&&p>=100?'ok':''}" style="--c:${rowColor(r)}"><div class="gt"><b>${rowName(r)}</b><span class="r">${fmtHM(a)} / ${g?fmtHM(g):'목표 없음'}</span><span class="p">${g?p+'%':'–'}</span></div><div class="tr"><i style="width:${Math.min(100,p)}%"></i></div></div>`}).join('');
- return`<div class="card mt"><div class="ch"><h2>${title}</h2><span class="mut" style="font-size:14px">${sub}${days?` · ${days}일`:''}</span></div>${days?rows:'<p class="empty">아직 오지 않은 기간이에요.</p>'}</div>`}
-function stGoal(k){const m=UI.stMonth,{s,e}=monthRange(m),f=pd(s);const weeks=[];let d=s,i=1;
- while(d<=e){const dow=(pd(d).getDay()+6)%7;let we=addDays(d,6-dow);if(we>e)we=e;weeks.push({s:d,e:we,i});d=addDays(we,1);i++}
+ return`<div class="card mt"><div class="ch"><h2>${title}</h2><span class="mut" style="font-size:14px">${sub}${s>today()?' · 예정':''}</span></div>${rows}</div>`}
+function stGoal(k){const m=UI.stMonth,{s,e}=monthRange(m),f=pd(s);const weeks=[];let d=addDays(s,-((pd(s).getDay()+6)%7)),i=1;
+ while(d<=e){weeks.push({s:d,e:addDays(d,6),i});d=addDays(d,7);i++}
  const md=x=>{const z=pd(x);return`${z.getMonth()+1}/${z.getDate()}(${WD[z.getDay()]})`};
  const hasG=Object.values(goals([k])).some(v=>v);
  return monthNav(m)+(hasG?'':'<p class="help">설정(오른쪽 위 톱니바퀴)에서 하루 목표 시간을 넣으면 달성률이 나와요.</p>')
   +goalCard(k,`${f.getMonth()+1}월 전체`,`${md(s)}~${md(e)}`,s,e)
   +weeks.map(w=>goalCard(k,`${w.i}주차`,`${md(w.s)}~${md(w.e)}`,w.s,w.e)).join('')
-  +'<p class="help" style="margin-top:10px">목표 시간 = 하루 목표 × 날짜 수 (진행 중인 기간은 오늘까지)</p>'}
+  +'<p class="help" style="margin-top:10px">주 목표 = 하루 목표 × 7일 (월~일), 월 목표 = 하루 목표 × 그 달 날짜 수</p>'}
 function activeDays(k,cat,s,e){const set=new Set();for(const en of D.entries){if(en.kid!==k||en.cat!==cat)continue;for(const l of en.logs)if(l.date>=s&&l.date<=e&&((+l.min||0)>0||(+l.pages||0)>0))set.add(l.date)}
  if(TIMEDAY(cat)){const dk=(D.daily||{})[k]||{};for(const d in dk)if(d>=s&&d<=e&&dk[d]&&dk[d][cat]&&+dk[d][cat].m>0)set.add(d)}return set}
 function stDays(k){const m=UI.stMonth,{s,e}=monthRange(m),days=elapsed(s,e),t=today(),end=e<t?e:t;
@@ -487,33 +487,41 @@ function stDays(k){const m=UI.stMonth,{s,e}=monthRange(m),days=elapsed(s,e),t=to
  return monthNav(m)+`<div class="card mt"><div class="ch"><h2>월간 학습일</h2><span class="mut" style="font-size:14px">${days}일 중${e>t?' (오늘까지)':''}</span></div>
  <div class="vb">${cols.map(x=>`<div class="vbc"><b>${x.n}일</b><div class="vbb" title="${x.c.n}: 한 날 ${x.n}일, 안 한 날 ${x.no}일"><i style="--c:${x.c.c};height:${x.n/days*100}%"></i></div><span class="vbn">${x.c.s}</span><small>안 한 날 ${x.no}일</small></div>`).join('')}</div>
  <p class="help" style="margin-top:12px">하나라도 한 날 <b>${any.size}일</b> · 아무것도 안 한 날 ${days-any.size}일</p></div>`}
-function stAvg(k){const sy=UI.stYear;const ms=Array.from({length:12},(_,i)=>{const y=i<10?sy:sy+1,mo=(i+2)%12+1,m=y+'-'+pad(mo),r=monthRange(m);return{mo,...r,days:elapsed(r.s,r.e)}});
+function stAvg(k){const sy=UI.stYear;const ms=Array.from({length:12},(_,i)=>{const y=sy,mo=i+1,m=y+'-'+pad(mo),r=monthRange(m);return{mo,...r,days:elapsed(r.s,r.e)}});
  const per=ms.map(x=>x.days?stats([k],x.s,x.e):null);const tdays=ms.reduce((a,x)=>a+x.days,0);
  const tot=tdays?stats([k],ms[0].s,ms[11].e):null;
  const cell=(st,r,d)=>st&&d?fmtHM(rowVal(st,r)/d):'–';
- return yearNav(k,sy)+`<div class="card mt"><div class="ch"><h2>월별 일평균</h2></div><div class="scroll"><table class="avg"><thead><tr><th></th>${ms.map(x=>`<th>${x.mo}월</th>`).join('')}<th>Total</th></tr></thead><tbody>
+ return yearNav(k,sy)+`<div class="card mt"><div class="ch"><h2>월별 일평균</h2></div><div class="scroll yt"><table class="avg"><thead><tr><th></th>${ms.map(x=>`<th>${x.mo}월</th>`).join('')}<th>Total</th></tr></thead><tbody>
  ${ROWS.map(r=>`<tr class="${r.sum?'sumr':''}"><td><span class="ct" style="--c:${rowColor(r)};color:var(--ink)">${r.sum?'영어 Total':CAT[r.k].s}</span></td>${ms.map((x,i)=>`<td>${cell(per[i],r,x.days)}</td>`).join('')}<td class="tot">${cell(tot,r,tdays)}</td></tr>`).join('')}
  </tbody></table></div><p class="help" style="margin-top:10px">칸 = 그 달 총 시간 ÷ 그 달 날짜 수 (진행 중인 달은 오늘까지). 영어 Total = 흘듣+집듣+영책</p></div>`}
-function stArea(k){const cat=['jip','eng','kor'].includes(UI.arCat)?UI.arCat:'eng',c=CAT[cat],per=UI.arPer==='year'?'year':'month';
- let s,e,nav;if(per==='year'){const sy=UI.stYear;s=sy+'-03-01';e=ymd(new Date(sy+1,2,0));nav=yearNav(k,sy)}else{({s,e}=monthRange(UI.stMonth));nav=monthNav(UI.stMonth)}
- const items={};
- for(const en of D.entries){if(en.kid!==k||en.cat!==cat)continue;let p=0,act=false;for(const l of en.logs)if(l.date>=s&&l.date<=e){p+=+l.pages||0;act=true}const dn=en.status==='done'&&en.doneAt>=s&&en.doneAt<=e;if(!act&&!dn)continue;
-  const it=items[en.titleId]||(items[en.titleId]={t:tt(en),p:0,d:0});it.p+=p;if(dn)it.d++}
- const list=Object.values(items),tp=list.reduce((a,x)=>a+x.p,0),td=list.reduce((a,x)=>a+x.d,0);
- const group=(name,keyOf,order)=>{const o={};for(const x of list){const key=keyOf(x.t)||'미분류';const q=o[key]||(o[key]={p:0,b:0,d:0});q.p+=x.p;q.b++;q.d+=x.d}
-  const keys=[...order,...Object.keys(o).filter(x=>!order.includes(x))];const mx=Math.max(1,...Object.values(o).map(v=>v.p));
-  return`<div class="card mt"><h2>${name}</h2>${keys.filter(x=>o[x]||order.includes(x)&&x!=='미분류'&&x!=='미입력').map(x=>{const v=o[x]||{p:0,b:0,d:0};return`<div class="hb hb2" style="--c:${c.c}"><span>${esc(x)}</span><div class="tr"><i style="width:${v.p/mx*100}%"></i></div><span class="r">${num(v.p)}쪽 · ${v.b}권${v.d?` · 완독 ${v.d}`:''}</span></div>`}).join('')}</div>`};
- const lang=c.lang;
+function stArea(k){const cat=['jip','eng','kor'].includes(UI.arCat)?UI.arCat:'eng',c=CAT[cat],per=UI.arPer==='year'?'year':'month',lang=c.lang,unit=UI.arUnit==='p'?'p':'b';
+ let s,e,nav;if(per==='year'){const sy=UI.stYear;s=sy+'-01-01';e=sy+'-12-31';nav=yearNav(k,sy)}else{({s,e}=monthRange(UI.stMonth));nav=monthNav(UI.stMonth)}
+ const ens=D.entries.filter(en=>en.kid===k&&en.cat===cat);
+ const agg=(s,e)=>{const items={};for(const en of ens){let p=0,act=false;for(const l of en.logs)if(l.date>=s&&l.date<=e){p+=+l.pages||0;act=true}const dn=en.status==='done'&&en.doneAt>=s&&en.doneAt<=e;if(!act&&!dn)continue;const it=items[en.titleId]||(items[en.titleId]={t:tt(en),p:0,d:0});it.p+=p;if(dn)it.d++}return Object.values(items)};
+ const list=agg(s,e),tp=list.reduce((a,x)=>a+x.p,0),td=list.reduce((a,x)=>a+x.d,0);
+ const groups=[['영역별',t=>t.area,[...AREA[lang]],'미분류']];if(lang==='en')groups.push(['종류별',t=>t.kind,[...KINDS],'미분류'],['렉사일별',t=>lexBand(t.lexile),[...LEXB],'미입력']);
+ const bucket=(arr,keyOf,none)=>{const o={};for(const x of arr){const key=keyOf(x.t)||none;const q=o[key]||(o[key]={p:0,d:0});q.p+=x.p;q.d+=x.d}return o};
+ const bars=([name,keyOf,order,none])=>{const o=bucket(list,keyOf,none);const keys=[...order,...Object.keys(o).filter(x=>!order.includes(x))];const mx=Math.max(1,...Object.values(o).map(v=>v.p));
+  return`<div class="card mt"><h2>${name}</h2>${keys.map(x=>{const v=o[x]||{p:0,d:0};return`<div class="hb hb2" style="--c:${c.c}"><span>${esc(x)}</span><div class="tr"><i style="width:${v.p/mx*100}%"></i></div><span class="r">${num(v.p)}쪽 · ${v.d}권</span></div>`}).join('')}</div>`};
+ const sy=UI.stYear,months=Array.from({length:12},(_,i)=>{const r=monthRange(sy+'-'+pad(i+1));return{mo:i+1,...r,list:agg(r.s,r.e)}}),yl=agg(sy+'-01-01',sy+'-12-31');
+ const val=v=>v?(unit==='b'?v.d:v.p):0,show=n=>n?num(n):'·';
+ const table=([name,keyOf,order,none])=>{const per=months.map(m=>bucket(m.list,keyOf,none)),tot=bucket(yl,keyOf,none);const keys=[...order,...Object.keys(tot).filter(x=>!order.includes(x))];
+  const row=(lab,f,cls)=>`<tr class="${cls||''}"><td>${lab}</td>${per.map(o=>`<td>${show(f(o))}</td>`).join('')}<td class="tot">${show(f(tot))}</td></tr>`;
+  const sum=o=>Object.values(o).reduce((a,v)=>a+val(v),0);
+  return`<h3 style="font-size:15px;margin:14px 0 6px">${name}</h3><div class="scroll yt"><table class="avg"><thead><tr><th></th>${months.map(m=>`<th>${m.mo}월</th>`).join('')}<th>Total</th></tr></thead><tbody>${keys.map(x=>row(esc(x),o=>val(o[x]))).join('')}${row('합계',sum,'sumr')}</tbody></table></div>`};
  return`<div class="seg">${['jip','eng','kor'].map(x=>`<button data-a="arcat" data-v="${x}" aria-pressed="${cat===x}">${CAT[x].n}</button>`).join('')}</div>
- <div class="seg">${[['month','월'],['year','학년']].map(([v,n])=>`<button data-a="arper" data-v="${v}" aria-pressed="${per===v}">${n}</button>`).join('')}</div>${nav}
- <p class="mut" style="margin:0 0 4px">${c.n} · 읽은 책 <b style="color:var(--ink)">${list.length}권</b> · 완독 <b style="color:var(--ink)">${td}권</b> · <b style="color:var(--ink)">${num(tp)}쪽</b></p>
- ${list.length?group('영역별',t=>t.area,[...AREA[lang],'미분류'])+(lang==='en'?group('종류별',t=>t.kind,[...KINDS,'미분류'])+group('렉사일별',t=>lexBand(t.lexile)||'미입력',[...LEXB,'미입력']):''):'<p class="empty">이 기간에 읽은 책이 없어요.</p>'}`}
+ <div class="seg">${[['month','월'],['year','연간']].map(([v,n])=>`<button data-a="arper" data-v="${v}" aria-pressed="${per===v}">${n}</button>`).join('')}</div>${nav}
+ <p class="mut" style="margin:0 0 4px">${c.n} · 완독 <b style="color:var(--ink)">${td}권</b> · <b style="color:var(--ink)">${num(tp)}쪽</b></p>
+ ${list.length?groups.map(bars).join(''):'<p class="empty">이 기간에 읽은 책이 없어요.</p>'}
+ <div class="card mt"><div class="ch"><h2>${sy}년${gradeOf(k,sy+'-01-01')?` (${gradeOf(k,sy+'-01-01')})`:''} 월별 · Total</h2><div class="seg" style="min-width:150px">${[['b','권수'],['p','쪽수']].map(([v,n])=>`<button data-a="arunit" data-v="${v}" aria-pressed="${unit===v}">${n}</button>`).join('')}</div></div>
+ ${per==='month'?`<div class="row" style="justify-content:flex-end;margin-top:-4px"><button class="lnk" data-a="syr" data-n="-1">‹ 이전 해</button><button class="lnk" data-a="syr" data-n="1">다음 해 ›</button></div>`:''}
+ ${groups.map(table).join('')}<p class="help" style="margin-top:10px">권수 = 그 달 완독한 횟수 (같은 책을 두 번 완독하면 2권)</p></div>`}
 /* ---------- 화면: 설정 ---------- */
 function vSettings(){const s=D.settings;const lb=s.lastBackup?new Date(s.lastBackup):null;
  return`<section><div class="ph"><h1>설정</h1></div><div class="grid2" style="margin-top:0">
  <div class="card"><h2>하루 목표 시간 (분)</h2><p class="help">아이마다 영역별 하루 목표를 넣으세요. 0이나 빈칸은 목표 없음이에요. 주간·월간 목표는 하루 목표 × 날짜 수로 계산해요.</p>
   <form data-f="goals" style="margin-top:8px">${s.kids.map((k,i)=>{const g=s.goals[k.id]||{};return`<div class="gk"><b>${esc(k.name)}</b><div class="g4">${CATS.map(c=>`<label class="fl">${c.s}<input type="number" inputmode="numeric" min="0" max="600" name="g_${i}_${c.k}" value="${esc(g[c.k]||'')}" placeholder="0"></label>`).join('')}</div></div>`}).join('')}<button class="btn" style="margin-top:10px">목표 저장</button></form></div>
- <div class="card"><h2>아이 이름 · 학년 · 순서</h2><p class="help">지금 학년을 고르면 매년 3월 1일에 자동으로 올라가요. 화살표로 위쪽 이름 버튼의 순서를 바꿀 수 있어요.</p><form data-f="kids" class="fg" style="margin-top:12px">${s.kids.map((k,i)=>`<div class="krow"><label class="fl kn">${i+1}번째 이름<input name="k${i}" value="${esc(k.name)}" maxlength="12" required></label><label class="fl kg">학년<select name="g${i}"><option value="">-</option>${GRADES.map((g,j)=>`<option value="${j}" ${gradeIdx(k)===j?'selected':''}>${g}</option>`).join('')}</select></label><span class="kar"><button type="button" data-a="kidmove" data-i="${i}" data-n="-1" aria-label="${esc(k.name)} 위로" ${i===0?'disabled':''}>▲</button><button type="button" data-a="kidmove" data-i="${i}" data-n="1" aria-label="${esc(k.name)} 아래로" ${i===s.kids.length-1?'disabled':''}>▼</button></span></div>`).join('')}<button class="btn">저장</button></form></div>
+ <div class="card"><h2>아이 이름 · 학년 · 순서</h2><p class="help">지금 학년을 고르면 매년 1월 1일에 자동으로 올라가요. 화살표로 위쪽 이름 버튼의 순서를 바꿀 수 있어요.</p><form data-f="kids" class="fg" style="margin-top:12px">${s.kids.map((k,i)=>`<div class="krow"><label class="fl kn">${i+1}번째 이름<input name="k${i}" value="${esc(k.name)}" maxlength="12" required></label><label class="fl kg">학년<select name="g${i}"><option value="">-</option>${GRADES.map((g,j)=>`<option value="${j}" ${gradeIdx(k)===j?'selected':''}>${g}</option>`).join('')}</select></label><span class="kar"><button type="button" data-a="kidmove" data-i="${i}" data-n="-1" aria-label="${esc(k.name)} 위로" ${i===0?'disabled':''}>▲</button><button type="button" data-a="kidmove" data-i="${i}" data-n="1" aria-label="${esc(k.name)} 아래로" ${i===s.kids.length-1?'disabled':''}>▼</button></span></div>`).join('')}<button class="btn">저장</button></form></div>
  <div class="card"><h2>백업 · 기기 간 옮기기</h2><p class="help">서버가 없어서 기록은 이 기기의 브라우저에만 저장돼요. 다른 기기로 옮기거나 잃어버리지 않으려면 백업 파일을 만들어 두세요.</p>
   <p class="help">마지막 백업: ${lb?`${lb.getFullYear()}.${lb.getMonth()+1}.${lb.getDate()}`:'아직 없음'}</p>
   <div class="row" style="margin-top:10px"><button class="btn" data-a="export">백업 파일 내보내기</button><button class="btn ghost" data-a="import">백업 불러오기</button></div>
@@ -706,6 +714,7 @@ function merge(src){migrate(src);const del={...(src.del||{}),...D.del};
 /* ---------- 렌더 ---------- */
 function render(){const k=kid();$('#kids').innerHTML=D.settings.kids.map(x=>`<button class="kid" data-a="kid" data-id="${esc(x.id)}" aria-pressed="${x.id===k}">${esc(x.name)}</button>`).join('');
  $('#app').innerHTML=({home:vHome,cal:vCal,shelf:vShelf,list:vList,stats:vStats,settings:vSettings}[UI.tab]||vHome)();
+ document.querySelectorAll('.scroll.yt').forEach(el=>{el.scrollLeft=el.scrollWidth});
  document.querySelectorAll('nav.tabs a,.gear').forEach(a=>{if(a.getAttribute('href')==='#'+UI.tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
 function route(){const h=location.hash.slice(1);UI.tab=['home','cal','shelf','list','stats','settings'].includes(h)?h:'home';render();top0()}
 addEventListener('hashchange',route);
@@ -748,6 +757,7 @@ const A={
  stab:b=>{UI.stTab=b.dataset.v;render();top0()},
  smon:b=>{const n=+b.dataset.n;if(!n)UI.stMonth=today().slice(0,7);else{const d=pd(UI.stMonth+'-01');d.setMonth(d.getMonth()+n);UI.stMonth=ymd(d).slice(0,7)}render()},
  syr:b=>{const n=+b.dataset.n;UI.stYear=n?UI.stYear+n:schoolYear(today());render()},
+ arunit:b=>{UI.arUnit=b.dataset.v;render()},
  arcat:b=>{UI.arCat=b.dataset.v;render()},arper:b=>{UI.arPer=b.dataset.v;render()},
  ltog:b=>{UI.listOpen=UI.listOpen||{};UI.listOpen[b.dataset.v]=!UI.listOpen[b.dataset.v];render()},
  lthis:()=>{UI.listMonth=today().slice(0,7);render()},
