@@ -72,14 +72,16 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--pri)
 .ct::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
 .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--mut);white-space:nowrap;margin-right:4px}
 /* home */
-.hello{margin-bottom:14px}.hello p{margin:4px 0 0;color:var(--mut)}
+.hello{margin-bottom:14px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.hello p{margin:4px 0 0;color:var(--mut);font-size:15px}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
 @media(min-width:760px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.tile{position:relative;overflow:hidden;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:14px 14px 24px;cursor:pointer;min-height:132px;display:flex;flex-direction:column;gap:2px}
-.tile::after{content:"";position:absolute;left:0;right:0;bottom:0;height:14px;background:var(--c);opacity:.22}
-.tile .gb{position:absolute;left:0;bottom:0;height:14px;background:var(--c);z-index:1}
-.tile .n{font-size:14px;font-weight:500;color:var(--mut)}
-.tile .v{font-size:26px;font-weight:700;line-height:1.15;margin-top:auto;font-variant-numeric:tabular-nums}
+.tile{position:relative;overflow:hidden;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:10px 12px 22px;cursor:pointer;min-height:88px;display:flex;flex-direction:column;gap:1px}
+.tile::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;background:var(--c);opacity:.22}
+.tile .gb{position:absolute;left:0;bottom:0;height:12px;background:var(--c);z-index:1}
+.tile .n{font-size:14px;font-weight:500;color:var(--mut);display:flex;justify-content:space-between;gap:6px}
+.tile .n b{color:var(--ink);font-variant-numeric:tabular-nums}.tile .n b.ok{color:var(--ok)}
+.tile .v{font-size:22px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .v small{font-size:13px;font-weight:500;color:var(--mut)}
 .tile .s{font-size:13px;color:var(--mut)}
 .tile .g{font-size:13px;font-weight:500}
 .grid2{display:grid;gap:14px;margin-top:14px}
@@ -325,10 +327,9 @@ function vHome(){const k=kid(),t=today(),d=new Date(),st=stats([k],t,t),G=goals(
  const logs=[];mine.forEach(e=>e.logs.forEach(l=>{if(l.date===t)logs.push({e,l})}));
  const needBackup=D.entries.length&&Date.now()-(D.settings.lastBackup||0)>7*864e5;
  return`<section>
- <div class="hello"><h1>${esc(kidName(k))}의 오늘</h1><p>${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일 · 칸을 누르면 바로 기록해요</p></div>
+ <div class="hello"><div><h1>${esc(kidName(k))}의 오늘</h1><p>${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일</p></div><button class="btn sm" data-a="new" style="flex:none">+ 새 기록</button></div>
  ${needBackup?`<div class="banner"><span>기록은 이 기기에만 저장돼요. 일주일에 한 번은 백업해 두세요.</span><button class="btn" data-a="export">지금 백업</button></div>`:''}
- <div class="tiles">${CATS.map(c=>{const x=st[c.k],g=G[c.k],p=pctOf(x.min,g);return`<button class="tile" style="--c:${c.c}" data-a="new" data-cat="${c.k}"><span class="n">${c.n}</span><span class="v">${fmtMin(x.min)}</span><span class="s">${c.count?`${num(x.pages)}쪽${x.done?` · 완독 ${x.done}권`:''}`:(x.titles.size?x.titles.size+'편':'+ 기록하기')}</span><span class="g" style="color:${g&&p>=100?'var(--ok)':'inherit'}">${g?`목표 ${fmtMin(g)} · ${p}%`:'<span class="mut">목표 미설정</span>'}</span><i class="gb" style="width:${Math.min(100,p)}%"></i></button>`}).join('')}</div>
- <button class="btn big" data-a="new">+ 새 기록 추가</button>
+ <div class="tiles">${CATS.map(c=>{const x=st[c.k],g=G[c.k],p=pctOf(x.min,g);return`<button class="tile" style="--c:${c.c}" data-a="new" data-cat="${c.k}"><span class="n">${c.n}${g?`<b class="${p>=100?'ok':''}">${p}%</b>`:''}</span><span class="v">${fmtMin(x.min)}${c.count?` <small>${num(x.pages)}쪽${x.done?` · ${x.done}권`:''}</small>`:(x.titles.size?` <small>${x.titles.size}편</small>`:'')}</span><span class="s">${g?`목표 ${fmtMin(g)}`:'목표 미설정'}</span><i class="gb" style="width:${Math.min(100,p)}%"></i></button>`}).join('')}</div>
  <div class="grid2">
   <div class="card"><div class="ch"><h2>진행 중</h2><a class="lnk" href="#list">전체 목록</a></div>${active.length?active.map(entryRow).join(''):'<p class="empty">아직 기록이 없어요. 위 칸을 눌러 첫 기록을 남겨 보세요.</p>'}</div>
   <div class="card"><div class="ch"><h2>오늘 기록</h2><span class="mut">${fmtMin(logs.reduce((a,x)=>a+(+x.l.min||0),0))}</span></div>${logRows(logs)}</div>
