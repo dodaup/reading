@@ -39,6 +39,7 @@ nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding
 nav.tabs a[aria-current]{color:var(--pri);font-weight:700}
 @media(min-width:900px){body{padding-bottom:40px}nav.tabs{position:sticky;top:57px;display:flex;justify-content:center;gap:6px;border:0;border-bottom:1px solid var(--line);background:var(--bg);padding:6px}nav.tabs a{flex-direction:row;gap:6px;font-size:15px;min-height:40px;padding:8px 16px;border-radius:999px}nav.tabs a[aria-current]{background:var(--soft)}}
 main{max-width:1100px;margin:0 auto;padding:18px max(4vw,14px) 24px}
+@media(max-width:899px){html,body{height:100%}body{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding-bottom:0}header{position:relative;flex:none}main{order:2;flex:1 1 auto;width:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding-bottom:28px}nav.tabs{position:relative;order:3;flex:none;left:auto;right:auto;bottom:auto}#toast{bottom:calc(84px + env(safe-area-inset-bottom))}}
 h1{font-size:clamp(24px,4vw,32px);line-height:1.15;margin:0;text-wrap:balance}
 h2{font-size:17px;margin:0}
 .mut{color:var(--mut)}
@@ -628,10 +629,11 @@ function merge(src){migrate(src);const del={...(src.del||{}),...D.del};
 function render(){const k=kid();$('#kids').innerHTML=D.settings.kids.map(x=>`<button class="kid" data-a="kid" data-id="${esc(x.id)}" aria-pressed="${x.id===k}">${esc(x.name)}</button>`).join('');
  $('#app').innerHTML=({home:vHome,cal:vCal,shelf:vShelf,list:vList,stats:vStats,settings:vSettings}[UI.tab]||vHome)();
  document.querySelectorAll('nav.tabs a,.gear').forEach(a=>{if(a.getAttribute('href')==='#'+UI.tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
-function route(){const h=location.hash.slice(1);UI.tab=['home','cal','shelf','list','stats','settings'].includes(h)?h:'home';render();scrollTo(0,0)}
+function route(){const h=location.hash.slice(1);UI.tab=['home','cal','shelf','list','stats','settings'].includes(h)?h:'home';render();top0()}
 addEventListener('hashchange',route);
 
 /* ---------- 이벤트 ---------- */
+function top0(){const m=$('#app');if(m)m.scrollTop=0;window.scrollTo(0,0)}
 const cur=()=>D.entries.find(x=>x.id===UI.sheet);
 const A={
  kidmove:b=>{const i=+b.dataset.i,j=i+ +b.dataset.n,ks=D.settings.kids;if(j<0||j>=ks.length)return;[ks[i],ks[j]]=[ks[j],ks[i]];save();render();toast('순서를 바꿨어요')},
@@ -654,7 +656,7 @@ const A={
  pickv:b=>{const r=UI.vres[+b.dataset.i];if(r){fill({...r,tid:'',src:'TMDB'});$('#vres').innerHTML='';msg('선택했어요. 시청 시간을 입력하고 저장하세요.')}},
  fcat:b=>{UI.cat=b.dataset.v;render()},fst:b=>{UI.st=b.dataset.v;render()},
  shf:b=>{const k=b.dataset.k;UI.sh[k]=b.dataset.v;if(k==='lang'){UI.sh.area='all';UI.sh.kind='all';UI.sh.lex='all';UI.sh.sort='new'}render()},
- skid:b=>{UI.statKid=b.dataset.v;render()},scat:b=>{UI.statCat=b.dataset.v;render();scrollTo(0,0)},per:b=>{UI.period=b.dataset.v;render()},
+ skid:b=>{UI.statKid=b.dataset.v;render()},scat:b=>{UI.statCat=b.dataset.v;render();top0()},per:b=>{UI.period=b.dataset.v;render()},
  pmove:b=>{UI.anchor=shift(UI.period,UI.anchor,+b.dataset.n);render()},ptoday:()=>{UI.anchor=today();render()},
  calday:b=>{UI.calDay=b.dataset.d;render();const s=document.querySelectorAll('.card.mt');if(s.length)s[s.length-1].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'nearest'})},
  cmove:b=>{const d=pd(UI.calMonth+'-01');d.setMonth(d.getMonth()+ +b.dataset.n);UI.calMonth=ymd(d).slice(0,7);render()},
