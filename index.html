@@ -88,6 +88,28 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--pri)
 .dg{padding:10px 0;border-top:1px solid var(--line)}.dg:first-of-type{border-top:0}.dg .gt{margin-bottom:4px}.dg .tr{height:8px;margin-bottom:4px}.dn0{font-weight:700;font-size:15px}
 .dr{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:center;width:100%;background:none;border:0;padding:5px 0;text-align:left;cursor:pointer}.dr .cov{width:36px;height:50px;font-size:15px}.di b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.di small{color:var(--mut);font-size:13px}
 .p.okc{color:var(--ok)}
+.gct{font-size:16px}.grow{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;background:none;border:0;border-top:1px solid rgba(192,60,149,.18);padding:10px 0 2px;cursor:pointer}
+.gemcard{display:flex;flex-direction:column;gap:2px;width:100%;margin-bottom:14px;background:linear-gradient(135deg,#fff0f8,#f3ecff);border-color:#f2c9e6}
+@media(prefers-color-scheme:dark){.gemcard{background:linear-gradient(135deg,#2a1d2b,#221d33);border-color:#4a3150}}
+.gch{display:flex;justify-content:space-between;align-items:baseline}.gch b{font-size:15px}.gcn{color:#c03c95;font-weight:700;font-size:14px}
+.gmini{display:flex;align-items:center;gap:4px;min-height:32px;flex-wrap:nowrap;overflow:hidden}.gnext{margin-left:auto}
+.gem.ghost{opacity:.22;filter:grayscale(1)}
+.gbar{display:block;height:9px;border-radius:9px;background:rgba(192,60,149,.15);overflow:hidden}.gbar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ff7ac6,#a66bff)}.gbar.big{height:12px;margin-top:14px}
+.gsub{font-size:13px;color:var(--mut)}
+.jbox{margin:4px auto 0;max-width:520px}.lid{display:block;width:100%;height:64px}
+.jbody{background:linear-gradient(180deg,#8a3f9e,#5e2a78);border:3px solid #c45aa6;border-top:0;border-radius:0 0 18px 18px;padding:10px 10px 14px;color:#fff;box-shadow:inset 0 6px 14px rgba(0,0,0,.3),0 8px 18px -8px rgba(94,42,120,.6);text-align:center}
+.jsp{letter-spacing:6px;color:#ffd84d;font-size:13px}.jcount{display:block;font-size:18px;margin:2px 0 8px}
+.trow{background:rgba(255,255,255,.08);border-radius:12px;padding:6px 6px 8px;margin-top:8px}.tlab{display:block;font-size:12px;opacity:.85;margin-bottom:4px;text-align:left;padding-left:4px}
+.slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.slot{aspect-ratio:1;border-radius:10px;background:rgba(0,0,0,.25);box-shadow:inset 0 2px 5px rgba(0,0,0,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:48px}
+.slot small{font-size:11px;opacity:.85;line-height:1}.slot.on{background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.28),rgba(0,0,0,.2))}.slot.nx{outline:2px dashed rgba(255,216,77,.7);outline-offset:-3px}
+.slot .gem{filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}.slot .gem.ghost{filter:grayscale(1)}
+#celebrate{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(40,10,50,.6);padding:20px}#celebrate[hidden]{display:none}
+.cel{background:var(--bg);border-radius:22px;padding:22px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 20px 50px -10px rgba(0,0,0,.5)}.cel h2{font-size:22px;margin:8px 0 6px}.cel p{margin:0 0 14px}
+.burst{color:#f5b82e;letter-spacing:8px;font-size:18px}
+.gem.pop{animation:pop .7s cubic-bezier(.2,1.6,.4,1) both;filter:drop-shadow(0 6px 12px rgba(0,0,0,.25))}
+@keyframes pop{0%{transform:scale(.2) rotate(-25deg);opacity:0}100%{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.gem.pop{animation:none}}
 .vb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end;margin-top:6px}
 .vbc{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
 .vbc b{font-size:17px;font-variant-numeric:tabular-nums}
@@ -250,6 +272,7 @@ details.sec summary{cursor:pointer;color:var(--mut);min-height:32px}
 <main id="app"></main>
 <div id="sheet" hidden><div class="panel" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="celebrate" hidden></div>
 <input type="file" id="importFile" accept="application/json,.json" class="hide">
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 <script>
@@ -378,6 +401,7 @@ function vHome(){const k=kid(),t=today(),d=new Date(),st=stats([k],t,t),G=goals(
  ${needBackup?`<div class="banner"><span>기록은 이 기기에만 저장돼요. 일주일에 한 번은 백업해 두세요.</span><button class="btn" data-a="export">지금 백업</button></div>`:''}
  <div class="tiles">${CATS.map(c=>{const x=st[c.k],g=G[c.k],p=pctOf(x.min,g);return`<button class="tile" style="--c:${c.c}" data-a="new" data-cat="${c.k}"><span class="n"><span class="nm">${c.n}</span>${g?`<b class="${p>=100?'ok':''}">${p}%</b>`:''}</span><span class="v">${fmtHM(x.min)}</span><span class="s">${g?`목표 ${fmtHM(g)}`:'목표 미설정'}</span><i class="gb" style="width:${Math.min(100,p)}%"></i></button>`}).join('')}</div>
  ${engLine(st,G)}
+ ${gemCard(k)}
  <div class="grid2" style="margin-top:0">
   <div class="card"><div class="ch"><h2>오늘 기록</h2><span class="mut">총 ${fmtHM(logs.reduce((a,x)=>a+(+x.l.min||0),0))}</span></div>${dayGroups([k],t,false)}</div>
   <div class="card"><div class="ch"><h2>진행 중</h2><a class="lnk" href="#list">전체 목록</a></div>${active.length?active.map(entryRow).join(''):'<p class="empty">아직 기록이 없어요. 위 칸을 눌러 첫 기록을 남겨 보세요.</p>'}</div>
@@ -390,7 +414,7 @@ function dayGroups(kids,d,showGoal){const G=goals(kids);const out=[];
   let dm=0;if(TIMEDAY(c.k))for(const k of kids)dm+=dailyOf(k,d,c.k);m+=dm;
   const g=showGoal?G[c.k]:0,pc=pctOf(m,g);
   if(!rows.size&&!g&&!dm)continue;
-  out.push(`<div class="dg" style="--c:${c.c}"><div class="gt"><span class="ct dn0" style="--c:${c.c};color:var(--ink)">${c.n}</span><span class="r">${fmtHM(m)}${c.count&&p?` · ${num(p)}쪽`:''}${g?` / 목표 ${fmtHM(g)}`:''}</span>${g?`<span class="p ${pc>=100?'okc':''}">${pc}%</span>`:''}</div>${g?`<div class="tr"><i style="width:${Math.min(100,pc)}%"></i></div>`:''}
+  out.push(`<div class="dg" style="--c:${c.c}"><div class="gt"><span class="ct dn0" style="--c:${c.c};color:var(--ink)">${c.n}</span><span class="r">${[m||g?fmtHM(m):'',c.count&&p?num(p)+'쪽':''].filter(Boolean).join(' · ')}${g?` / 목표 ${fmtHM(g)}`:''}</span>${g?`<span class="p ${pc>=100?'okc':''}">${pc}%</span>`:''}</div>${g?`<div class="tr"><i style="width:${Math.min(100,pc)}%"></i></div>`:''}
   ${[...rows.values()].map(r=>{const t=tt(r.e);return`<button class="dr" data-a="open" data-id="${esc(r.e.id)}">${cover(t,c.c)}<span class="di"><b>${esc(t.title)}</b><small>${[r.m?fmtHM(r.m):'',r.p?num(r.p)+'쪽':''].filter(Boolean).join(' · ')}${kids.length>1?' · '+esc(kidName(r.e.kid)):''}${r.e.status==='done'&&r.e.doneAt===d?' · 완독':''}</small></span></button>`}).join('')}</div>`)}
  return out.length?out.join(''):'<p class="empty">기록이 없어요.</p>'}
 function logRows(logs){return logs.length?logs.map(({e,l})=>`<div class="lg"><span class="ct" style="--c:${CAT[e.cat].c}"></span><button class="tt" data-a="open" data-id="${esc(e.id)}">${esc(tt(e).title)}</button><b>${fmtMin(l.min)}${l.pages?` · ${num(l.pages)}쪽`:''}</b></div>`).join(''):'<p class="empty">기록이 없어요.</p>'}
@@ -400,6 +424,47 @@ function entryRow(e){const t=tt(e),c=CAT[e.cat];
  const sub=`${esc(PLAT[t.platform]||'')}${t.category?' · '+esc(t.category):''}`;
  return`<div class="er">${cover(t,c.c)}<div><button class="t" data-a="open" data-id="${esc(e.id)}">${esc(t.title)}</button><small><span class="ct" style="--c:${c.c}">${c.n}</span> · 누적 ${fmtMin(tmin(e))}</small><small>${sub}</small></div><button class="btn ghost" data-a="open" data-id="${esc(e.id)}">기록</button></div>`}
 
+
+/* ---------- 보석함 ---------- */
+const GEM_STEP=10000;
+const GEMC=[['루비','#e8285f'],['핑크','#ff5fae'],['코랄','#ff7d52'],['시트린','#f5b82e'],['페리도트','#7cc843'],['에메랄드','#16b886'],['아쿠아','#2ec4e8'],['사파이어','#3a68f0'],['자수정','#9a52e8'],['라벤더','#c79bff']];
+const GEMS=[['하트','M20 36C8 27 3 20 3 13 3 7.5 7 4 12 4c3.5 0 6.5 2 8 5 1.5-3 4.5-5 8-5 5 0 9 3.5 9 9 0 7-5 14-17 23Z'],
+ ['다이아몬드','M10 5h20l7 9-17 22L3 14Z'],
+ ['별','M20 2.5l5 11 12 1.2-9 8.1 2.6 11.8L20 28.6 9.4 34.6 12 22.8 3 14.7l12-1.2Z'],
+ ['물방울','M20 3c7 9 13 15 13 22a13 13 0 0 1-26 0c0-7 6-13 13-22Z'],
+ ['에메랄드컷','M12 4h16l6 6v20l-6 6H12l-6-6V10Z'],
+ ['타원','M20 4a12 16 0 1 1-.01 0Z'],
+ ['육각','M20 3l15 8.5v17L20 37 5 28.5v-17Z'],
+ ['쿠션','M10 4h20q6 0 6 6v20q0 6-6 6H10q-6 0-6-6V10q0-6 6-6Z'],
+ ['마키즈','M20 2.5Q37 20 20 37.5 3 20 20 2.5Z'],
+ ['트릴리언','M20 4l17 30H3Z']];
+function shade(h,a){const n=parseInt(h.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const f=a<0?0:255,t=Math.abs(a);r=Math.round((f-r)*t+r);g=Math.round((f-g)*t+g);b=Math.round((f-b)*t+b);return'#'+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1)}
+let gemUid=0;
+function gemSvg(i,size,cls){const sh=GEMS[Math.floor(i/10)%GEMS.length],co=GEMC[i%10][1],u='gm'+(++gemUid);
+ return`<svg class="${cls||'gem'}" width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="${u}a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${shade(co,.55)}"/><stop offset=".5" stop-color="${co}"/><stop offset="1" stop-color="${shade(co,-.35)}"/></linearGradient><linearGradient id="${u}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient></defs>
+ <path d="${sh[1]}" fill="url(#${u}a)" stroke="${shade(co,-.45)}" stroke-width="1.2" stroke-linejoin="round"/>
+ <path d="${sh[1]}" fill="url(#${u}b)" opacity=".55" transform="translate(20 20) scale(.55) translate(-20 -21)"/>
+ <path d="${sh[1]}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6" transform="translate(20 20) scale(.55) translate(-20 -21)"/>
+ <ellipse cx="13" cy="12" rx="3.4" ry="2" fill="#fff" opacity=".85" transform="rotate(-35 13 12)"/>
+ <path d="M31 6l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z" fill="#fff" opacity=".95"/></svg>`}
+const gemName=i=>`${GEMC[i%10][0]} ${GEMS[Math.floor(i/10)%GEMS.length][0]}`;
+const GBOX={eng:{n:'영책',lid:['#ffb3d9','#e07bc0','#c45aa6'],body:['#8a3f9e','#5e2a78']},kor:{n:'한책',lid:['#ffe08a','#f2b440','#d18a1c'],body:['#1f7a8c','#155a6b']}};
+function gemInfo(k,cat){let t=0;for(const e of D.entries){if(e.kid!==k||e.cat!==cat)continue;for(const l of e.logs)t+=+l.pages||0}const n=Math.floor(t/GEM_STEP);return{t,n,rest:GEM_STEP-(t%GEM_STEP),pct:(t%GEM_STEP)/GEM_STEP*100}}
+function gemCard(k){return`<div class="card gemcard"><b class="gct">${esc(kidName(k))}의 보석함</b>${['eng','kor'].map(cat=>{const g=gemInfo(k,cat),m=Math.min(g.n,5),last=Array.from({length:m},(_,j)=>g.n-m+j);
+ return`<button class="grow" data-a="gembox" data-cat="${cat}"><span class="gch"><b>${GBOX[cat].n} 보석함</b><span class="gcn">보석 ${g.n}개</span></span><span class="gmini">${last.length?last.map(i=>gemSvg(i,28)).join(''):`<span class="mut" style="font-size:13px">1만 쪽을 읽으면 첫 보석!</span>`}<span class="gnext">${gemSvg(g.n,28,'gem ghost')}</span></span><span class="gbar"><i style="width:${g.pct}%"></i></span><span class="gsub">다음 보석까지 <b>${num(g.rest)}쪽</b> · 지금까지 ${num(g.t)}쪽</span></button>`}).join('')}</div>`}
+function gemSheet(k,cat){const g=gemInfo(k,cat),B=GBOX[cat],rows=Math.max(1,Math.ceil((g.n+1)/10));let tray='';
+ for(let r=0;r<rows;r++){tray+=`<div class="trow"><span class="tlab">${GEMS[r%GEMS.length][0]} · ${r*10+1}~${r*10+10}만 쪽</span><div class="slots">`;
+  for(let j=0;j<10;j++){const i=r*10+j;tray+=i<g.n?`<div class="slot on" title="${gemName(i)}">${gemSvg(i,40)}<small>${i+1}만</small></div>`:i===g.n?`<div class="slot nx">${gemSvg(i,40,'gem ghost')}<small>${Math.floor(g.pct)}%</small></div>`:`<div class="slot"></div>`}
+  tray+='</div></div>'}
+ return`<div class="sh"><div><h2>${esc(kidName(k))}의 ${B.n} 보석함</h2><small class="mut">${B.n}읽기 <b style="color:var(--ink)">${num(g.t)}쪽</b></small></div><button class="x" data-a="close" aria-label="닫기">✕</button></div>
+ <div class="seg" style="margin-bottom:12px">${['eng','kor'].map(c=>`<button data-a="gembox" data-cat="${c}" aria-pressed="${c===cat}">${GBOX[c].n} 보석함</button>`).join('')}</div>
+ <div class="jbox"><svg class="lid" viewBox="0 0 320 70" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="lidg${cat}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${B.lid[0]}"/><stop offset="1" stop-color="${B.lid[1]}"/></linearGradient></defs><path d="M8 66 Q8 8 160 8 Q312 8 312 66Z" fill="url(#lidg${cat})" stroke="${B.lid[2]}" stroke-width="3"/><path d="M40 66 Q40 26 160 26 Q280 26 280 66" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/><g transform="translate(160 40)"><path d="M0 14C-9 7-13 2-13-3a6.5 6.5 0 0 1 13-2.5A6.5 6.5 0 0 1 13-3c0 5-4 10-13 17Z" fill="#fff4b8" stroke="#e0a800" stroke-width="2"/><circle r="2.4" fill="#e0a800"/></g></svg>
+ <div class="jbody" style="background:linear-gradient(180deg,${B.body[0]},${B.body[1]});border-color:${B.lid[2]}"><div class="jsp" aria-hidden="true">✦ ✧ ✦</div><b class="jcount">보석 ${g.n}개</b>${tray}</div></div>
+ <div class="gbar big"><i style="width:${g.pct}%"></i></div><p style="margin:6px 0 0;text-align:center">다음 보석 <b>${gemName(g.n)}</b>까지 <b>${num(g.rest)}쪽</b> 남았어요!</p>
+ <p class="help" style="text-align:center;margin-top:10px">${B.n}읽기 1만 쪽마다 새 색깔 보석이 생기고,<br>10만 쪽마다 보석 모양이 바뀌어요.</p>`}
+function gemCheck(){const k=kid(),seen=D.settings.gemSeen||(D.settings.gemSeen={});const sk=seen[k]&&typeof seen[k]==='object'?seen[k]:(seen[k]={});
+ for(const cat of['eng','kor']){const g=gemInfo(k,cat);if(sk[cat]===undefined){sk[cat]=g.n;save();continue}
+  if(g.n>sk[cat]){const i=g.n-1;sk[cat]=g.n;save();const o=$('#celebrate');o.innerHTML=`<div class="cel"><div class="burst" aria-hidden="true">✦ ✧ ✦ ✧ ✦</div>${gemSvg(i,120,'gem pop')}<h2>새 보석을 얻었어요!</h2><p><b>${esc(kidName(k))}</b>, ${GBOX[cat].n} ${num((i+1)*GEM_STEP)}쪽 돌파!<br><b>${gemName(i)}</b> 보석이 ${GBOX[cat].n} 보석함에 들어갔어요.</p><div class="row" style="justify-content:center"><button class="btn" data-a="gembox" data-cat="${cat}">보석함 보기</button><button class="btn ghost" data-a="celx">닫기</button></div></div>`;o.hidden=false;return}}}
 /* ---------- 화면: 달력 ---------- */
 function dayAgg(kids,s,e){const m={};for(const en of D.entries){if(!kids.includes(en.kid))continue;for(const l of en.logs){if(l.date<s||l.date>e)continue;const x=m[l.date]||(m[l.date]={});x[en.cat]=(x[en.cat]||0)+(+l.min||0)}}for(const k of kids){const dk=(D.daily||{})[k]||{};for(const d in dk){if(d<s||d>e)continue;for(const c of['eng','kor']){const v=dk[d]&&dk[d][c]?+dk[d][c].m||0:0;if(v){const x=m[d]||(m[d]={});x[c]=(x[c]||0)+v}}}}return m}
 function vCal(){const k=kid(),m=UI.calMonth,first=pd(m+'-01'),dim=new Date(first.getFullYear(),first.getMonth()+1,0).getDate(),t=today();
@@ -750,6 +815,7 @@ function merge(src){migrate(src);const del={...(src.del||{}),...D.del};
 /* ---------- 렌더 ---------- */
 function render(){const k=kid();$('#kids').innerHTML=D.settings.kids.map(x=>`<button class="kid" data-a="kid" data-id="${esc(x.id)}" aria-pressed="${x.id===k}">${esc(x.name)}</button>`).join('');
  $('#app').innerHTML=({home:vHome,cal:vCal,shelf:vShelf,list:vList,stats:vStats,settings:vSettings}[UI.tab]||vHome)();
+ try{gemCheck()}catch(e){}
  document.querySelectorAll('.scroll.yt').forEach(el=>{el.scrollLeft=el.scrollWidth});
  document.querySelectorAll('nav.tabs a,.gear').forEach(a=>{if(a.getAttribute('href')==='#'+UI.tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
 function route(){const h=location.hash.slice(1);UI.tab=['home','cal','shelf','list','stats','settings'].includes(h)?h:'home';render();top0()}
@@ -778,6 +844,8 @@ const A={
   else{total=parseInt(f.elements.pages&&f.elements.pages.value)||0;const tid=f.elements.tid&&f.elements.tid.value;const e=tid&&D.entries.find(x=>x.kid===kid()&&x.cat===UI.add.cat&&x.titleId===tid&&x.status==='reading');done0=e?cum(e):0}
   if(!total){toast('전체 페이지 수를 먼저 넣어 주세요');return}
   const rest=Math.max(0,total-done0);f.elements.pg.value=rest;f.elements.done.value='1';b.classList.remove('ghost');const h=f.querySelector('.donehint');if(h)h.textContent=`남은 ${num(rest)}쪽이 들어갔어요. 저장하면 완독 1권으로 기록돼요.`},
+ gembox:b=>{$('#celebrate').hidden=true;UI.sheet=null;UI.shelfId=null;sheet(gemSheet(kid(),b.dataset.cat==='kor'?'kor':'eng'))},
+ celx:()=>{$('#celebrate').hidden=true},
  close:closeSheet,
  open:b=>{UI.shelfId=null;UI.editLog=null;UI.sheet=b.dataset.id;refreshSheet()},
  scan:startScan,stopscan:stopScan,
