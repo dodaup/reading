@@ -88,6 +88,13 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--pri)
 .dg{padding:10px 0;border-top:1px solid var(--line)}.dg:first-of-type{border-top:0}.dg .gt{margin-bottom:4px}.dg .tr{height:8px;margin-bottom:4px}.dn0{font-weight:700;font-size:15px}
 .dr{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:center;width:100%;background:none;border:0;padding:5px 0;text-align:left;cursor:pointer}.dr .cov{width:36px;height:50px;font-size:15px}.di b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.di small{color:var(--mut);font-size:13px}
 .p.okc{color:var(--ok)}
+.krow{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.kn{flex:1 1 140px}.kg{flex:0 0 78px}.kg select{padding:9px 6px}
+.kar{display:flex;flex-direction:column;gap:2px;flex:none}.kar button{width:34px;height:21px;border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:10px;line-height:1;cursor:pointer;color:var(--mut);padding:0}.kar button:disabled{opacity:.3;cursor:default}
+.covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:10px}
+.cv{position:relative;aspect-ratio:2/3;border:0;padding:0;border-radius:6px;overflow:hidden;background:var(--soft);cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.cv img{width:100%;height:100%;object-fit:cover;display:block}
+.cvph{display:flex;align-items:center;justify-content:center;width:100%;height:100%;color:#fff;font-size:12px;line-height:1.25;padding:6px;text-align:center;overflow:hidden;word-break:keep-all}
+.cvd{position:absolute;left:4px;bottom:4px;font-style:normal;font-size:11px;font-weight:500;background:var(--ok);color:#fff;padding:1px 6px;border-radius:999px}
 .tile .n b{color:var(--ink);font-variant-numeric:tabular-nums}.tile .n b.ok{color:var(--ok)}
 .tile .v{font-size:22px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .v small{font-size:13px;font-weight:500;color:var(--mut)}
@@ -279,7 +286,7 @@ let D=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('저장 공간이 부족해요. 백업 후 오래된 기록을 정리해 주세요.')}}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
-const UI={tab:'home',cat:'all',st:'all',q:'',period:'week',anchor:today(),statKid:null,statCat:'all',calMonth:today().slice(0,7),calDay:today(),sheet:null,shelfId:null,editLog:null,add:null,vres:[],sh:{lang:'all',area:'all',kind:'all',lex:'all',sort:'new',q:''}};
+const UI={tab:'home',cat:'all',st:'all',q:'',period:'week',anchor:today(),statKid:null,statCat:'all',calMonth:today().slice(0,7),listMonth:today().slice(0,7),calDay:today(),sheet:null,shelfId:null,editLog:null,add:null,vres:[],sh:{lang:'all',area:'all',kind:'all',lex:'all',sort:'new',q:''}};
 const kid=()=>D.settings.kids.some(k=>k.id===D.settings.kid)?D.settings.kid:D.settings.kids[0].id;
 const kidName=id=>(D.settings.kids.find(k=>k.id===id)||{}).name||'아이';
 function gradeIdx(k,date){if(!k||k.g==null||k.g===''||!k.gy)return null;return +k.g+(schoolYear(date||today())-k.gy)}
@@ -338,20 +345,20 @@ function goalRows(kids,r,cats){const st=stats(kids,r.s,r.e),G=goals(kids),days=g
 /* ---------- 화면: 오늘 ---------- */
 function vHome(){const k=kid(),t=today(),d=new Date(),st=stats([k],t,t),G=goals([k]);
  const mine=D.entries.filter(e=>e.kid===k);
- const active=mine.filter(e=>e.status!=='done').sort((a,b)=>lastDate(b).localeCompare(lastDate(a))).slice(0,10);
+ const active=mine.filter(e=>e.status!=='done'&&CAT[e.cat].type==='book').sort((a,b)=>lastDate(b).localeCompare(lastDate(a))).slice(0,10);
  const logs=[];mine.forEach(e=>e.logs.forEach(l=>{if(l.date===t)logs.push({e,l})}));
  const needBackup=D.entries.length&&Date.now()-(D.settings.lastBackup||0)>7*864e5;
  return`<section>
  <div class="hello"><div><h1>${kidLabel(k)}</h1><p>${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일</p></div><button class="btn sm" data-a="new" style="flex:none">+ 새 기록</button></div>
  ${needBackup?`<div class="banner"><span>기록은 이 기기에만 저장돼요. 일주일에 한 번은 백업해 두세요.</span><button class="btn" data-a="export">지금 백업</button></div>`:''}
- <div class="tiles">${CATS.map(c=>{const x=st[c.k],g=G[c.k],p=pctOf(x.min,g);return`<button class="tile" style="--c:${c.c}" data-a="new" data-cat="${c.k}"><span class="n"><span class="nm">${c.n}</span>${g?`<b class="${p>=100?'ok':''}">${p}%</b>`:''}</span><span class="v"><span class="td">오늘</span>${fmtHM(x.min)}${c.count?` <small>${num(x.pages)}쪽${x.done?` · ${x.done}권`:''}</small>`:(x.titles.size?` <small>${x.titles.size}편</small>`:'')}</span><span class="s">${g?`목표 ${fmtHM(g)}`:'목표 미설정'}</span><i class="gb" style="width:${Math.min(100,p)}%"></i></button>`}).join('')}</div>
+ <div class="tiles">${CATS.map(c=>{const x=st[c.k],g=G[c.k],p=pctOf(x.min,g);return`<button class="tile" style="--c:${c.c}" data-a="new" data-cat="${c.k}"><span class="n"><span class="nm">${c.n}</span>${g?`<b class="${p>=100?'ok':''}">${p}%</b>`:''}</span><span class="v"><span class="td">오늘</span>${fmtHM(x.min)}${c.count?` <small>${num(x.pages)}쪽</small>`:(x.titles.size?` <small>${x.titles.size}편</small>`:'')}</span><span class="s">${g?`목표 ${fmtHM(g)}`:'목표 미설정'}</span><i class="gb" style="width:${Math.min(100,p)}%"></i></button>`}).join('')}</div>
  ${engLine(st,G)}
  <div class="grid2" style="margin-top:0">
   <div class="card"><div class="ch"><h2>오늘 기록</h2><span class="mut">총 ${fmtHM(logs.reduce((a,x)=>a+(+x.l.min||0),0))}</span></div>${dayGroups([k],t,false)}</div>
   <div class="card"><div class="ch"><h2>진행 중</h2><a class="lnk" href="#list">전체 목록</a></div>${active.length?active.map(entryRow).join(''):'<p class="empty">아직 기록이 없어요. 위 칸을 눌러 첫 기록을 남겨 보세요.</p>'}</div>
  </div></section>`}
 function engLine(st,G){const ec=CATS.filter(c=>c.lang==='en'||c.type==='video');const m=ec.reduce((a,c)=>a+st[c.k].min,0),g=ec.reduce((a,c)=>a+G[c.k],0),p=pctOf(m,g);
- return`<div class="card engt"><div class="et"><span class="en">영어 총<small>흘듣+집듣+영책 · 오늘</small></span><b class="ev">${fmtHM(m)}</b><span class="eg ${g&&p>=100?'ok':''}">${g?`목표 ${fmtHM(g)}<br>${p}%`:'목표 미설정'}</span></div>${g?`<div class="tr" style="--c:var(--pri);margin-top:8px;height:10px"><i style="width:${Math.min(100,p)}%"></i></div>`:''}</div>`}
+ return`<div class="card engt"><div class="et"><span class="en">영어 3종<small>(흘듣+집듣+영책) · 오늘</small></span><b class="ev">${fmtHM(m)}</b><span class="eg ${g&&p>=100?'ok':''}">${g?`목표 ${fmtHM(g)}<br>${p}%`:'목표 미설정'}</span></div>${g?`<div class="tr" style="--c:var(--pri);margin-top:8px;height:10px"><i style="width:${Math.min(100,p)}%"></i></div>`:''}</div>`}
 function dayGroups(kids,d,showGoal){const G=goals(kids);const out=[];
  for(const c of CATS){const rows=new Map();let m=0,p=0;
   for(const e of D.entries){if(!kids.includes(e.kid)||e.cat!==c.k)continue;for(const l of e.logs){if(l.date!==d)continue;m+=+l.min||0;p+=+l.pages||0;const r=rows.get(e.id)||{e,m:0,p:0};r.m+=+l.min||0;r.p+=+l.pages||0;rows.set(e.id,r)}}
@@ -384,7 +391,7 @@ function daySummary(kids,d){const st=stats(kids,d,d),G=goals(kids),dd=pd(d);cons
  const done=D.entries.filter(e=>kids.includes(e.kid)&&e.status==='done'&&e.doneAt===d);
  const tot=CATS.reduce((a,c)=>a+st[c.k].min,0),eng=CATS.filter(c=>c.k!=='kor').reduce((a,c)=>a+st[c.k].min,0);
  return`<div class="card mt"><div class="ch"><h2>${dd.getMonth()+1}월 ${dd.getDate()}일 (${WD[dd.getDay()]}) 기록</h2><span class="mut">총 ${fmtHM(tot)}</span></div>
- <p class="mut" style="margin:-4px 0 8px;font-size:14px">영어 총 <b style="color:var(--ink)">${fmtHM(eng)}</b> (흘듣+집듣+영책) · 한책 <b style="color:var(--ink)">${fmtHM(st.kor.min)}</b></p>
+ <p class="mut" style="margin:-4px 0 8px;font-size:14px">영어 3종 (흘듣+집듣+영책) <b style="color:var(--ink)">${fmtHM(eng)}</b> · 한책 <b style="color:var(--ink)">${fmtHM(st.kor.min)}</b></p>
  ${dayGroups(kids,d,true)}
  ${done.length?`<p style="margin:12px 0 8px"><b>완독</b> ${done.map(e=>esc(tt(e).title)).join(', ')}</p>`:''}
  <button class="btn ghost" data-a="newday" data-d="${d}">+ 이 날짜로 기록 추가</button></div>`}
@@ -410,13 +417,16 @@ function shelfRows(){const S=UI.sh,q=S.q.trim().toLowerCase();
  return rows.map(t=>{const ri=readInfo(t),c=tLang(t)==='en'?CAT.eng.c:CAT.kor.c;return`<div class="er">${cover(t,c)}<div><button class="t" data-a="shelfopen" data-id="${esc(t.id)}">${esc(t.title)}</button><small>${esc(t.author||'')}${t.pages?` · ${num(t.pages)}쪽`:''}</small><small><span class="tag">${LANGN[tLang(t)]}</span>${tags(t)}</small></div><span class="st">${ri.done?`완독 ${ri.done}회`:ri.any?'읽는 중':'안 읽음'}</span></div>`}).join('')}
 
 /* ---------- 화면: 목록 ---------- */
-function vList(){const k=kid();const mine=D.entries.filter(e=>e.kid===k);
- const chips=[['all','전체',mine.length],...CATS.map(c=>[c.k,c.n,mine.filter(e=>e.cat===c.k).length])];
- return`<section><div class="ph"><h1>${esc(kidName(k))}의 목록</h1><button class="btn" data-a="new">+ 추가</button></div>
- <div class="tools"><div class="chips">${chips.map(([v,n,c])=>`<button class="chip" data-a="fcat" data-v="${v}" aria-pressed="${UI.cat===v}">${n} ${c}</button>`).join('')}</div>
- <div class="chips">${[['all','상태 전체'],['reading','읽는 중'],['done','완독']].map(([v,n])=>`<button class="chip" data-a="fst" data-v="${v}" aria-pressed="${UI.st===v}">${n}</button>`).join('')}</div>
- <input type="search" id="q" placeholder="제목·작가 검색" value="${esc(UI.q)}" autocomplete="off"></div>
- <div class="lst" id="lst">${listRows()}</div></section>`}
+function vList(){const k=kid(),m=UI.listMonth,first=pd(m+'-01'),st=m+'-01',en=ymd(new Date(first.getFullYear(),first.getMonth()+1,0));
+ const inM=x=>x.logs.some(l=>l.date>=st&&l.date<=en)||(x.status==='done'&&x.doneAt>=st&&x.doneAt<=en);
+ const lastIn=x=>x.logs.reduce((a,l)=>l.date>=st&&l.date<=en&&l.date>a?l.date:a,x.doneAt&&x.doneAt<=en?x.doneAt:'');
+ const secs=CATS.map(c=>{const es=D.entries.filter(x=>x.kid===k&&x.cat===c.k&&inM(x)).sort((a,b)=>lastIn(b).localeCompare(lastIn(a)));if(!es.length)return'';
+  const done=es.filter(x=>x.status==='done'&&x.doneAt>=st&&x.doneAt<=en).length;
+  return`<div class="card mt"><div class="ch"><h2><span class="ct" style="--c:${c.c};color:var(--ink);font-size:17px">${c.n}</span></h2><span class="mut">${es.length}${c.type==='video'?'편':'권'}${c.count&&done?` · 완독 ${done}`:''}</span></div><div class="covers">${es.map(x=>{const t=tt(x),u=safeUrl(t.cover),d=x.status==='done'&&x.doneAt>=st&&x.doneAt<=en;return`<button class="cv" data-a="open" data-id="${esc(x.id)}" title="${esc(t.title)}" aria-label="${esc(t.title)}">${u?`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span class="cvph" style="background:${c.c}">${esc(t.title)}</span>`}${d?'<i class="cvd">완독</i>':''}</button>`}).join('')}</div></div>`}).join('');
+ return`<section><div class="ph"><h1>${kidLabel(k)}의 목록</h1><button class="btn sm" data-a="new">+ 새 기록</button></div>
+ <div class="pnav"><button class="arr" data-a="lmove" data-n="-1" aria-label="이전 달">‹</button><b>${first.getFullYear()}년 ${first.getMonth()+1}월</b><button class="arr" data-a="lmove" data-n="1" aria-label="다음 달">›</button><button class="btn ghost" data-a="lthis">이번 달</button></div>
+ ${secs||'<p class="empty">이 달에는 기록이 없어요.</p>'}
+ <p class="help" style="margin-top:12px">표지를 누르면 기록을 보고 고칠 수 있어요. 초록 ‘완독’ 표시는 이 달에 다 읽은 책이에요.</p></section>`}
 function listRows(){const k=kid(),q=UI.q.trim().toLowerCase();
  const rows=D.entries.filter(e=>e.kid===k&&(UI.cat==='all'||e.cat===UI.cat)&&(UI.st==='all'||(UI.st==='done'?e.status==='done':(CAT[e.cat].count&&e.status!=='done')))&&(!q||((tt(e).title||'')+' '+(tt(e).author||'')).toLowerCase().includes(q))).sort((a,b)=>lastDate(b).localeCompare(lastDate(a))||(b.updated||0)-(a.updated||0));
  return rows.length?rows.map(entryRow).join(''):`<p class="empty">${D.entries.some(e=>e.kid===k)?'조건에 맞는 기록이 없어요.':'아직 기록이 없어요.'}</p>`}
@@ -471,7 +481,7 @@ function vSettings(){const s=D.settings;const lb=s.lastBackup?new Date(s.lastBac
  return`<section><div class="ph"><h1>설정</h1></div><div class="grid2" style="margin-top:0">
  <div class="card"><h2>하루 목표 시간 (분)</h2><p class="help">아이마다 영역별 하루 목표를 넣으세요. 0이나 빈칸은 목표 없음이에요. 주간·월간 목표는 하루 목표 × 날짜 수로 계산해요.</p>
   <form data-f="goals" style="margin-top:8px">${s.kids.map((k,i)=>{const g=s.goals[k.id]||{};return`<div class="gk"><b>${esc(k.name)}</b><div class="g4">${CATS.map(c=>`<label class="fl">${c.s}<input type="number" inputmode="numeric" min="0" max="600" name="g_${i}_${c.k}" value="${esc(g[c.k]||'')}" placeholder="0"></label>`).join('')}</div></div>`}).join('')}<button class="btn" style="margin-top:10px">목표 저장</button></form></div>
- <div class="card"><h2>아이 이름 · 학년 · 순서</h2><p class="help">지금 학년을 고르면 매년 3월 1일에 자동으로 올라가요. 화살표로 위쪽 이름 버튼의 순서를 바꿀 수 있어요.</p><form data-f="kids" class="fg" style="margin-top:12px">${s.kids.map((k,i)=>`<div class="row" style="flex-wrap:nowrap;align-items:flex-end"><label class="fl" style="flex:1">${i+1}번째<input name="k${i}" value="${esc(k.name)}" maxlength="12" required></label><label class="fl" style="flex:0 0 84px">학년<select name="g${i}"><option value="">-</option>${GRADES.map((g,j)=>`<option value="${j}" ${gradeIdx(k)===j?'selected':''}>${g}</option>`).join('')}</select></label><button type="button" class="arr" data-a="kidmove" data-i="${i}" data-n="-1" aria-label="${esc(k.name)} 위로" ${i===0?'disabled':''}>↑</button><button type="button" class="arr" data-a="kidmove" data-i="${i}" data-n="1" aria-label="${esc(k.name)} 아래로" ${i===s.kids.length-1?'disabled':''}>↓</button></div>`).join('')}<button class="btn">이름 저장</button></form></div>
+ <div class="card"><h2>아이 이름 · 학년 · 순서</h2><p class="help">지금 학년을 고르면 매년 3월 1일에 자동으로 올라가요. 화살표로 위쪽 이름 버튼의 순서를 바꿀 수 있어요.</p><form data-f="kids" class="fg" style="margin-top:12px">${s.kids.map((k,i)=>`<div class="krow"><label class="fl kn">${i+1}번째 이름<input name="k${i}" value="${esc(k.name)}" maxlength="12" required></label><label class="fl kg">학년<select name="g${i}"><option value="">-</option>${GRADES.map((g,j)=>`<option value="${j}" ${gradeIdx(k)===j?'selected':''}>${g}</option>`).join('')}</select></label><span class="kar"><button type="button" data-a="kidmove" data-i="${i}" data-n="-1" aria-label="${esc(k.name)} 위로" ${i===0?'disabled':''}>▲</button><button type="button" data-a="kidmove" data-i="${i}" data-n="1" aria-label="${esc(k.name)} 아래로" ${i===s.kids.length-1?'disabled':''}>▼</button></span></div>`).join('')}<button class="btn">저장</button></form></div>
  <div class="card"><h2>백업 · 기기 간 옮기기</h2><p class="help">서버가 없어서 기록은 이 기기의 브라우저에만 저장돼요. 다른 기기로 옮기거나 잃어버리지 않으려면 백업 파일을 만들어 두세요.</p>
   <p class="help">마지막 백업: ${lb?`${lb.getFullYear()}.${lb.getMonth()+1}.${lb.getDate()}`:'아직 없음'}</p>
   <div class="row" style="margin-top:10px"><button class="btn" data-a="export">백업 파일 내보내기</button><button class="btn ghost" data-a="import">백업 불러오기</button></div>
@@ -691,6 +701,8 @@ const A={
  pmove:b=>{UI.anchor=shift(UI.period,UI.anchor,+b.dataset.n);render()},ptoday:()=>{UI.anchor=today();render()},
  calday:b=>{UI.calDay=b.dataset.d;render();const s=document.querySelectorAll('.card.mt');if(s.length)s[s.length-1].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'nearest'})},
  cmove:b=>{const d=pd(UI.calMonth+'-01');d.setMonth(d.getMonth()+ +b.dataset.n);UI.calMonth=ymd(d).slice(0,7);render()},
+ lmove:b=>{const d=pd(UI.listMonth+'-01');d.setMonth(d.getMonth()+ +b.dataset.n);UI.listMonth=ymd(d).slice(0,7);render()},
+ lthis:()=>{UI.listMonth=today().slice(0,7);render()},
  ctoday:()=>{UI.calMonth=today().slice(0,7);UI.calDay=today();render()},
  done:()=>{const e=cur();if(!e)return;const d=($('#doneDate')||{}).value;e.status='done';e.doneAt=isDate(d)?d:today();touch(e);save();refreshSheet();render();toast('완독! 1권으로 기록했어요')},
  undone:()=>{const e=cur();if(!e)return;e.status='reading';delete e.doneAt;touch(e);save();refreshSheet();render()},
