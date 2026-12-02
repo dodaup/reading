@@ -100,6 +100,13 @@ table.avg th{font-weight:500;color:var(--mut);font-size:13px}
 table.avg td:first-child,table.avg th:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1;padding-right:12px}
 table.avg tr.sumr td{font-weight:700;background:var(--soft)}table.avg tr.sumr td:first-child{background:var(--soft)}
 table.avg .tot{font-weight:700}
+.hst{display:flex;height:26px;border-radius:7px;overflow:hidden;background:var(--soft)}.hst i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:700;color:#fff;min-width:0;overflow:hidden;white-space:nowrap}
+.lgd{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:13px}.lgd span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.lgd span i{width:10px;height:10px;border-radius:2px;display:inline-block}.lgd small{color:var(--mut)}
+.ys{display:grid;grid-template-columns:repeat(var(--n),minmax(48px,72px));gap:12px;overflow-x:auto;padding-bottom:4px}
+.ysc{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:4px 0;cursor:pointer;border-radius:8px}.ysc[aria-pressed=true]{background:var(--soft)}
+.ysc b{font-size:14px;font-variant-numeric:tabular-nums}.ysb{width:36px;height:150px;background:var(--soft);border-radius:6px 6px 3px 3px;display:flex;flex-direction:column-reverse;overflow:hidden}.ysb i{display:block;width:100%}
+.ysl{font-size:13px;text-align:center;line-height:1.2}.ysl small{color:var(--mut);font-size:12px}
+table.avg td.hi{color:var(--pri);font-weight:700}table.lx th small{color:var(--mut);font-weight:400}
 .hb.hb2{grid-template-columns:6em minmax(40px,1fr) auto}.hb.hb2 .r{font-size:13px}
 .krow{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.kn{flex:1 1 140px}.kg{flex:0 0 78px}.kg select{padding:9px 6px}
 .kar{display:flex;flex-direction:column;gap:2px;flex:none}.kar button{width:34px;height:21px;border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:10px;line-height:1;cursor:pointer;color:var(--mut);padding:0}.kar button:disabled{opacity:.3;cursor:default}
@@ -498,6 +505,7 @@ function stArea(k){const cat=['jip','eng','kor'].includes(UI.arCat)?UI.arCat:'en
  let s,e,nav;if(per==='year'){const sy=UI.stYear;s=sy+'-01-01';e=sy+'-12-31';nav=yearNav(k,sy)}else{({s,e}=monthRange(UI.stMonth));nav=monthNav(UI.stMonth)}
  const ens=D.entries.filter(en=>en.kid===k&&en.cat===cat);
  const agg=(s,e)=>{const items={};for(const en of ens){let p=0,act=false;for(const l of en.logs)if(l.date>=s&&l.date<=e){p+=+l.pages||0;act=true}const dn=en.status==='done'&&en.doneAt>=s&&en.doneAt<=e;if(!act&&!dn)continue;const it=items[en.titleId]||(items[en.titleId]={t:tt(en),p:0,d:0});it.p+=p;if(dn)it.d++}return Object.values(items)};
+ if(per==='year')return arTop(cat,per)+arYears(k,c,ens,agg,unit);
  const list=agg(s,e),tp=list.reduce((a,x)=>a+x.p,0),td=list.reduce((a,x)=>a+x.d,0);
  const groups=[['영역별',t=>t.area,[...AREA[lang]],'미분류']];if(lang==='en')groups.push(['종류별',t=>t.kind,[...KINDS],'미분류'],['렉사일별',t=>lexBand(t.lexile),[...LEXB],'미입력']);
  const bucket=(arr,keyOf,none)=>{const o={};for(const x of arr){const key=keyOf(x.t)||none;const q=o[key]||(o[key]={p:0,d:0});q.p+=x.p;q.d+=x.d}return o};
@@ -509,13 +517,41 @@ function stArea(k){const cat=['jip','eng','kor'].includes(UI.arCat)?UI.arCat:'en
   const row=(lab,f,cls)=>`<tr class="${cls||''}"><td>${lab}</td>${per.map(o=>`<td>${show(f(o))}</td>`).join('')}<td class="tot">${show(f(tot))}</td></tr>`;
   const sum=o=>Object.values(o).reduce((a,v)=>a+val(v),0);
   return`<h3 style="font-size:15px;margin:14px 0 6px">${name}</h3><div class="scroll yt"><table class="avg"><thead><tr><th></th>${months.map(m=>`<th>${m.mo}월</th>`).join('')}<th>Total</th></tr></thead><tbody>${keys.map(x=>row(esc(x),o=>val(o[x]))).join('')}${row('합계',sum,'sumr')}</tbody></table></div>`};
- return`<div class="seg">${['jip','eng','kor'].map(x=>`<button data-a="arcat" data-v="${x}" aria-pressed="${cat===x}">${CAT[x].n}</button>`).join('')}</div>
- <div class="seg">${[['month','월'],['year','연간']].map(([v,n])=>`<button data-a="arper" data-v="${v}" aria-pressed="${per===v}">${n}</button>`).join('')}</div>${nav}
+ return arTop(cat,per)+`${nav}
  <p class="mut" style="margin:0 0 4px">${c.n} · 완독 <b style="color:var(--ink)">${td}권</b> · <b style="color:var(--ink)">${num(tp)}쪽</b></p>
  ${list.length?groups.map(bars).join(''):'<p class="empty">이 기간에 읽은 책이 없어요.</p>'}
  <div class="card mt"><div class="ch"><h2>${sy}년${gradeOf(k,sy+'-01-01')?` (${gradeOf(k,sy+'-01-01')})`:''} 월별 · Total</h2><div class="seg" style="min-width:150px">${[['b','권수'],['p','쪽수']].map(([v,n])=>`<button data-a="arunit" data-v="${v}" aria-pressed="${unit===v}">${n}</button>`).join('')}</div></div>
  ${per==='month'?`<div class="row" style="justify-content:flex-end;margin-top:-4px"><button class="lnk" data-a="syr" data-n="-1">‹ 이전 해</button><button class="lnk" data-a="syr" data-n="1">다음 해 ›</button></div>`:''}
  ${groups.map(table).join('')}<p class="help" style="margin-top:10px">권수 = 그 달 완독한 횟수 (같은 책을 두 번 완독하면 2권)</p></div>`}
+const SEGC=['#2f6fdb','#1f9d6b','#e0663a','#c99400','#8a5cd6','#d6457a','#2aa3b8','#5b6b2f','#9aa0aa'];
+function arTop(cat,per){return`<div class="seg">${['jip','eng','kor'].map(x=>`<button data-a="arcat" data-v="${x}" aria-pressed="${cat===x}">${CAT[x].n}</button>`).join('')}</div>
+ <div class="seg">${[['month','월'],['year','연간']].map(([v,n])=>`<button data-a="arper" data-v="${v}" aria-pressed="${per===v}">${n}</button>`).join('')}</div>`}
+function arYears(k,c,ens,agg,unit){const lang=c.lang,ty=+today().slice(0,4);let y0=ty;
+ for(const en of ens){for(const l of en.logs)y0=Math.min(y0,+l.date.slice(0,4));if(en.doneAt)y0=Math.min(y0,+en.doneAt.slice(0,4))}
+ const years=[];for(let y=y0;y<=ty;y++)years.push({y,g:gradeOf(k,y+'-01-01'),list:agg(y+'-01-01',y+'-12-31')});
+ const all=agg(y0+'-01-01',ty+'-12-31');const val=v=>v?(unit==='b'?v.d:v.p):0;const U=unit==='b'?'권':'쪽';
+ const bucket=(arr,keyOf,none)=>{const o={};for(const x of arr){const key=keyOf(x.t)||none;const q=o[key]||(o[key]={p:0,d:0});q.p+=x.p;q.d+=x.d}return o};
+ const yh=x=>`${x.y}년${x.g?`<br><small>${x.g}</small>`:''}`;
+ const unitSeg=`<div class="seg" style="margin-top:8px">${[['b','권수 (완독)'],['p','쪽수']].map(([v,n])=>`<button data-a="arunit" data-v="${v}" aria-pressed="${unit===v}">${n}</button>`).join('')}</div>`;
+ // 1 lexile table
+ let lex='';if(lang==='en'){const per=years.map(x=>bucket(x.list,t=>lexBand(t.lexile),'미입력')),tot=bucket(all,t=>lexBand(t.lexile),'미입력');
+  const rows=[...LEXB,...(tot['미입력']?['미입력']:[])];const cols=[...per,tot];const mx=cols.map(o=>Math.max(0,...LEXB.map(b=>val(o[b]))));
+  lex=`<div class="card mt"><div class="ch"><h2>렉사일 단계별</h2><span class="mut" style="font-size:13px">해마다 가장 많은 단계 <b style="color:var(--pri)">파란색</b></span></div><div class="scroll yt"><table class="avg lx"><thead><tr><th></th>${years.map(x=>`<th>${yh(x)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+  ${rows.map(b=>`<tr><td>${esc(b)}</td>${cols.map((o,i)=>{const v=val(o[b]);return`<td class="${i===cols.length-1?'tot ':''}${v&&v===mx[i]&&b!=='미입력'?'hi':''}">${v?num(v):'·'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div><p class="help">단위: ${U}</p></div>`}
+ // 2 summary
+ const sum=`<div class="card mt"><h2>연도별 요약</h2><div class="scroll yt" style="margin-top:8px"><table class="avg"><thead><tr><th></th>${years.map(x=>`<th>${yh(x)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+  ${[['완독 권수',v=>v.d],['쪽수',v=>v.p]].map(([n,f])=>`<tr><td>${n}</td>${years.map(x=>`<td>${num(x.list.reduce((a,v)=>a+f(v),0))}</td>`).join('')}<td class="tot">${num(all.reduce((a,v)=>a+f(v),0))}</td></tr>`).join('')}</tbody></table></div></div>`;
+ // 3,4 stacked
+ const stacked=(name,keyOf,order,none)=>{const tot=bucket(all,keyOf,none);const keys=[...order,...(tot[none]?[none]:[])];const col=i=>keys[i]===none?'#9aa0aa':SEGC[i%8];
+  const T=keys.reduce((a,x)=>a+val(tot[x]),0);
+  const hbar=T?`<div class="hst">${keys.map((x,i)=>{const v=val(tot[x]);return v?`<i style="width:${v/T*100}%;background:${col(i)}" title="${esc(x)} ${num(v)}${U}">${v/T>=.12?Math.round(v/T*100)+'%':''}</i>`:''}).join('')}</div>`:'<p class="empty">아직 기록이 없어요.</p>';
+  const legend=`<div class="lgd">${keys.map((x,i)=>{const v=val(tot[x]);return`<span><i style="background:${col(i)}"></i>${esc(x)} <b>${num(v)}</b>${T&&v?` <small>(${Math.round(v/T*100)}%)</small>`:''}</span>`}).join('')}</div>`;
+  const per=years.map(x=>bucket(x.list,keyOf,none)),yt=per.map(o=>keys.reduce((a,x)=>a+val(o[x]),0)),ym=Math.max(1,...yt);
+  const sel=UI.arSel&&UI.arSel[name];
+  const vbars=`<div class="ys" style="--n:${years.length}">${years.map((x,j)=>`<button class="ysc" data-a="ysel" data-g="${name}" data-y="${x.y}" aria-pressed="${sel===x.y}"><b>${num(yt[j])}</b><span class="ysb">${keys.map((kk,i)=>{const v=val(per[j][kk]);return v?`<i style="height:${v/ym*100}%;background:${col(i)}"></i>`:''}).join('')}</span><span class="ysl">${yh(x)}</span></button>`).join('')}</div>`;
+  const j=years.findIndex(x=>x.y===sel);const det=j>=0?`<div class="lgd" style="margin-top:6px"><b style="width:100%">${sel}년 ${name}</b>${keys.filter(kk=>val(per[j][kk])).map(kk=>`<span><i style="background:${col(keys.indexOf(kk))}"></i>${esc(kk)} <b>${num(val(per[j][kk]))}</b></span>`).join('')||'<span class="mut">기록 없음</span>'}</div>`:'<p class="help">연도 막대를 누르면 그해 숫자가 나와요.</p>';
+  return`<div class="card mt"><div class="ch"><h2>${name}</h2><span class="mut" style="font-size:13px">단위: ${U}</span></div><h3 style="font-size:14px;margin:4px 0 6px;color:var(--mut);font-weight:500">Total ${num(T)}${U}</h3>${hbar}${legend}<h3 style="font-size:14px;margin:16px 0 6px;color:var(--mut);font-weight:500">연도별</h3>${vbars}${det}</div>`};
+ return unitSeg+lex+sum+stacked('영역별',t=>t.area,AREA[lang],'미분류')+(lang==='en'?stacked('종류별',t=>t.kind,KINDS,'미분류'):'')}
 /* ---------- 화면: 설정 ---------- */
 function vSettings(){const s=D.settings;const lb=s.lastBackup?new Date(s.lastBackup):null;
  return`<section><div class="ph"><h1>설정</h1></div><div class="grid2" style="margin-top:0">
@@ -757,6 +793,7 @@ const A={
  stab:b=>{UI.stTab=b.dataset.v;render();top0()},
  smon:b=>{const n=+b.dataset.n;if(!n)UI.stMonth=today().slice(0,7);else{const d=pd(UI.stMonth+'-01');d.setMonth(d.getMonth()+n);UI.stMonth=ymd(d).slice(0,7)}render()},
  syr:b=>{const n=+b.dataset.n;UI.stYear=n?UI.stYear+n:schoolYear(today());render()},
+ ysel:b=>{UI.arSel=UI.arSel||{};const g=b.dataset.g,y=+b.dataset.y;UI.arSel[g]=UI.arSel[g]===y?null:y;render()},
  arunit:b=>{UI.arUnit=b.dataset.v;render()},
  arcat:b=>{UI.arCat=b.dataset.v;render()},arper:b=>{UI.arPer=b.dataset.v;render()},
  ltog:b=>{UI.listOpen=UI.listOpen||{};UI.listOpen[b.dataset.v]=!UI.listOpen[b.dataset.v];render()},
