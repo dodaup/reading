@@ -86,8 +86,9 @@ table{border-collapse:collapse;width:100%}
 #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 10px 30px}
 #modal .box{background:#fff;border-radius:16px;padding:16px;max-width:620px;margin:0 auto}
 .ue{display:grid;grid-template-columns:minmax(0,1fr) 28px;gap:5px;align-items:center;margin-bottom:6px;padding:7px;background:#f6f7fb;border-radius:10px}
-.ue .r2{grid-column:1/-1;display:grid;grid-template-columns:52px 124px minmax(0,1fr);gap:5px}
-.ue input{width:100%;padding:6px;font-size:16px}.ue input[type=date]{font-size:14px;padding:6px 4px}.ue .r2 input{font-size:14px}
+.ue .r2{grid-column:1/-1;display:grid;grid-template-columns:48px minmax(0,1fr) 10px minmax(0,1fr);gap:4px;align-items:center}
+.ue .r3{grid-column:1/-1}.ue .r3 input{font-size:14px}
+.ue input{width:100%;padding:6px;font-size:16px}.ue input[type=date]{font-size:14px;padding:6px 4px}.ue .r2 input{font-size:14px}.ue .r2 input[type=date]{padding:6px 2px}
 .rings{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .rk{display:flex;align-items:center;gap:8px;border:2px solid transparent;border-radius:12px;padding:6px;background:#f8f9fc;cursor:pointer}
 .cal7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
@@ -200,22 +201,18 @@ function unitPct(u){if(u.complete)return 100;return u.pages?Math.round(unitDone(
 function bookPages(b){return b.units.reduce((a,u)=>a+(u.pages||0),0)}
 function bookPct(b){const t=bookPages(b);if(t)return Math.round(b.units.reduce((a,u)=>a+unitDone(u),0)/t*100);
   return b.units.length?Math.round(b.units.filter(u=>u.complete).length/b.units.length*100):0}
-function planReady(b){return b.startDate&&b.units.length&&b.units.every(u=>u.pages&&u.due)}
-function planUnitPages(b,date){ // planned pages per unit at date
-  const r={};let prev=b.startDate;
-  for(const u of b.units){
-    if(date>=u.due)r[u.id]=u.pages;
-    else if(date>prev){const span=dnum(u.due)-dnum(prev);r[u.id]=span>0?u.pages*(dnum(date)-dnum(prev))/span:0}
-    else r[u.id]=0;
-    prev=u.due>prev?u.due:prev;
-  }return r;
-}
+function uStart(b,i){const u=b.units[i];if(u.pstart)return u.pstart;if(i===0)return b.startDate||u.due||'';
+  const p=b.units.slice(0,i).reverse().find(x=>x.due);return p?addDays(p.due,1):(b.startDate||u.due||'')}
+function planReady(b){return b.units.length>0&&b.units.every((u,i)=>u.pages&&u.due&&uStart(b,i))}
+function planUnitPages(b,date){ // planned pages per unit at date (start~due inclusive, spread evenly)
+  const r={};b.units.forEach((u,i)=>{let s0=uStart(b,i);const e=u.due;if(!s0||!e||!u.pages){r[u.id]=0;return}if(s0>e)s0=e;
+    r[u.id]=date<s0?0:date>=e?u.pages:u.pages*(dnum(date)-dnum(s0)+1)/(dnum(e)-dnum(s0)+1)});return r}
 function planPct(b,date){if(!planReady(b))return null;const p=planUnitPages(b,date);const t=bookPages(b);return Math.round(Object.values(p).reduce((a,x)=>a+x,0)/t*100)}
 function fmtMin(m){m=Math.round(m||0);if(!m)return'0분';const h=Math.floor(m/60),r=m%60;return(h?h+'시간':'')+(r?(h?' ':'')+r+'분':'')}
 function bookInfo(b){const ls=S.logs.filter(l=>l.bookId===b.id),ds=[...new Set(ls.map(l=>l.date))].sort();
-  const allDone=b.units.length>0&&b.units.every(u=>u.complete),dues=b.units.map(u=>u.due).filter(Boolean).sort();
+  const allDone=b.units.length>0&&b.units.every(u=>u.complete),dues=b.units.map(u=>u.due).filter(Boolean).sort(),sts=b.units.map((u,i)=>u.due?uStart(b,i):'').filter(Boolean).sort();
   return{start:b.actualStart||ds[0]||'',end:b.actualEnd||(allDone&&ds.length?ds[ds.length-1]:''),done:!!b.actualEnd||allDone,days:ds.length,min:ls.reduce((a,l)=>a+(l.min||0),0),
-    planStart:b.startDate||'',planEnd:dues.length?dues[dues.length-1]:''}}
+    planStart:sts[0]||b.startDate||'',planEnd:dues.length?dues[dues.length-1]:''}}
 function infoLine(b){const i=bookInfo(b);
   return`${i.planStart||i.planEnd?`계획 ${i.planStart||'?'} ~ ${i.planEnd||'?'}<br>`:''}실제 ${i.start||'시작 전'}${i.start?' ~ '+(i.end||'진행중'):''} · 총 학습일 <b>${i.days}일</b>${i.min?' · '+fmtMin(i.min):''}`}
 function studied(kidId,date){return S.logs.some(l=>l.kidId===kidId&&l.date===date)}
@@ -265,8 +262,8 @@ function vHome(){
 function homeCal(){
   const t=today();UI.month=UI.month||t.slice(0,7);
   const[y,m]=UI.month.split('-').map(Number),first=UI.month+'-01',off=new Date(y,m-1,1).getDay(),last=new Date(y,m,0).getDate(),weeks=Math.ceil((off+last)/7),kc=kid().color;
-  const bs=kidBooks(true).map((b,i)=>{let prev=b.startDate||'';const us=[];
-    b.units.forEach(u=>{if(!u.due)return;const s0=prev?(prev===b.startDate&&!us.length?prev:addDays(prev,1)):u.due;us.push({s:s0>u.due?u.due:s0,e:u.due,n:u.name});prev=u.due});
+  const bs=kidBooks(true).map((b,i)=>{const us=[];
+    b.units.forEach((u,k)=>{if(!u.due)return;const s0=uStart(b,k);us.push({s:s0&&s0<u.due?s0:u.due,e:u.due,n:u.name})});
     return{b,i:bookInfo(b),c:PAL[i%PAL.length],us}});let any=false;const used=new Set();
   let h=`<div class="card"><div class="row" style="margin-bottom:6px"><button class="btn g s" onclick="shiftMonth(-1)">◀</button><b class="sp" style="text-align:center">${y}년 ${m}월</b><button class="btn g s" onclick="shiftMonth(1)">▶</button></div>
   <div class="cal7">${'일월화수목금토'.split('').map(x=>`<div class="h">${x}</div>`).join('')}</div>`;
@@ -278,9 +275,10 @@ function homeCal(){
     const seg=(s,e)=>{if(!s||!e||e<s||e<ws||s>we)return null;const a=s<ws?ws:s,z=e>we?we:e;return[dnum(a)-dnum(ws)+1,dnum(z)-dnum(ws)+2,s>=ws,e<=we]};
     bs.forEach(({b,i,c,us})=>{
       const P=us.map((u,j)=>({g:seg(u.s,u.e),n:u.n,j})).filter(x=>x.g),A=i.start?seg(i.start,i.end||(i.start>t?i.start:t)):null;if(!P.length&&!A)return;any=true;used.add(b.id);
-      h+=`<div class="cl" onclick="openBook('${b.id}')">`+(P.length?P.map(x=>`<div class="cp" style="grid-column:${x.g[0]}/${x.g[1]};background:${c}${x.j%2?'4d':'26'};border-radius:${x.g[2]?3:0}px ${x.g[3]?3:0}px ${x.g[3]?3:0}px ${x.g[2]?3:0}px;${x.g[2]?`border-left:2px solid ${c}`:''}">${esc(x.n)}</div>`).join('')
+      const ends=[];P.sort((a,z)=>a.g[0]-z.g[0]).forEach(x=>{let r=ends.findIndex(e=>e<=x.g[0]);if(r<0){r=ends.length;ends.push(0)}ends[r]=x.g[1];x.r=r+1});const nr=Math.max(1,ends.length);
+      h+=`<div class="cl" style="grid-template-rows:repeat(${nr},14px) 4px" onclick="openBook('${b.id}')">`+(P.length?P.map(x=>`<div class="cp" style="grid-row:${x.r};grid-column:${x.g[0]}/${x.g[1]};background:${c}${x.j%2?'4d':'26'};border-radius:${x.g[2]?3:0}px ${x.g[3]?3:0}px ${x.g[3]?3:0}px ${x.g[2]?3:0}px;${x.g[2]?`border-left:2px solid ${c}`:''}">${esc(x.n)}</div>`).join('')
         :`<div class="cp" style="grid-column:${A[0]}/${A[1]};color:${c}">${esc(b.name)}</div>`)+
-        (A?`<div class="ca" style="grid-column:${A[0]}/${A[1]};background:${c};border-radius:${A[2]?3:0}px ${A[3]?3:0}px ${A[3]?3:0}px ${A[2]?3:0}px"></div>`:'')+'</div>'});
+        (A?`<div class="ca" style="grid-row:${nr+1};grid-column:${A[0]}/${A[1]};background:${c};border-radius:${A[2]?3:0}px ${A[3]?3:0}px ${A[3]?3:0}px ${A[2]?3:0}px"></div>`:'')+'</div>'});
     h+='</div>';
   }
   const lg=bs.filter(x=>used.has(x.b.id)).map(x=>`<div class="row" style="gap:6px;font-size:13px;margin-top:4px"><i style="display:inline-block;width:14px;height:10px;border-radius:3px;background:${x.c}"></i>${esc(x.b.name)}</div>`).join('');
@@ -375,7 +373,8 @@ function newBook(){
   <button class="btn g" style="width:100%" onclick="closeModal()">취소</button>`);
 }
 function editBook(id){startEdit(JSON.parse(JSON.stringify(book(id))),true)}
-function startEdit(b,exists){EB=b;EB._exists=!!exists||!!book(b.id);EB._stages=b.stages.join(', ');EB._rounds=(b.rounds||RPRESET[3]).join(', ');drawEdit()}
+function setDue(i,v){const u=EB.units[i];u.due=v;const n=EB.units[i+1];if(v&&n&&(!n.pstart||n.pstart<=v)){n.pstart=addDays(v,1);drawEdit()}}
+function startEdit(b,exists){b.units.forEach((u,i)=>{if(!u.pstart&&u.due){const s0=uStart(b,i);if(s0)u.pstart=s0}});EB=b;EB._exists=!!exists||!!book(b.id);EB._stages=b.stages.join(', ');EB._rounds=(b.rounds||RPRESET[3]).join(', ');drawEdit()}
 function drawEdit(){
   const b=EB;
   modal(`<h3 style="margin-top:0">${b._exists?'문제집 편집':'문제집 등록'}</h3>
@@ -385,19 +384,20 @@ function drawEdit(){
   <label class="f"><span>단계 (쉼표로 구분 — 예: A, B, C / 개념, 기본, 응용, 단평1, 단평2)</span><input value="${esc(b._stages)}" oninput="EB._stages=this.value"></label>
   <label class="f"><span>오답 회차 (2~4개, 쉼표로 구분)</span><input id="ebR" value="${esc(b._rounds)}" oninput="EB._rounds=this.value"></label>
   <div class="row" style="margin-top:-2px">${[2,3,4].map(n=>`<button class="btn g s" onclick="EB._rounds='${RPRESET[n].join(', ')}';document.getElementById('ebR').value=EB._rounds">${n}회: ${RPRESET[n].join('·')}</button>`).join('')}</div>
-  <label class="f"><span>계획 시작일 (단원별 목표일과 함께 계획선이 돼요)</span><input type="date" value="${b.startDate||''}" onchange="EB.startDate=this.value"></label>
   <div class="row"><label class="f" style="flex:1"><span>실제 시작일 (비우면 첫 기록일)</span><input type="date" value="${b.actualStart||''}" onchange="EB.actualStart=this.value"></label>
   <label class="f" style="flex:1"><span>실제 완료일 (비우면 모든 단원 완료 시 마지막 기록일)</span><input type="date" value="${b.actualEnd||''}" onchange="EB.actualEnd=this.value"></label></div>
-  <div style="margin:12px 0 6px"><b>단원</b> <span class="muted">— 단원명 / 쪽수 · 목표 완료일 · 단계(이 단원만 다를 때)</span></div>
+  <div style="margin:12px 0 6px"><b>단원</b> <span class="muted">— 단원명 / 쪽수 · 계획 시작일 ~ 완료일 / 단계(이 단원만 다를 때)</span></div>
+  <div class="muted" style="margin:-2px 0 8px">완료일을 넣으면 다음 단원 시작일이 그다음 날로 자동으로 채워져요. 단원이 겹쳐도 괜찮아요.</div>
   ${b.units.map((u,i)=>`<div class="ue"><input value="${esc(u.name)}" oninput="EB.units[${i}].name=this.value" placeholder="단원명"><button class="x" onclick="EB.units.splice(${i},1);drawEdit()">✕</button>
-   <div class="r2"><input type="number" inputmode="numeric" value="${u.pages??''}" oninput="EB.units[${i}].pages=num(this.value)" placeholder="쪽"><input type="date" value="${u.due||''}" onchange="EB.units[${i}].due=this.value">
-   <input value="${esc(u._st!=null?u._st:(u.stages||[]).join(', '))}" oninput="EB.units[${i}]._st=this.value" placeholder="단계 (다를 때만)"></div></div>`).join('')}
-  <button class="btn g s" onclick="EB.units.push({id:uid(),name:(EB.units.length+1)+'. ',pages:null,due:'',complete:false,cells:[]});drawEdit()">+ 단원 추가</button>
+   <div class="r2"><input type="number" inputmode="numeric" value="${u.pages??''}" oninput="EB.units[${i}].pages=num(this.value)" placeholder="쪽"><input type="date" value="${u.pstart||''}" onchange="EB.units[${i}].pstart=this.value"><span style="text-align:center;color:#999">~</span><input type="date" value="${u.due||''}" onchange="setDue(${i},this.value)"></div>
+   <div class="r3"><input value="${esc(u._st!=null?u._st:(u.stages||[]).join(', '))}" oninput="EB.units[${i}]._st=this.value" placeholder="단계 (다를 때만)"></div></div>`).join('')}
+  <button class="btn g s" onclick="const L=EB.units[EB.units.length-1];EB.units.push({id:uid(),name:(EB.units.length+1)+'. ',pages:null,pstart:L&&L.due?addDays(L.due,1):'',due:'',complete:false,cells:[]});drawEdit()">+ 단원 추가</button>
   <label class="f" style="margin-top:12px"><input type="checkbox" ${b.archived?'checked':''} onchange="EB.archived=this.checked" style="width:auto"> 보관 (다 끝난 문제집 — 목록 아래로, 기록 선택에서 숨김)</label>
   <div class="row" style="margin-top:14px">${b._exists?`<button class="btn d" onclick="delBook()">삭제</button>`:''}<span class="sp"></span><button class="btn g" onclick="closeModal()">취소</button><button class="btn" onclick="saveBook()">저장</button></div>`);
 }
 function saveBook(){
   const b=EB;if(!b.name.trim()){alert('문제집 이름을 입력하세요.');return}
+  const bad=b.units.find(u=>u.pstart&&u.due&&u.pstart>u.due);if(bad){alert(`'${bad.name}' 시작일이 완료일보다 늦어요.`);return}
   const ns=b._stages.split(',').map(s=>s.trim()).filter(Boolean);if(!ns.length){alert('단계를 하나 이상 입력하세요.');return}
   const nr=b._rounds.split(',').map(s=>s.trim()).filter(Boolean);if(nr.length<2||nr.length>4){alert('오답 회차는 2~4개로 입력하세요. (첫 번째는 1차 채점)');return}
   const oldR=b.rounds||RPRESET[3];
