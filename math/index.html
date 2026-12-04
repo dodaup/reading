@@ -101,6 +101,7 @@ table{border-collapse:collapse;width:100%}
 .cl{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:14px 4px;row-gap:1px;margin-top:2px;cursor:pointer}
 .cp{grid-row:1;min-width:0;font-size:10px;line-height:14px;padding:0 4px;border-radius:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#333}
 .ca{grid-row:2;height:4px}
+.ca2{font-size:9.5px;line-height:15px;color:#fff;font-weight:600;padding:0 3px;border-radius:3px;margin:0 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .cb{grid-row:1;font-size:10px;font-weight:700;line-height:14px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .stg{border:1px solid #eceef3;border-radius:12px;padding:8px;margin:8px 0}.stg.dn{border-color:#b2f2bb;background:#fbfffb}
 .sh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.sh b:first-child{font-size:15px}
@@ -242,7 +243,7 @@ function addDemo(){
 function load(){
   try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
   if(!S||!Array.isArray(S.kids)){S=seed();save()}
-  S.road=S.road||{};S.books=S.books||[];S.logs=S.logs||[];S.books.forEach(b=>{if(!b.rounds)b.rounds=RPRESET[3].slice()});
+  S.road=S.road||{};S.books=S.books||[];S.logs=S.logs||[];S.books.forEach((b,i)=>{if(!b.rounds)b.rounds=RPRESET[3].slice();if(!b.color)b.color=PAL[i%PAL.length]});
   if(!S.mig1){S.books.forEach(b=>{if(/디딤돌/.test(b.name)&&/(기본\+응용|기응)/.test(b.name)&&!b.units.some(u=>/실력보강/.test(u.name)))b.units.push(appendixUnit())});S.mig1=true;save()}
   if(!S.mig2){S.books.forEach(b=>{if(!/디딤돌/.test(b.name)||!/3-2/.test(b.name))return;
     b.units.forEach(u=>{const i=UNITS32.indexOf(u.name);if(i<0)return;const c=u.cells[0];if(c&&!hasSubs(c)){c.subs=ddgSubs(i,c.w1!=null,isUnitDone(b,u));recalc(c)}
@@ -338,12 +339,17 @@ function vHome(){
       ${bar(a,k.color,p)}<div class="muted" style="margin-top:3px">${p!=null?diff:'계획 미설정 — 문제집 편집에서 계획 시작일·단원별 쪽수·목표일을 넣으면 계획선이 보여요'}</div></div>`});
   return h+'</div>';
 }
+function dayLabels(b){const m={},add=(d,un,s)=>{const x=(m[d]=m[d]||{});(x[un]=x[un]||new Set());if(s)x[un].add(s)};
+  b.units.forEach(u=>{const un=(u.name.match(/^\s*(\d+)/)||[])[1]||u.name.slice(0,3);ust(b,u).forEach((s,si)=>cellDates(u.cells[si]).forEach(d=>add(d,un,s)));
+    S.logs.filter(l=>l.unitId===u.id).forEach(l=>add(l.date,un,''))});
+  S.logs.filter(l=>l.bookId===b.id&&!b.units.some(u=>u.id===l.unitId)).forEach(l=>{m[l.date]=m[l.date]||{}});
+  const out={};Object.keys(m).forEach(d=>{out[d]=Object.keys(m[d]).sort((a,z)=>a.localeCompare(z,undefined,{numeric:true})).map(un=>{const st=[...m[d][un]];return/^\d+$/.test(un)?(st.length?un+'.'+st.join('·'):un+'단원'):un+(st.length?' '+st.join('·'):'')}).join(', ')||'공부'});return out}
 function homeCal(){
   const t=today();UI.month=UI.month||t.slice(0,7);
   const[y,m]=UI.month.split('-').map(Number),first=UI.month+'-01',off=new Date(y,m-1,1).getDay(),last=new Date(y,m,0).getDate(),weeks=Math.ceil((off+last)/7),kc=kid().color;
   const bs=kidBooks(true).map((b,i)=>{const us=[];
     b.units.forEach((u,k)=>{if(!u.due)return;const s0=uStart(b,k);us.push({s:s0&&s0<u.due?s0:u.due,e:u.due,n:u.name})});
-    return{b,i:bookInfo(b),c:PAL[i%PAL.length],us}});let any=false;const used=new Set();
+    return{b,i:bookInfo(b),c:b.color||PAL[i%PAL.length],us,lab:dayLabels(b)}});let any=false;const used=new Set();
   let h=`<div class="card"><div class="row" style="margin-bottom:6px"><button class="btn g s" onclick="shiftMonth(-1)">◀</button><b class="sp" style="text-align:center">${y}년 ${m}월</b><button class="btn g s" onclick="shiftMonth(1)">▶</button></div>
   <div class="cal7">${'일월화수목금토'.split('').map(x=>`<div class="h">${x}</div>`).join('')}</div>`;
   for(let w=0;w<weeks;w++){const ws=addDays(first,-off+7*w),we=addDays(ws,6);
@@ -352,19 +358,19 @@ function homeCal(){
       h+=`<div class="cd ${inM?'':'om'} ${ds===t?'t':''} ${ds===UI.date?'sel':''}" onclick="UI.date='${ds}';render()"><span>${Number(ds.slice(8))}</span>${me?`<i style="background:${kc}"></i>`:(ds<t&&inM?'<em>✕</em>':'')}</div>`}
     h+='</div>';
     const seg=(s,e)=>{if(!s||!e||e<s||e<ws||s>we)return null;const a=s<ws?ws:s,z=e>we?we:e;return[dnum(a)-dnum(ws)+1,dnum(z)-dnum(ws)+2,s>=ws,e<=we]};
-    bs.forEach(({b,i,c,us})=>{
-      const P=us.map((u,j)=>({g:seg(u.s,u.e),n:u.n,j})).filter(x=>x.g),ld=new Set(bookDates(b)),runs=[];
-      for(let d=0;d<7;d++){if(!ld.has(addDays(ws,d)))continue;const r=runs[runs.length-1];if(r&&r[1]===d+1)r[1]=d+2;else runs.push([d+1,d+2])}
+    bs.forEach(({b,i,c,us,lab})=>{
+      const P=us.map((u,j)=>({g:seg(u.s,u.e),n:u.n,j})).filter(x=>x.g),runs=[];
+      for(let d=0;d<7;d++){const L=lab[addDays(ws,d)];if(!L)continue;const r=runs[runs.length-1];if(r&&r[1]===d+1&&r[2]===L)r[1]=d+2;else runs.push([d+1,d+2,L])}
       const A=runs.length?[Math.min(...runs.map(r=>r[0])),Math.max(...runs.map(r=>r[1]))]:null;if(!P.length&&!A)return;any=true;used.add(b.id);
       const ends=[];P.sort((a,z)=>a.g[0]-z.g[0]).forEach(x=>{let r=ends.findIndex(e=>e<=x.g[0]);if(r<0){r=ends.length;ends.push(0)}ends[r]=x.g[1];x.r=r+1});const nr=Math.max(1,ends.length)+(P.length?1:0);
       const c0=Math.min(...P.map(x=>x.g[0]),A?A[0]:9),c1=Math.max(...P.map(x=>x.g[1]),A?A[1]:0);
-      h+=`<div class="cl" style="grid-template-rows:repeat(${nr},14px) 4px" onclick="openBook('${b.id}')">`+(P.length?`<div class="cb" style="grid-column:${c0}/${c1};color:${c}">${esc(b.name)}</div>`:'')+(P.length?P.map(x=>`<div class="cp" style="grid-row:${x.r+1};grid-column:${x.g[0]}/${x.g[1]};background:${c}${x.j%2?'4d':'26'};border-radius:${x.g[2]?3:0}px ${x.g[3]?3:0}px ${x.g[3]?3:0}px ${x.g[2]?3:0}px;${x.g[2]?`border-left:2px solid ${c}`:''}">${esc(x.n)}</div>`).join('')
+      h+=`<div class="cl" style="grid-template-rows:repeat(${nr},14px) 15px" onclick="openBook('${b.id}')">`+(P.length?`<div class="cb" style="grid-column:${c0}/${c1};color:${c}">${esc(b.name)}</div>`:'')+(P.length?P.map(x=>`<div class="cp" style="grid-row:${x.r+1};grid-column:${x.g[0]}/${x.g[1]};background:${c}${x.j%2?'4d':'26'};border-radius:${x.g[2]?3:0}px ${x.g[3]?3:0}px ${x.g[3]?3:0}px ${x.g[2]?3:0}px;${x.g[2]?`border-left:2px solid ${c}`:''}">${esc(x.n)}</div>`).join('')
         :`<div class="cp" style="grid-column:${A[0]}/${A[1]};color:${c}">${esc(b.name)}</div>`)+
-        runs.map(r=>`<div class="ca" style="grid-row:${nr+1};grid-column:${r[0]}/${r[1]};background:${c};border-radius:3px;margin:0 1px"></div>`).join('')+'</div>'});
+        runs.map(r=>`<div class="ca2" style="grid-row:${nr+1};grid-column:${r[0]}/${r[1]};background:${c}" title="${esc(r[2])}">${esc(r[2])}</div>`).join('')+'</div>'});
     h+='</div>';
   }
   const lg=bs.filter(x=>used.has(x.b.id)).map(x=>`<div class="row" style="gap:6px;font-size:13px;margin-top:4px"><i style="display:inline-block;width:14px;height:10px;border-radius:3px;background:${x.c}"></i>${esc(x.b.name)}</div>`).join('');
-  return h+lg+`<div class="muted" style="margin-top:6px">${any?'연한 막대 = 단원별 계획 기간(단원명 표시), 진한 선 = 실제로 공부한 날 · ':'문제집 편집에서 계획 시작일·단원 목표일을 넣으면 계획 막대가, 공부를 기록하면 진행 선이 그려져요 · '}<i style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${kc}"></i> 공부한 날 <span style="color:#e599b4">✕</span> 안 한 날</div></div>`;
+  return h+lg+`<div class="muted" style="margin-top:6px">${any?'연한 막대 = 단원별 계획 기간, 진한 막대 = 실제로 공부한 날 (단원·단계 표시) · ':'문제집 편집에서 계획 시작일·단원 목표일을 넣으면 계획 막대가, 공부를 기록하면 진행 선이 그려져요 · '}<i style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${kc}"></i> 공부한 날 <span style="color:#e599b4">✕</span> 안 한 날</div></div>`;
 }
 function openLog(){UI.logDraft={};drawLog()}
 function drawLog(){
@@ -397,10 +403,10 @@ function delLog(id){if(!confirm('이 기록을 지울까요?'))return;S.logs=S.l
 function vBooks(){
   if(UI.bookId&&book(UI.bookId))return vBook(book(UI.bookId));
   const k=kid(),bs=kidBooks(true);
-  let h=progressBoard()+`<div class="row" style="margin:14px 0 10px"><b class="sp">${esc(k.name)} 문제집 목록</b><button class="btn s" onclick="newBook()">+ 새 문제집</button></div>`;
+  let h=progressBoard()+`<div class="row" style="margin:14px 0 10px"><b class="sp">${esc(k.name)} 문제집 목록</b><button class="btn g s" onclick="UI.reorder=!UI.reorder;render()">${UI.reorder?'순서 편집 끝':'순서 편집'}</button><button class="btn s" onclick="newBook()">+ 새 문제집</button></div>`;
   if(!bs.length)h+='<div class="card muted">등록된 문제집이 없어요.</div>';
   bs.forEach(b=>{const c=course(b.course),RR=rounds(b),RL=RR[RR.length-1],t1=agg(allCells(b),'w1').p,t3=agg(allCells(b),RL[0]).p;
-    h+=`<div class="card" onclick="openBook('${b.id}')" style="cursor:pointer;${b.archived?'opacity:.55':''}"><div class="row"><b class="sp">${esc(b.name)}</b>${c?`<span class="tag">${c.name}</span>`:''}${b.archived?'<span class="tag">보관</span>':''}</div>
+    h+=`<div class="card" ${UI.reorder?'':`onclick="openBook('${b.id}')"`} style="cursor:pointer;${b.archived?'opacity:.55':''};border-left:4px solid ${b.color||PAL[0]}"><div class="row">${UI.reorder?`<button class="btn g s" onclick="moveBook('${b.id}',-1)">▲</button><button class="btn g s" onclick="moveBook('${b.id}',1)">▼</button>`:''}<b class="sp">${esc(b.name)}</b>${c?`<span class="tag">${c.name}</span>`:''}${b.archived?'<span class="tag">보관</span>':''}</div>
     <div style="margin:8px 0 4px">${bar(bookPct(b),k.color,planPct(b,today()))}</div>
     <div class="muted" style="margin-bottom:3px">${infoLine(b)}</div><div class="muted">진행 ${bookPct(b)}% · 1차 정답률 <b class="${pcls(t1)}">${pf(t1)}</b> · ${esc(RL[1])} <b class="${pcls(t3)}">${pf(t3)}</b></div></div>`});
   return h;
@@ -413,7 +419,7 @@ function progressBoard(){
   let h=`<div class="card"><h3>📋 진도판 <span class="muted" style="font-weight:400">— 진행 중인 문제집 전체</span></h3>`;
   keys.forEach(g=>{const list=groups[g],c=course(g),nU=Math.max(...list.map(b=>b.units.length));
     h+=`<div class="lvl">${c?c.name:esc(list[0].name)}</div><div class="pbw"><table class="pbt"><tr><th class="u" rowspan="2">단원</th>`+
-      list.map((b,bi)=>`<th colspan="${b.stages.length}" style="background:${PAL[S.books.indexOf(b)%PAL.length]}22;cursor:pointer" onclick="openBook('${b.id}')">${esc(b.name)} <span class="muted">${bookPct(b)}%</span></th>`).join('')+'</tr><tr>'+
+      list.map((b,bi)=>`<th colspan="${b.stages.length}" style="background:${b.color||PAL[0]}22;cursor:pointer" onclick="openBook('${b.id}')">${esc(b.name)} <span class="muted">${bookPct(b)}%</span></th>`).join('')+'</tr><tr>'+
       list.map(b=>b.stages.map(s=>`<th>${esc(s)}</th>`).join('')).join('')+'</tr>';
     for(let i=0;i<nU;i++){const nm=(list.find(b=>b.units[i])||{units:[]}).units[i].name;
       const days=new Set();list.forEach(b=>{const u=b.units[i];if(u)unitDates(b,u).forEach(d=>days.add(d))});
@@ -428,6 +434,8 @@ function progressBoard(){
     h+='</table></div>'});
   return h+`<div class="muted" style="margin-top:8px">✓ 완료 · 숫자% 소단원 진행 · 작은 글씨 = 푼 날·1차 정답률 · 칸을 누르면 그 단원 기록으로 가요. 옆으로 밀어서 보세요.</div></div>`;
 }
+function moveBook(id,dir){const mine=S.books.map((b,i)=>[b,i]).filter(x=>x[0].kidId===UI.kid),k=mine.findIndex(x=>x[0].id===id),o=mine[k+dir];if(!o)return;
+  const a=mine[k][1],z=o[1];[S.books[a],S.books[z]]=[S.books[z],S.books[a]];save();render()}
 function openUnit(bId,uId){UI.tab='books';UI.bookId=bId;UI.openUnit=uId;render();setTimeout(()=>{const e=document.getElementById('u-'+uId);if(e)e.scrollIntoView({block:'start'})},30)}
 function openBook(id){UI.tab='books';UI.bookId=id;UI.openUnit=null;render();scrollTo(0,0)}
 function vBook(b){
@@ -557,6 +565,7 @@ function saveBook(){
     const tgt=own.length?own:ns;u.cells=tgt.map(s=>{const i=os.indexOf(s);return i>=0&&u.cells[i]?u.cells[i]:blankCell()});
     if(own.length)u.stages=own;else delete u.stages});
   b.stages=ns;b.name=b.name.trim();
+  if(!b.color)b.color=PAL[S.books.length%PAL.length];
   const ex=b._exists;delete b._exists;delete b._stages;delete b._rounds;
   if(ex)S.books=S.books.map(x=>x.id===b.id?b:x);else S.books.push(b);
   if(b.kidId!==UI.kid)UI.kid=b.kidId;
