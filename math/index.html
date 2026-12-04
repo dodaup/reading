@@ -108,6 +108,14 @@ table{border-collapse:collapse;width:100%}
 .sn{font-size:13px;line-height:1.3;margin-bottom:4px}
 .rw{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:12px;color:#777;margin-top:4px}
 .rw input[type=number]{width:52px;padding:5px 4px;text-align:center}.rw .pp{min-width:34px;font-size:12px}
+.sg{display:grid;grid-template-columns:minmax(0,1fr) 36px 36px 30px 42px 24px;gap:4px;align-items:center;padding:5px 0;border-top:1px dashed #e6e8ef}
+.sg.sgh{border-top:0;padding:4px 0 0;font-size:10.5px;color:#999;text-align:center}.sg.sgh span:first-child{text-align:left}
+.sg .sn{font-size:12.5px;line-height:1.3;margin:0;word-break:keep-all}.sg.dn .sn{color:#2b8a3e}
+.sg input[type=number]{width:36px;padding:5px 1px;text-align:center}
+.sg .pp{font-size:11.5px;text-align:center}
+.sg .scb{width:20px;height:20px;margin:0;justify-self:center}
+.db{display:flex;flex-direction:column;gap:3px}.db .dadd{padding:2px 0;font-size:11px;text-align:center;line-height:1.3}
+.sg .dts{margin-top:3px}.sg .dc{font-size:11px;padding:1px 3px 1px 5px}
 .rw.rr{border-top:1px solid #f0f1f5;padding-top:6px}
 .ck{display:flex;align-items:center;gap:3px;margin-left:auto;font-size:12px;color:#333}.ck input{width:18px;height:18px}
 .dts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
@@ -449,20 +457,24 @@ function setCell(bId,uId,si,k,v){const b=book(bId),u=b.units.find(x=>x.id===uId)
   c[k]=n;save();render()}
 function fmtDates(ds,max){if(!ds||!ds.length)return'';const g=[];ds.forEach(d=>{const m=Number(d.slice(5,7)),dd=Number(d.slice(8)),L=g[g.length-1];if(L&&L.m===m)L.d.push(dd);else g.push({m,d:[dd]})});
   const out=g.map(x=>x.m+'/'+x.d.join(','));return max&&out.length>max?out.slice(0,max).join(' ')+'…':out.join(' ')}
+function chips(key,ds){return(ds||[]).length?`<div class="dts">${ds.map(d=>`<span class="dc">${Number(d.slice(5,7))}/${Number(d.slice(8))}<b onclick="rmDate(${key},'${d}')">×</b></span>`).join('')}</div>`:''}
+function dBtns(key){return`<div class="db"><button class="dadd" onclick="addDate(${key},today())">오늘</button><label class="dadd">📅<input type="date" onchange="addDate(${key},this.value)"></label></div>`}
 function dateRow(key,ds){return`<div class="dts">${(ds||[]).map(d=>`<span class="dc">${Number(d.slice(5,7))}/${Number(d.slice(8))}<b onclick="rmDate(${key},'${d}')">×</b></span>`).join('')}<button class="dadd" onclick="addDate(${key},today())">+오늘</button><label class="dadd">📅날짜<input type="date" onchange="addDate(${key},this.value)"></label></div>`}
 function stageBlock(b,u,s,si,RB){
   const c=u.cells[si]||blankCell(),subs=hasSubs(c),p1=pct(cn(c,'w1'),c.w1),key=(sj)=>`'${b.id}','${u.id}',${si},${sj}`,dn=cellDone(c);
   let h=`<div class="stg ${dn?'dn':''}"><div class="sh"><b>${esc(s)}</b><span class="muted">${c.n??'?'}문제${c.w1!=null?' · 오답 '+c.w1:''}</span><b class="${pcls(p1)}">${p1==null?'':p1+'%'}</b><span class="sp"></span>${subs?`<span class="tag ${dn?'st2':''}">${c.subs.filter(x=>x.done).length}/${c.subs.length}</span>`:''}<button class="btn g s" onclick="editSubs('${b.id}','${u.id}',${si})">소단원</button></div>`;
+  h+=`<div class="sg sgh"><span>${subs?'소단원':''}</span><span>문제</span><span>오답</span><span></span><span>푼 날</span><span>완료</span></div>`;
   if(subs){
     c.subs.forEach((x,sj)=>{const pp=pct(x.n,x.w1);
-      h+=`<div class="sub ${x.done?'dn':''}"><div class="sn">${esc(x.name)}</div><div class="rw">
-       <span>문제</span><input type="number" inputmode="numeric" value="${x.n??''}" onchange="setSub(${key(sj)},'n',this.value)">
-       <span>오답</span><input type="number" inputmode="numeric" value="${x.w1??''}" onchange="setSub(${key(sj)},'w1',this.value)">
-       <b class="pp ${pcls(pp)}">${pp==null?'':pp+'%'}</b><label class="ck"><input type="checkbox" ${x.done?'checked':''} onchange="setDone(${key(sj)},this.checked)">완료</label></div>${dateRow(key(sj),x.dates)}</div>`});
+      h+=`<div class="sg sub ${x.done?'dn':''}"><div class="sn">${esc(x.name)}${chips(key(sj),x.dates)}</div>
+       <input type="number" inputmode="numeric" value="${x.n??''}" onchange="setSub(${key(sj)},'n',this.value)">
+       <input type="number" inputmode="numeric" value="${x.w1??''}" onchange="setSub(${key(sj)},'w1',this.value)">
+       <b class="pp ${pcls(pp)}">${pp==null?'':pp+'%'}</b>${dBtns(key(sj))}<input type="checkbox" class="scb" ${x.done?'checked':''} onchange="setDone(${key(sj)},this.checked)"></div>`});
   }else{
-    h+=`<div class="rw"><span>문제</span><input type="number" inputmode="numeric" value="${c.n??''}" onchange="setCell('${b.id}','${u.id}',${si},'n',this.value)">
-     <span>오답</span><input type="number" inputmode="numeric" value="${c.w1??''}" onchange="setCell('${b.id}','${u.id}',${si},'w1',this.value)">
-     <b class="pp ${pcls(p1)}">${p1==null?'':p1+'%'}</b><label class="ck"><input type="checkbox" ${c.done?'checked':''} onchange="setDone(${key(-1)},this.checked)">완료</label></div>${dateRow(key(-1),c.dates)}`;
+    h+=`<div class="sg sub ${c.done?'dn':''}"><div class="sn">${esc(s)} 전체${chips(key(-1),c.dates)}</div>
+     <input type="number" inputmode="numeric" value="${c.n??''}" onchange="setCell('${b.id}','${u.id}',${si},'n',this.value)">
+     <input type="number" inputmode="numeric" value="${c.w1??''}" onchange="setCell('${b.id}','${u.id}',${si},'w1',this.value)">
+     <b class="pp ${pcls(p1)}">${p1==null?'':p1+'%'}</b>${dBtns(key(-1))}<input type="checkbox" class="scb" ${c.done?'checked':''} onchange="setDone(${key(-1)},this.checked)"></div>`;
   }
   if(RB.length>1)h+=`<div class="rw rr">${RB.slice(1).map(r=>{const v=eff(c,r[0]),pp=pct(c.n,v);return`<span>${esc(r[1])}</span><input type="number" inputmode="numeric" value="${c[r[0]]??''}" placeholder="${v===0?'0':''}" onchange="setCell('${b.id}','${u.id}',${si},'${r[0]}',this.value)"><b class="pp ${pcls(pp)}">${pp==null?'':pp+'%'}</b>`}).join('')}</div>`;
   return h+'</div>';
