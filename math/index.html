@@ -353,12 +353,12 @@ function dayLabels(b){const m={},add=(d,un,s)=>{const x=(m[d]=m[d]||{});(x[un]=x
   const out={};Object.keys(m).forEach(d=>{out[d]=Object.keys(m[d]).sort((a,z)=>a.localeCompare(z,undefined,{numeric:true})).map(un=>{const st=[...m[d][un]];return/^\d+$/.test(un)?(st.length?un+'.'+st.join('·'):un+'단원'):un+(st.length?' '+st.join('·'):'')}).join(', ')||'공부'});return out}
 function homeCal(){
   const t=today();UI.month=UI.month||t.slice(0,7);
-  const[y,m]=UI.month.split('-').map(Number),first=UI.month+'-01',off=new Date(y,m-1,1).getDay(),last=new Date(y,m,0).getDate(),weeks=Math.ceil((off+last)/7),kc=kid().color;
+  const[y,m]=UI.month.split('-').map(Number),first=UI.month+'-01',off=(new Date(y,m-1,1).getDay()+6)%7,last=new Date(y,m,0).getDate(),weeks=Math.ceil((off+last)/7),kc=kid().color;
   const bs=kidBooks(true).map((b,i)=>{const us=[];
     b.units.forEach((u,k)=>{if(!u.due)return;const s0=uStart(b,k);us.push({s:s0&&s0<u.due?s0:u.due,e:u.due,n:u.name})});
     return{b,i:bookInfo(b),c:b.color||PAL[i%PAL.length],us,lab:dayLabels(b)}});let any=false;const used=new Set();
   let h=`<div class="card"><div class="row" style="margin-bottom:6px"><button class="btn g s" onclick="shiftMonth(-1)">◀</button><b class="sp" style="text-align:center">${y}년 ${m}월</b><button class="btn g s" onclick="shiftMonth(1)">▶</button></div>
-  <div class="cal7">${'일월화수목금토'.split('').map(x=>`<div class="h">${x}</div>`).join('')}</div>`;
+  <div class="cal7">${'월화수목금토일'.split('').map((x,i)=>`<div class="h" style="${i===5?'color:#1c7ed6':i===6?'color:#e03131':''}">${x}</div>`).join('')}</div>`;
   for(let w=0;w<weeks;w++){const ws=addDays(first,-off+7*w),we=addDays(ws,6);
     h+='<div class="cw"><div class="cal7">';
     for(let d=0;d<7;d++){const ds=addDays(ws,d),inM=ds.startsWith(UI.month),me=studied(UI.kid,ds);
