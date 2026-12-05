@@ -132,8 +132,8 @@ table{border-collapse:collapse;width:100%}
 .pbt td{border-bottom:1px solid #eef0f4;border-right:1px solid #f3f4f7;padding:3px 2px;text-align:center;min-width:46px;vertical-align:top;cursor:pointer}
 .pbt .u{position:sticky;left:0;background:#fff;text-align:left;min-width:74px;max-width:86px;z-index:1;font-weight:600;font-size:12px;cursor:default;white-space:normal;word-break:keep-all}
 .pbt .u small{display:block;color:#1c4fd8;font-weight:600;font-size:11px}
-.pbt td.dn{background:#ebfbee}.pbt td.pt{background:#fff4e6}.pbt td.na{background:#fafafa;color:#ccc;cursor:default}
-.pbt td i{font-style:normal;display:block;font-weight:700;color:#aaa}.pbt td.dn i{color:#2b8a3e}.pbt td.pt i{color:#d9480f}
+.pbt .bsep{border-left:2px solid #8e94a8}.pbt td.na{background:#fafafa;color:#ccc;cursor:default}
+.pbt td i{font-style:normal;display:block;font-weight:700;color:#aaa}.pbt td.dn i{color:#1f2433}.pbt td.pt i{color:#444}
 .pbt td em{display:block;font-style:normal;font-size:10px;font-weight:600}
 .pbt td small{display:block;color:#666;font-size:10px;line-height:1.2;white-space:normal;word-break:keep-all;max-width:64px;margin:0 auto}
 .demo{background:#fff4e6;color:#d9480f;font-size:12px;text-align:center;padding:6px;border-radius:10px;margin-bottom:10px}
@@ -421,23 +421,25 @@ function progressBoard(){
   let h=`<div class="card">${head}`;
   keys.forEach(g=>{const list=groups[g],nU=Math.max(...list.map(b=>b.units.length));
     h+=`<div class="lvl">${esc(g)}</div><div class="pbw"><table class="pbt"><tr><th class="u" rowspan="2" style="${ucBg(g,'h')}">단원</th>`+
-      list.map((b,bi)=>`<th colspan="${b.stages.length}" style="background:${b.color||PAL[0]}22;cursor:pointer" onclick="openBook('${b.id}')">${esc(b.name)} <span class="muted">${bookPct(b)}%</span></th>`).join('')+'</tr><tr>'+
-      list.map(b=>b.stages.map(s=>`<th>${esc(s)}</th>`).join('')).join('')+'</tr>';
+      list.map((b,bi)=>`<th class="bsep" colspan="${b.stages.length}" style=""background:${b.color||PAL[0]}22;cursor:pointer" onclick="openBook('${b.id}')">${esc(b.name)} <span class="muted">${bookPct(b)}%</span></th>`).join('')+'</tr><tr>'+
+      list.map(b=>b.stages.map((s,k)=>`<th class="${k?'':'bsep'}">${esc(s)}</th>`).join('')).join('')+'</tr>';
     for(let i=0;i<nU;i++){const nm=(list.find(b=>b.units[i])||{units:[]}).units[i].name;
       const days=new Set();list.forEach(b=>{const u=b.units[i];if(u)unitDates(b,u).forEach(d=>days.add(d))});
       h+=`<tr><td class="u" style="${ucBg(g,i)}">${esc(nm)}${days.size?`<small>${days.size}일</small>`:''}</td>`;
-      list.forEach(b=>{const u=b.units[i];b.stages.forEach(s=>{
-        if(!u){h+='<td class="na"></td>';return}
+      list.forEach(b=>{const u=b.units[i],col=b.color||PAL[0],nd=isYellow(col)?'#ffe3ec':'#fff9db';b.stages.forEach((s,k)=>{const sep=k?'':' bsep';
+        if(!u){h+=`<td class="na${sep}"></td>`;return}
         const si=ust(b,u).indexOf(s),c=si>=0?u.cells[si]:null;
-        if(si<0){h+='<td class="na">·</td>';return}
+        if(si<0){h+=`<td class="na${sep}">·</td>`;return}
         const dn=cellDone(c),pt=cellPart(c),ds=cellDates(c),p1=c&&c.w1!=null?pct(cn(c,'w1'),c.w1):null;
-        h+=`<td class="${dn?'dn':pt>0||ds.length?'pt':''}" onclick="openUnit('${b.id}','${u.id}')"><i>${dn?'✓':pt>0?Math.round(pt*100)+'%':ds.length?'…':'☐'}</i>${p1!=null?`<em class="${pcls(p1)}">${p1}%</em>`:''}${ds.length?`<small>${fmtDates(ds,2)}</small>`:''}</td>`})});
+        h+=`<td class="${dn?'dn':pt>0||ds.length?'pt':''}${sep}" style="background:${dn?`linear-gradient(${col}66,${col}66),#fff`:pt>0||ds.length?`linear-gradient(${col}26,${col}26),#fff`:nd}" onclick=""openUnit('${b.id}','${u.id}')"><i>${dn?'✓':pt>0?Math.round(pt*100)+'%':ds.length?'…':'☐'}</i>${p1!=null?`<em class="${pcls(p1)}">${p1}%</em>`:''}${ds.length?`<small>${fmtDates(ds,2)}</small>`:''}</td>`})});
       h+='</tr>'}
     h+='</table></div>'});
-  return h+`<div class="muted" style="margin-top:8px">✓ 완료 · 숫자% 소단원 진행 · 작은 글씨 = 푼 날·1차 정답률 · 칸을 누르면 그 단원 기록으로 가요. 옆으로 밀어서 보세요.</div></div>`;
+  return h+`<div class="muted" style="margin-top:8px">진한 배경 ✓ 완료 · 연한 배경 진행 중(소단원 %) · 노랑(문제집이 노랑이면 분홍) 아직 안 함 · 작은 글씨 = 푼 날·1차 정답률 · 칸을 누르면 그 단원 기록으로 가요. 옆으로 밀어서 보세요.</div></div>`;
 }
 function moveBook(id,dir){const mine=S.books.map((b,i)=>[b,i]).filter(x=>x[0].kidId===UI.kid),k=mine.findIndex(x=>x[0].id===id),o=mine[k+dir];if(!o)return;
   const a=mine[k][1],z=o[1];[S.books[a],S.books[z]]=[S.books[z],S.books[a]];save();render()}
+function isYellow(hex){const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!m)return false;const n=parseInt(m[1],16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+  if(d<0.15||mx<0.45)return false;let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h=(h*60+360)%360;return h>=38&&h<=72}
 function guessCourse(b){const m=b.name.match(/(\d)\s*-\s*([12])/);if(!m)return null;const g=+m[1],k=kid(b.kidId);
   const lv=/중/.test(b.name)||(g<=3&&k&&/중/.test(k.grade)&&!/초/.test(b.name))?'m':'e';return course(`${lv}${g}-${m[2]}`)||null}
 function boardGroup(b){if(b.bgroup)return b.bgroup;const c=course(b.course)||guessCourse(b);return c?c.name:'기타'}
