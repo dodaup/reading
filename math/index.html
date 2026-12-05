@@ -420,12 +420,12 @@ function progressBoard(){
   const groups={},keys=[];bs.forEach(b=>{const g=boardGroup(b);if(!groups[g]){groups[g]=[];keys.push(g)}groups[g].push(b)});
   let h=`<div class="card">${head}`;
   keys.forEach(g=>{const list=groups[g],nU=Math.max(...list.map(b=>b.units.length));
-    h+=`<div class="lvl">${esc(g)}</div><div class="pbw"><table class="pbt"><tr><th class="u" rowspan="2">단원</th>`+
+    h+=`<div class="lvl">${esc(g)}</div><div class="pbw"><table class="pbt"><tr><th class="u" rowspan="2" style="${ucBg(g,'h')}">단원</th>`+
       list.map((b,bi)=>`<th colspan="${b.stages.length}" style="background:${b.color||PAL[0]}22;cursor:pointer" onclick="openBook('${b.id}')">${esc(b.name)} <span class="muted">${bookPct(b)}%</span></th>`).join('')+'</tr><tr>'+
       list.map(b=>b.stages.map(s=>`<th>${esc(s)}</th>`).join('')).join('')+'</tr>';
     for(let i=0;i<nU;i++){const nm=(list.find(b=>b.units[i])||{units:[]}).units[i].name;
       const days=new Set();list.forEach(b=>{const u=b.units[i];if(u)unitDates(b,u).forEach(d=>days.add(d))});
-      h+=`<tr><td class="u">${esc(nm)}${days.size?`<small>${days.size}일</small>`:''}</td>`;
+      h+=`<tr><td class="u" style="${ucBg(g,i)}">${esc(nm)}${days.size?`<small>${days.size}일</small>`:''}</td>`;
       list.forEach(b=>{const u=b.units[i];b.stages.forEach(s=>{
         if(!u){h+='<td class="na"></td>';return}
         const si=ust(b,u).indexOf(s),c=si>=0?u.cells[si]:null;
@@ -441,6 +441,9 @@ function moveBook(id,dir){const mine=S.books.map((b,i)=>[b,i]).filter(x=>x[0].ki
 function guessCourse(b){const m=b.name.match(/(\d)\s*-\s*([12])/);if(!m)return null;const g=+m[1],k=kid(b.kidId);
   const lv=/중/.test(b.name)||(g<=3&&k&&/중/.test(k.grade)&&!/초/.test(b.name))?'m':'e';return course(`${lv}${g}-${m[2]}`)||null}
 function boardGroup(b){if(b.bgroup)return b.bgroup;const c=course(b.course)||guessCourse(b);return c?c.name:'기타'}
+function ucGet(g,i){const m=S.ucolor&&S.ucolor[UI.kid+'|'+g];return m&&m[i]}
+function ucBg(g,i){const c=ucGet(g,i);return c?`background:linear-gradient(${c}55,${c}55),#fff`:''}
+function ucSet(g,i,v){S.ucolor=S.ucolor||{};const k=UI.kid+'|'+g,m=(S.ucolor[k]=S.ucolor[k]||{});if(v)m[i]=v;else delete m[i];save();render();boardEdit()}
 function boardEdit(){const bs=kidBooks(),gs=[...new Set(bs.map(boardGroup))];
   modal(`<h3 style="margin-top:0">진도판 편집</h3><p class="muted" style="margin-top:0">같은 묶음 이름을 가진 문제집이 한 표에 나란히 놓여요. 표와 문제집 순서는 ▲▼로 바꿔요.</p>
   <datalist id="bgl">${gs.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
@@ -448,6 +451,10 @@ function boardEdit(){const bs=kidBooks(),gs=[...new Set(bs.map(boardGroup))];
     <button class="mv" style="width:32px" onclick="bmove('${b.id}',-1)" ${i?'':'disabled'}>▲</button><button class="mv" style="width:32px" onclick="bmove('${b.id}',1)" ${i<bs.length-1?'':'disabled'}>▼</button></div>
     <div class="row" style="gap:6px;margin-top:6px"><span class="muted">묶음</span><input list="bgl" value="${esc(boardGroup(b))}" style="flex:1;min-width:0" onchange="bset('${b.id}','bgroup',this.value.trim())">
     <label style="font-size:13px;white-space:nowrap"><input type="checkbox" ${b.bhide?'':'checked'} onchange="bset('${b.id}','bhide',!this.checked)"> 표시</label></div></div>`).join('')}
+  <h3 style="margin:16px 0 4px">단원 칸 색</h3><p class="muted" style="margin-top:0">진도판 왼쪽 '단원' 칸에 색을 넣어요. ✕를 누르면 색이 지워져요.</p>
+  ${gs.map(g=>{const list=bs.filter(b=>boardGroup(b)===g&&!b.bhide);if(!list.length)return'';const nU=Math.max(...list.map(b=>b.units.length));
+    const sw=(i,label)=>{const c=ucGet(g,i);return`<div class="row" style="gap:6px;margin:4px 0"><input type="color" value="${c||'#ffffff'}" style="width:40px;height:30px;padding:2px" onchange="ucSet('${esc(g)}','${i}',this.value)"><span class="sp" style="font-size:13px">${label}</span>${c?`<button class="x" onclick="ucSet('${esc(g)}','${i}','')">✕</button>`:''}</div>`};
+    return`<div class="be"><b>${esc(g)}</b>${sw('h','머리칸 "단원"')}${Array.from({length:nU},(_,i)=>sw(i,esc((list.find(b=>b.units[i])||{units:[]}).units[i].name))).join('')}</div>`}).join('')}
   <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn" onclick="closeModal()">완료</button></div>`)}
 function bset(id,k,v){const b=book(id);if(k==='bgroup'&&!v)delete b.bgroup;else b[k]=v;save();render();boardEdit()}
 function bmove(id,d){moveBook(id,d);boardEdit()}
