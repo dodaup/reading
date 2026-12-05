@@ -421,8 +421,8 @@ function progressBoard(){
   let h=`<div class="card">${head}`;
   keys.forEach(g=>{const list=groups[g],nU=Math.max(...list.map(b=>b.units.length));
     h+=`<div class="lvl">${esc(g)}</div><div class="pbw"><table class="pbt"><tr><th class="u" rowspan="2" style="${ucBg(g,'h')}">단원</th>`+
-      list.map((b,bi)=>`<th class="bsep" colspan="${b.stages.length}" style=""background:${b.color||PAL[0]}22;cursor:pointer" onclick="openBook('${b.id}')">${esc(b.name)} <span class="muted">${bookPct(b)}%</span></th>`).join('')+'</tr><tr>'+
-      list.map(b=>b.stages.map((s,k)=>`<th class="${k?'':'bsep'}">${esc(s)}</th>`).join('')).join('')+'</tr>';
+      list.map((b,bi)=>`<th class="bsep" colspan="${b.stages.length}" style="background:linear-gradient(${b.color||PAL[0]}88,${b.color||PAL[0]}88),#fff;cursor:pointer" onclick="openBook('${b.id}')">${esc(b.name)} <span class="muted">${bookPct(b)}%</span></th>`).join('')+'</tr><tr>'+
+      list.map(b=>b.stages.map((s,k)=>`<th class="${k?'':'bsep'}" style="background:linear-gradient(${b.color||PAL[0]}33,${b.color||PAL[0]}33),#fff">${esc(s)}</th>`).join('')).join('')+'</tr>';
     for(let i=0;i<nU;i++){const nm=(list.find(b=>b.units[i])||{units:[]}).units[i].name;
       const days=new Set();list.forEach(b=>{const u=b.units[i];if(u)unitDates(b,u).forEach(d=>days.add(d))});
       h+=`<tr><td class="u" style="${ucBg(g,i)}">${esc(nm)}${days.size?`<small>${days.size}일</small>`:''}</td>`;
@@ -431,10 +431,10 @@ function progressBoard(){
         const si=ust(b,u).indexOf(s),c=si>=0?u.cells[si]:null;
         if(si<0){h+=`<td class="na${sep}">·</td>`;return}
         const dn=cellDone(c),pt=cellPart(c),ds=cellDates(c),p1=c&&c.w1!=null?pct(cn(c,'w1'),c.w1):null;
-        h+=`<td class="${dn?'dn':pt>0||ds.length?'pt':''}${sep}" style="background:${dn?`linear-gradient(${col}66,${col}66),#fff`:pt>0||ds.length?`linear-gradient(${col}26,${col}26),#fff`:nd}" onclick=""openUnit('${b.id}','${u.id}')"><i>${dn?'✓':pt>0?Math.round(pt*100)+'%':ds.length?'…':'☐'}</i>${p1!=null?`<em class="${pcls(p1)}">${p1}%</em>`:''}${ds.length?`<small>${fmtDates(ds,2)}</small>`:''}</td>`})});
+        h+=`<td class="${dn?'dn':pt>0||ds.length?'pt':''}${sep}" style="background:${dn?`linear-gradient(${col}66,${col}66),#fff`:pt>0||ds.length?`linear-gradient(${col}26,${col}26),#fff`:'#fff'}" onclick="openUnit('${b.id}','${u.id}')"><i>${dn?'✓':pt>0?Math.round(pt*100)+'%':ds.length?'…':'☐'}</i>${p1!=null?`<em class="${pcls(p1)}">${p1}%</em>`:''}${ds.length?`<small>${fmtDates(ds,2)}</small>`:''}</td>`})});
       h+='</tr>'}
     h+='</table></div>'});
-  return h+`<div class="muted" style="margin-top:8px">진한 배경 ✓ 완료 · 연한 배경 진행 중(소단원 %) · 노랑(문제집이 노랑이면 분홍) 아직 안 함 · 작은 글씨 = 푼 날·1차 정답률 · 칸을 누르면 그 단원 기록으로 가요. 옆으로 밀어서 보세요.</div></div>`;
+  return h+`<div class="muted" style="margin-top:8px">진한 배경 ✓ 완료 · 연한 배경 진행 중(소단원 %) · 흰색 아직 안 함 · 작은 글씨 = 푼 날·1차 정답률 · 칸을 누르면 그 단원 기록으로 가요. 옆으로 밀어서 보세요.</div></div>`;
 }
 function moveBook(id,dir){const mine=S.books.map((b,i)=>[b,i]).filter(x=>x[0].kidId===UI.kid),k=mine.findIndex(x=>x[0].id===id),o=mine[k+dir];if(!o)return;
   const a=mine[k][1],z=o[1];[S.books[a],S.books[z]]=[S.books[z],S.books[a]];save();render()}
