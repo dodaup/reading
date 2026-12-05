@@ -136,6 +136,9 @@ table{border-collapse:collapse;width:100%}
 .pbt td i{font-style:normal;display:block;font-weight:700;color:#aaa}.pbt td.dn i{color:#1f2433}.pbt td.pt i{color:#444}
 .pbt td em{display:block;font-style:normal;font-size:10px;font-weight:600}
 .pbt td small{display:block;color:#666;font-size:10px;line-height:1.2;white-space:normal;word-break:keep-all;max-width:64px;margin:0 auto}
+.btn.lg{background:#40c057;color:#fff;font-weight:600}
+.today{display:flex;align-items:center;gap:16px;justify-content:center;padding:4px 0}
+.today .big{font-size:38px;font-weight:800;line-height:1.1;letter-spacing:-.5px}
 .demo{background:#fff4e6;color:#d9480f;font-size:12px;text-align:center;padding:6px;border-radius:10px;margin-bottom:10px}
 .x{border:0;background:none;color:#c92a2a;font-size:18px;cursor:pointer}
 </style>
@@ -318,15 +321,17 @@ function ring(p,color,big,small){const r=38,c=2*Math.PI*r,v=Math.min(1,p);
 function sumPlan(b,d){return Object.values(planUnitPages(b,d)).reduce((a,x)=>a+x,0)}
 function vHome(){
   const t=today(),k=kid();
-  let h=`<div class="card"><div class="row" style="margin-bottom:8px"><h3 class="sp" style="margin:0">${esc(k.name)} 오늘 공부 · ${Number(t.slice(5,7))}월 ${Number(t.slice(8))}일 (${wday(t)})</h3></div><div class="rings">`;
-  [k].forEach(kk=>{const ls=S.logs.filter(l=>l.kidId===kk.id&&l.date===t),m=ls.reduce((a,l)=>a+(l.min||0),0),pg=ls.reduce((a,l)=>a+(l.pages||0),0),g=kk.goal||60,p=m/g;
-    h+=`<div class="rk">${ring(p,kk.color,Math.round(p*100)+'%',m+'/'+g+'분')}
-    <div style="min-width:0"><b style="color:${kk.color}">${esc(kk.name)}</b><div class="muted">${pg}쪽 · 🔥${streakOf(kk.id)}일 연속</div>${p>=1?'<div class="g" style="font-size:12px;font-weight:600">목표 달성!</div>':''}</div></div>`});
-  h+='</div>';
+  const ls=S.logs.filter(l=>l.kidId===k.id&&l.date===t),m=ls.reduce((a,l)=>a+(l.min||0),0),pg=ls.reduce((a,l)=>a+(l.pages||0),0),g=k.goal||60,p=m/g,R=60,C=2*Math.PI*R,v=Math.min(1,p);
+  let h=`<div class="card"><div class="row" style="margin-bottom:4px"><h3 class="sp" style="margin:0">${esc(k.name)} 오늘 공부 <span class="muted" style="font-weight:400">${Number(t.slice(5,7))}/${Number(t.slice(8))} (${wday(t)})</span></h3>
+    <button class="btn s lg" onclick="openLog()">＋ 기록${UI.date===t?'':' '+Number(UI.date.slice(5,7))+'/'+Number(UI.date.slice(8))}</button></div>
+  <div class="today"><svg viewBox="0 0 150 150" width="150" height="150" style="flex:none"><circle cx="75" cy="75" r="${R}" fill="none" stroke="#e6e8ef" stroke-width="13"/>${v>0?`<circle cx="75" cy="75" r="${R}" fill="none" stroke="${k.color}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${C*v} ${C}" transform="rotate(-90 75 75)"/>`:''}
+    <text x="75" y="80" text-anchor="middle" font-size="30" font-weight="800" fill="#222">${Math.round(p*100)}%</text><text x="75" y="102" text-anchor="middle" font-size="12" fill="#888">목표 ${g}분</text></svg>
+    <div style="min-width:0"><div class="big">${m?fmtMin(m):'0분'}</div><div class="muted" style="font-size:14px">오늘 공부시간</div>
+    <div style="margin-top:8px;font-size:14px">${pg?`📖 ${pg}쪽 · `:''}🔥 ${streakOf(k.id)}일 연속</div>${p>=1?'<div class="g" style="font-weight:700;margin-top:4px">목표 달성! 🎉</div>':m?`<div class="muted" style="margin-top:4px">목표까지 ${fmtMin(g-m)} 남음</div>`:''}</div></div>`;
   const pb=kidBooks().filter(planReady);
   if(pb.length)h+=`<div style="margin-top:10px">`+pb.map(b=>{const done=b.units.reduce((a,u)=>a+unitDone(u),0),pt=sumPlan(b,t),tp=Math.max(0,Math.round(pt-sumPlan(b,addDays(t,-1)))),left=Math.round(pt-done);
     return`<div class="muted" style="margin:3px 0">📘 <b style="color:#333">${esc(b.name)}</b> 오늘 계획 ${tp}쪽 · ${left>0?`<span class="r">오늘까지 ${left}쪽 남음</span>`:'<span class="g">오늘 분량 완료 ✓</span>'}</div>`}).join('')+'</div>';
-  h+=`<button class="btn" style="width:100%;margin-top:10px" onclick="openLog()">＋ ${esc(k.name)} 공부 기록 (${UI.date===t?'오늘':Number(UI.date.slice(5,7))+'/'+Number(UI.date.slice(8))})</button></div>`;
+  h+='</div>';
   h+=homeCal();
   const logs=S.logs.filter(l=>l.kidId===UI.kid&&l.date===UI.date),tmin=logs.reduce((a,l)=>a+(l.min||0),0);
   h+=`<div class="card"><h3>${UI.date===t?'오늘':Number(UI.date.slice(5,7))+'월 '+Number(UI.date.slice(8))+'일'} (${wday(UI.date)}) ${esc(k.name)} 기록${tmin?` · <span class="b">${fmtMin(tmin)}</span>`:''}</h3><div class="list">`+
