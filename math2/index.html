@@ -68,7 +68,7 @@ details summary{cursor:pointer;color:var(--pri);font-size:14px;margin:10px 0 6px
 .day .dn{font-weight:700}.day.out{opacity:.35}.day.today .dn{background:var(--pri);color:#fff;border-radius:99px;padding:0 5px}
 .day.sel{background:#eef1fd}.day .dm{font-size:10px;color:var(--ok);font-weight:700}
 .bar{font-size:10.5px;line-height:15px;height:17px;margin:1px 1px;padding:0 4px;border-radius:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#fff;font-weight:600;border:1.5px solid transparent}
-.bar.plan{background:#fff;border-style:dashed;font-weight:500;cursor:pointer}
+.bar.act{cursor:pointer;padding:0 3px;letter-spacing:-.2px}.bar.plan{background:#fff;border-style:dashed;font-weight:500;cursor:pointer}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-top:6px;flex-wrap:wrap;align-items:center}
 .lg{display:inline-block;width:22px;height:10px;border-radius:3px;vertical-align:middle;margin-right:4px}
 .cpick{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:3px 10px 3px 3px;margin:0;font-size:13px;color:var(--ink);cursor:pointer}
@@ -223,8 +223,8 @@ function emptyBooks(){return `<div class="card empty">먼저 문제집을 등록
 function stat(k,v,s,cls=''){return `<div class="stat ${cls}"><div class="k">${k}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`}
 function itemPath(l){const {u,s,x}=parts(l);return [u&&u.name,s&&s.name,x&&x.name].filter(Boolean).map(esc).join(' · ')}
 function pageTxt(l){return (l.sp!==''&&l.sp!=null)?`p.${l.sp}${l.ep!==''&&l.ep!=null?'~'+l.ep:''}`:''}
-function logRow(l,act=true,showDate=false,noDot=false){const {b}=parts(l);const det=[pageTxt(l),l.min?fmtMin(+l.min):'',l.q?`${l.q}문항 중 ${l.wr||0}개 틀림`:'',esc(l.memo)].filter(Boolean);
-  return `<div class="logrow${noDot?' ind':''}"><span class="dot" style="background:${b?b.color:'#bbb'}"></span><div class="lr-main"><div>${showDate?`<span class="muted">${md(l.date)}</span> `:''}<b>${esc(b?b.name:'삭제된 문제집')}</b> <span class="muted" style="margin-left:6px;${noDot?'color:var(--pri);font-weight:600':''}">${itemPath(l)}</span>${noDot&&det.length?`<span class="muted" style="margin-left:1em;white-space:nowrap;display:inline-block">(${det.join(' · ')})</span>`:''}</div>${noDot?'':`<div class="muted">${det.join(' · ')}</div>`}</div>${act?`<button class="btn ghost sm" onclick="editLog('${l.id}')">수정</button>`:''}</div>`}
+function logRow(l,act=true,showDate=false,noDot=false){const {b}=parts(l);const det=[pageTxt(l),l.min?fmtMin(+l.min):'',l.q?`${esc(l.q)}문항 중 <b style="color:var(--bad)">${esc(l.wr||0)}개 틀림</b>`:'',esc(l.memo)].filter(Boolean);
+  return `<div class="logrow${noDot?' ind':''}"><span class="dot" style="background:${b?b.color:'#bbb'}"></span><div class="lr-main"><div>${showDate?`<span class="muted">${md(l.date)}</span> `:''}<b>${esc(b?b.name:'삭제된 문제집')}</b> <span class="muted" style="margin-left:6px;${noDot?'color:var(--pri);font-weight:600':''}">${itemPath(l)}</span></div>${det.length?`<div class="muted">${noDot?`(${det.join(' · ')})`:det.join(' · ')}</div>`:''}</div>${act?`<button class="btn ghost sm" onclick="editLog('${l.id}')">수정</button>`:''}</div>`}
 
 /* ---------- 홈 ---------- */
 function vHome(){const d=U.date;const L=kidLogs();const day=L.filter(l=>l.date===d);
@@ -238,7 +238,7 @@ function vHome(){const d=U.date;const L=kidLogs();const day=L.filter(l=>l.date==
    ${stat(`${m}월 누적`,fmtMin(mt),`공부 ${studied}일 · 안 함 ${dd-studied}일`)}
   </div></div>
   ${calCard()}
-  <div class="card"><div class="row between"><h2 style="margin:0">${md(d)} 공부한 내용</h2><button class="btn sm" onclick="startLog()">+ 기록</button></div>
+  <div class="card" id="daycard" style="scroll-margin-top:100px"><div class="row between"><h2 style="margin:0">${md(d)} 공부한 내용</h2><button class="btn sm" onclick="startLog()">+ 기록</button></div>
   ${day.length?day.map(l=>logRow(l)).join(''):'<p class="muted">이 날의 기록이 없어요.</p>'}</div>
   <div class="card"><h2>문제집 진행률</h2>${kidBooks().length?bookProgressList(true):'<p class="muted">등록된 문제집이 없어요.</p>'}</div>`}
 function shiftDate(n){setDate(fmt(addDays(D(U.date),n)))}
@@ -310,8 +310,9 @@ function startLog(){U.edit=null;U.logOpen=true;U.f=newForm();U.f.date=U.date;go(
 function label3(bookId,unitId,stageId){const b=findBook(bookId);if(!b)return '';const u=b.units.find(x=>x.id===unitId);const s=u&&u.stages.find(x=>x.id===stageId);return [b.name,u&&u.name,s&&s.name].filter(Boolean).join(' ')}
 function calBars(){const out=[];
   S.plans.filter(p=>p.kidId===S.cur).forEach(p=>{const b=findBook(p.bookId);if(!b||!p.s||!p.e)return;out.push({pid:p.id,s:p.s,e:p.e,plan:true,color:b.color,label:label3(p.bookId,p.unitId,p.stageId),key:[p.bookId,p.unitId||'',p.stageId||''].join('|')})});
-  const g={};kidLogs().forEach(l=>{if(!findBook(l.bookId))return;const k=[l.bookId,l.unitId||'',l.stageId||''].join('|');const x=g[k]||(g[k]={s:l.date,e:l.date,l});if(l.date<x.s)x.s=l.date;if(l.date>x.e)x.e=l.date});
-  Object.entries(g).forEach(([k,x])=>{const [bi,ui,si]=k.split('|');const n=findNode(bi,ui,si);const b=findBook(bi);const st=si&&b.units.find(u=>u.id===ui);const stN=st&&(st.stages.find(z=>z.id===si)||{}).name;out.push({s:x.s,e:x.e,plan:false,color:b.color,label:label3(bi,ui,si)+(n&&n.done?' ✓':''),slabel:(stN||'')+(n&&n.done?' ✓':''),gkey:bi+'|'+ui,glabel:label3(bi,ui,''),key:k})});
+  const g={};kidLogs().forEach(l=>{const b=findBook(l.bookId);if(!b)return;const gk=l.bookId+'|'+(l.unitId||'');const k=gk+'|'+l.date;const x=g[k]||(g[k]={b,gk,ui:l.unitId||'',date:l.date,st:[]});if(l.stageId&&!x.st.includes(l.stageId))x.st.push(l.stageId)});
+  Object.values(g).forEach(x=>{const u=x.b.units.find(z=>z.id===x.ui);const names=x.st.map(si=>{const st=u&&u.stages.find(z=>z.id===si);const n=findNode(x.b.id,x.ui,si);return st?st.name+(n&&n.done&&n.doneDate===x.date?' ✓':''):''}).filter(Boolean);
+    out.push({s:x.date,e:x.date,plan:false,color:x.b.color,label:label3(x.b.id,x.ui,'')+' '+names.join('·'),slabel:names.join('·')||'학습',gkey:x.gk,glabel:label3(x.b.id,x.ui,''),key:x.gk+'|'+x.date})});
   return out.sort((a,b)=>a.key.localeCompare(b.key)||(b.plan-a.plan)||a.s.localeCompare(b.s))}
 function calCard(){const y=U.cy,m=U.cm;const first=new Date(y,m,1),last=new Date(y,m+1,0);const start=addDays(first,-((first.getDay()+6)%7)),end=addDays(last,6-((last.getDay()+6)%7));
   const bars=calBars().filter(b=>U.calShow==='all'||(U.calShow==='plan')===b.plan);
@@ -326,8 +327,8 @@ function calCard(){const y=U.cy,m=U.cm;const first=new Date(y,m,1),last=new Date
     pack(bars.filter(b=>b.plan&&inW(b)),(b,a,z,r)=>`<div class="bar plan" onclick="planClick('${b.pid}')" style="grid-column:${a+1}/${z+2};grid-row:${r+2};border-color:${b.color};color:${b.color}" title="${esc(b.label)} (${md(b.s)}~${md(b.e)})">${esc(b.label)}</div>`);
     const act=bars.filter(b=>!b.plan&&inW(b));const gks=[...new Set(act.map(b=>b.gkey))].sort((x,y)=>{const m=k=>act.filter(b=>b.gkey===k).map(b=>b.s).sort()[0];return m(x).localeCompare(m(y))});
     gks.forEach(gk=>{const gb=act.filter(b=>b.gkey===gk);const sp=gb.map(span);const a=Math.min(...sp.map(x=>x[0])),z=Math.max(...sp.map(x=>x[1]));
-      bh+=`<div class="barlab" style="grid-column:${a+1}/${z+2};grid-row:${off+2};color:${gb[0].color}" title="${esc(gb[0].glabel)}">${esc(gb[0].glabel)}</div>`;off++;
-      pack(gb,(b,a,z,r)=>`<div class="bar" style="grid-column:${a+1}/${z+2};grid-row:${r+2};background:${b.color}" title="${esc(b.label)} (${md(b.s)}~${md(b.e)})">${esc(b.slabel)}</div>`)});
+      bh+=`<div class="barlab" style="grid-column:${a+1}/8;grid-row:${off+2};color:${gb[0].color}" title="${esc(gb[0].glabel)}">${esc(gb[0].glabel)}</div>`;off++;
+      pack(gb,(b,a,z,r)=>`<div class="bar act" onclick="calDay('${b.s}')" style="grid-column:${a+1}/${z+2};grid-row:${r+2};background:${b.color}" title="${esc(b.label)} (${md(b.s)})">${esc(b.slabel)}</div>`)});
     weeks+=`<div class="week">${cells}${bh}</div>`}
   return `<div class="card"><div class="calnav"><button class="btn ghost sm" onclick="calMove(-1)">◀</button><b>${y}년 ${m+1}월</b><button class="btn ghost sm" onclick="calMove(1)">▶</button></div>
   <div class="row between"><div class="seg">${[['all','계획+실제'],['plan','계획'],['real','실제']].map(([k,n])=>`<button class="${U.calShow===k?'on':''}" onclick="U.calShow='${k}';render()">${n}</button>`).join('')}</div><button class="btn ghost sm" onclick="U.planOpen=!U.planOpen;render()">${U.planOpen?'닫기':'+ 계획'}</button></div>
@@ -335,6 +336,7 @@ function calCard(){const y=U.cy,m=U.cm;const first=new Date(y,m,1),last=new Date
   <div class="legend"><span><i class="lg" style="border:1.5px dashed var(--pri)"></i>계획</span><span><i class="lg" style="background:var(--pri)"></i>실제 진행</span><span>✓ 학습완료</span><span style="color:var(--ok);font-weight:700">00m</span> 공부시간</div><p class="muted" style="margin:4px 0 0">계획 막대를 누르면 삭제할 수 있어요.</p>
   <div class="mt"><label>문제집 색깔 (눌러서 바꾸기)</label><div class="row">${kidBooks().map(b=>`<label class="cpick"><input type="color" value="${b.color}" onchange="setColor('${b.id}',this.value)"><span>${esc(b.name)}</span></label>`).join('')}</div></div></div>
   ${planCard()}`}
+function calDay(ds){U.date=ds;render();const el=document.getElementById('daycard');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}
 function setColor(id,v){const b=findBook(id);if(!b)return;b.color=v;save();const y=scrollY;render();scrollTo(0,y)}
 function calMove(n){let m=U.cm+n,y=U.cy;if(m<0){m=11;y--}if(m>11){m=0;y++}U.cy=y;U.cm=m;render()}
 function planStatus(p){const n=findNode(p.bookId,p.unitId,p.stageId);const T=today();if(!n)return ['','gray'];
