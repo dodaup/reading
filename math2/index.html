@@ -35,7 +35,7 @@ label{display:block;font-size:12px;color:var(--sub);margin:0 0 3px}
 input,select,textarea{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-width:0}
 input[type=color]{padding:2px;height:40px}
 input:focus,select:focus{outline:2px solid #c9d2fb;border-color:var(--pri)}
-.btn{border:0;border-radius:10px;padding:10px 15px;font:inherit;font-weight:700;background:var(--pri);color:#fff;cursor:pointer;white-space:nowrap}
+.btn{border:0;border-radius:10px;padding:10px 15px;font:inherit;font-weight:700;background:#5b8ff9;color:#fff;cursor:pointer;white-space:nowrap}
 .btn.ghost{background:var(--pri2);color:var(--pri)}.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}.btn.red{background:var(--badbg);color:var(--bad)}.btn.full{width:100%}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
 .muted{color:var(--sub);font-size:13px}
@@ -98,6 +98,7 @@ details summary{cursor:pointer;color:var(--pri);font-size:14px;margin:10px 0 6px
 .barlab{font-size:10.5px;font-weight:800;line-height:14px;height:14px;margin:3px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .day{position:relative}.day .dx{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-size:14px;color:var(--bad);font-weight:800;line-height:1}
 .dxc{text-align:center;color:var(--bad);font-weight:800;font-size:13px;line-height:17px;height:17px;margin:1px}
+.cktbl colgroup.bg{border-left:1px solid var(--line)}.cktbl td.na{background:#fff}
 /* check */
 .ck{font-weight:800;min-width:46px}.ck small{display:block;font-size:10px;font-weight:500;color:var(--sub)}
 .ck.ok{background:var(--okbg);color:var(--ok)}.ck.ok small{color:inherit;opacity:.75}.ck.ing{background:var(--warnbg);color:var(--warn)}
@@ -470,11 +471,11 @@ function vCheck(){const bs=kidBooks();const addBtn=`<button class="btn sm" oncli
   const pick=`<div class="ckpick">${bs.map(b=>`<button class="ckb ${b.hideCk?'':'on'}" style="${b.hideCk?'':`background:${b.color};border-color:${b.color}`}" onclick="toggleCk('${b.id}')">${esc(b.name)}</button>`).join('')}</div>
   <div class="row" style="gap:6px;margin-top:6px">${[['all','전체'],['ing','진행 중만'],['none','모두 해제']].map(([k,n])=>`<button class="btn ghost sm" onclick="ckSet('${k}')">${n}</button>`).join('')}</div>`;
   const A=sel.map(b=>({b,a:an(b),ns:stageCols(b)}));const maxU=Math.max(...sel.map(b=>b.units.length),0);
-  let h=`<table><thead><tr><th rowspan="2">단원</th>${A.map(x=>`<th colspan="${x.ns.length+1}" style="border-bottom:3px solid ${x.b.color};color:${x.b.color}">${esc(x.b.name)}<div class="muted">${x.a.pct}%</div></th>`).join('')}</tr>
-  <tr>${A.map(x=>x.ns.map(n=>`<th>${esc(n)}</th>`).join('')+'<th>단원</th>').join('')}</tr></thead><tbody>`;
+  let h=`<table class="cktbl"><colgroup><col></colgroup>${A.map(x=>`<colgroup class="bg" span="${x.ns.length||1}"></colgroup>`).join('')}<thead><tr><th rowspan="2">단원</th>${A.map(x=>`<th colspan="${x.ns.length||1}" style="border-bottom:3px solid ${x.b.color};color:${x.b.color}">${esc(x.b.name)}<div class="muted">${x.a.pct}%</div></th>`).join('')}</tr>
+  <tr>${A.map(x=>x.ns.length?x.ns.map(n=>`<th>${esc(n)}</th>`).join(''):'<th>진행</th>').join('')}</tr></thead><tbody>`;
   for(let i=0;i<maxU;i++){h+=`<tr><td class="uh">${i+1}단원</td>`;A.forEach(x=>{const ui=x.a.children[i];
-    if(!ui){h+='<td class="na"></td>'.repeat(x.ns.length+1);return}
-    x.ns.forEach(n=>h+=ckCell(ui.children.find(c=>(c.item.name||'').trim()===n),ui.item.name+' '+n,x.b.color));h+=ckCell(ui,ui.item.name,x.b.color)});h+='</tr>'}
+    if(!ui){h+='<td class="na"></td>'.repeat(x.ns.length||1);return}
+    x.ns.forEach(n=>h+=ckCell(ui.children.find(c=>(c.item.name||'').trim()===n),ui.item.name+' '+n,x.b.color));if(!x.ns.length)h+=ckCell(ui,ui.item.name,x.b.color)});h+='</tr>'}
   h+='</tbody></table>';
   return `${newBookForm()}<div class="card"><div class="row between"><h2 style="margin:0">문제집별 진행체크</h2><div class="row" style="gap:6px">${addBtn}<select class="cksel" onchange="ckPick(this.value)"><option value="" selected>선택 ${sel.length}/${bs.length}</option><option value="@all">전체</option><option value="@ing">진행중</option><option value="@none">모두 해제</option><optgroup label="문제집 (✓ 보이는 중)">${bs.map(b=>`<option value="${b.id}">${b.hideCk?'　':'✓ '}${esc(b.name)}</option>`).join('')}</optgroup></select></div></div><div class="mt"></div>${sel.length?`<div class="tw">${h}</div>`:'<p class="muted">보여줄 문제집을 위에서 골라 주세요.</p>'}
   <div class="legend"><span><i class="lg" style="background:#dfe5fb"></i>✓ 완료 (완료일)</span><span><i class="lg" style="background:#edf0fd"></i>진행 중 (페이지 %)</span></div></div>
@@ -587,7 +588,7 @@ function vRoad(){const sorted=LV.flatMap(rList);const bs=kidBooks();
       <td><input id="r_${r.id}_t" value="${esc(r.title||'')}" onchange="updR('${r.id}','title',this.value)" style="min-width:100px"></td>
       <td><input id="r_${r.id}_ps" type="month" value="${r.ps||''}" onchange="updR('${r.id}','ps',this.value)" style="width:140px"></td><td><input id="r_${r.id}_pe" type="month" value="${r.pe||''}" onchange="updR('${r.id}','pe',this.value)" style="width:140px"></td>
       <td><span class="chip ${st[1]}">${st[0]}</span>${a.as?`<div class="muted">${a.as.slice(2).replace(/-/g,'.')}~${a.ae.slice(2).replace(/-/g,'.')}</div>`:''}</td><td><button class="x" onclick="delR('${r.id}')">×</button></td></tr>`}).join('')}</tbody></table></div>`}).join('');
-  return `<div class="card"><div class="row between"><h2 style="margin:0">전체 로드맵 (초등 · 중등 · 고등)</h2><button class="btn sm" onclick="U.roadOpen=!U.roadOpen;render()">${U.roadOpen?'닫기':'과정 관리'}</button></div><div class="mt"></div>${timeline(rows)}
+  return `<div class="card"><div class="row between"><h2 style="margin:0">전체 로드맵 (초등 · 중등 · 고등)</h2><button class="btn sm" onclick="U.roadOpen=!U.roadOpen;render()">${U.roadOpen?'닫기':'추가'}</button></div><div class="mt"></div>${timeline(rows)}
   <p class="muted">과정마다 문제집을 골라 연결하면 그 문제집의 실제 진행선이 그려져요. ‘자동’이면 문제집의 과정이 같은 것(예: 초3-2)을 모두 모아 보여줘요.</p></div>${gradeCard()}
   ${U.roadOpen?`<div class="card"><div class="row between"><h2 style="margin:0">과정 · 문제집 순서 관리</h2><button class="btn ghost sm" onclick="U.roadOpen=false;render()">닫기</button></div><div class="row mt"><button class="btn ghost sm" onclick="fillCourses()">초·중·고 기본 과정 채우기</button></div>
   <div class="grid g3 mt"><div><label>구분</label><select id="nr_lv">${LV.map(l=>`<option>${l}</option>`).join('')}</select></div><div><label>과정</label><input id="nr_c" list="courses" placeholder="예: 초4-1"></div>
