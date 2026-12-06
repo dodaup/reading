@@ -301,8 +301,9 @@ function planUnitPages(b,date){ // planned pages per unit at date (start~due inc
     r[u.id]=date<s0?0:date>=e?u.pages:u.pages*(dnum(date)-dnum(s0)+1)/(dnum(e)-dnum(s0)+1)});return r}
 function planPct(b,date){if(!planReady(b))return null;const p=planUnitPages(b,date);const t=bookPages(b);return Math.round(Object.values(p).reduce((a,x)=>a+x,0)/t*100)}
 function autoTop(b){const bst=[...new Set(b.stages.map(x=>/^단평/.test(x)?'단평':x))],ti=bst.findIndex(x=>/단평|경시|마무리|서술형|평가|테스트|test/i.test(x));return ti>0?bst[ti-1]:ti<0?bst[bst.length-1]:null}
-function shortMin(m){m=Math.round(m||0);return m>=60?(Math.round(m/6)/10)+'시간':m+'분'}
-function fmtMin(m){m=Math.round(m||0);if(!m)return'0분';const h=Math.floor(m/60),r=m%60;return(h?h+'시간':'')+(r?(h?' ':'')+r+'분':'')}
+function shortMin(m){m=Math.round(m||0);return m>=60?(Math.round(m/6)/10)+'h':m+'m'}
+function fmtMin(m){m=Math.round(m||0);if(!m)return'0m';const h=Math.floor(m/60),r=m%60;return(h?h+'h':'')+(r?(h?' ':'')+r+'m':'')}
+function pageStr(l){if(l.p0!=null)return l.p1!=null&&l.p1!==l.p0?`${l.p0}p~${l.p1}p`:`${l.p0}p`;return l.pages?l.pages+'쪽':''}
 function bookInfo(b){const ls=S.logs.filter(l=>l.bookId===b.id),ds=bookDates(b);
   const allDone=b.units.length>0&&b.units.every(u=>isUnitDone(b,u)),dues=b.units.map(u=>u.due).filter(Boolean).sort(),sts=b.units.map((u,i)=>u.due?uStart(b,i):'').filter(Boolean).sort();
   return{start:b.actualStart||ds[0]||'',end:b.actualEnd||(allDone&&ds.length?ds[ds.length-1]:''),done:!!b.actualEnd||allDone,days:ds.length,min:ls.reduce((a,l)=>a+(l.min||0),0),
@@ -334,13 +335,13 @@ function vHome(){
   const ls=S.logs.filter(l=>l.kidId===k.id&&l.date===t),m=ls.reduce((a,l)=>a+(l.min||0),0),pg=ls.reduce((a,l)=>a+(l.pages||0),0),g=k.goal||60,p=m/g,R=60,C=2*Math.PI*R,v=Math.min(1,p);
   let h=`<div class="card"><div class="row" style="margin-bottom:4px"><h3 class="sp" style="margin:0">${esc(k.name)} 오늘 공부 <span class="muted" style="font-weight:400">${Number(t.slice(5,7))}/${Number(t.slice(8))} (${wday(t)})</span></h3>
     <button class="btn s lg" onclick="openLog()">＋ 기록${UI.date===t?'':' '+Number(UI.date.slice(5,7))+'/'+Number(UI.date.slice(8))}</button></div>`;
-  const tb={};ls.forEach(l=>{if(!l.bookId)return;tb[l.bookId]=(tb[l.bookId]||0)+(l.pages||0)});
-  kidBooks(true).forEach(b=>{if(!(b.id in tb)&&b.units.some(u=>u.cells.some(c=>cellDates(c).includes(t))))tb[b.id]=0});
-  const etc=ls.filter(l=>!l.bookId).reduce((a,l)=>a+(l.pages||0),0),hasEtc=ls.some(l=>!l.bookId);
-  const tt=m?fmtMin(m):'0분',fs=tt.length>4?21:32;
+  const tb={};ls.forEach(l=>{if(!l.bookId)return;(tb[l.bookId]=tb[l.bookId]||[]);const ps=pageStr(l);if(ps)tb[l.bookId].push(ps)});
+  kidBooks(true).forEach(b=>{if(!(b.id in tb)&&b.units.some(u=>u.cells.some(c=>cellDates(c).includes(t))))tb[b.id]=[]});
+  const etc=ls.filter(l=>!l.bookId).map(pageStr).filter(Boolean).join(', '),hasEtc=ls.some(l=>!l.bookId);
+  const tt=m?fmtMin(m):'0m',fs=tt.length>4?26:34;
   h+=`<div class="today"><svg viewBox="0 0 150 150" width="150" height="150" style="flex:none"><circle cx="75" cy="75" r="${R}" fill="none" stroke="#e6e8ef" stroke-width="13"/>${v>0?`<circle cx="75" cy="75" r="${R}" fill="none" stroke="${k.color}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${C*v} ${C}" transform="rotate(-90 75 75)"/>`:''}
-    <text x="75" y="${fs>30?82:80}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#222">${tt}</text><text x="75" y="104" text-anchor="middle" font-size="12" fill="${p>=1?'#2b8a3e':'#888'}" font-weight="${p>=1?700:400}">${p>=1?'목표 달성 🎉':Math.round(p*100)+'% · 목표 '+g+'분'}</text></svg>
-    <div class="tbk">${Object.keys(tb).length||hasEtc?Object.entries(tb).map(([id,pg])=>{const b=book(id);return b?`<div onclick="openBook('${id}')"><i style="background:${b.color||PAL[0]}"></i><span>${esc(b.name)}</span><b>${pg?pg+'쪽':''}</b></div>`:''}).join('')+(hasEtc?`<div><i style="background:#adb5bd"></i><span>기타</span><b>${etc?etc+'쪽':''}</b></div>`:''):'<div class="muted">아직 오늘 공부 기록이 없어요</div>'}</div></div>`;
+    <text x="75" y="${fs>30?82:80}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#222">${tt}</text><text x="75" y="104" text-anchor="middle" font-size="12" fill="${p>=1?'#2b8a3e':'#888'}" font-weight="${p>=1?700:400}">${p>=1?'목표 달성 🎉':Math.round(p*100)+'% · 목표 '+g+'m'}</text></svg>
+    <div class="tbk">${Object.keys(tb).length||hasEtc?Object.entries(tb).map(([id,pg])=>{const b=book(id);return b?`<div onclick="openBook('${id}')"><i style="background:${b.color||PAL[0]}"></i><span>${esc(b.name)}</span><b>${pg.join(', ')}</b></div>`:''}).join('')+(hasEtc?`<div><i style="background:#adb5bd"></i><span>기타</span><b>${etc}</b></div>`:''):'<div class="muted">아직 오늘 공부 기록이 없어요</div>'}</div></div>`;
   const pb=kidBooks().filter(planReady);
   if(pb.length)h+=`<div style="margin-top:10px">`+pb.map(b=>{const done=b.units.reduce((a,u)=>a+unitDone(u),0),pt=sumPlan(b,t),tp=Math.max(0,Math.round(pt-sumPlan(b,addDays(t,-1)))),left=Math.round(pt-done);
     return`<div class="muted" style="margin:3px 0">📘 <b style="color:#333">${esc(b.name)}</b> 오늘 계획 ${tp}쪽 · ${left>0?`<span class="r">오늘까지 ${left}쪽 남음</span>`:'<span class="g">오늘 분량 완료 ✓</span>'}</div>`}).join('')+'</div>';
@@ -349,7 +350,7 @@ function vHome(){
   const logs=S.logs.filter(l=>l.kidId===UI.kid&&l.date===UI.date),tmin=logs.reduce((a,l)=>a+(l.min||0),0);
   h+=`<div class="card"><h3>${UI.date===t?'오늘':Number(UI.date.slice(5,7))+'월 '+Number(UI.date.slice(8))+'일'} (${wday(UI.date)}) ${esc(k.name)} 기록${tmin?` · <span class="b">${fmtMin(tmin)}</span>`:''}</h3><div class="list">`+
     (logs.map(l=>{const b=book(l.bookId),u=b&&b.units.find(x=>x.id===l.unitId);
-      return`<div><div class="sp" style="cursor:pointer" onclick="editLog('${l.id}')"><b>${b?esc(b.name):'기타'}</b> ${u?esc(u.name):''}<div class="muted">${l.pages?l.pages+'쪽 ':''}${l.min?l.min+'분 ':''}${esc(l.memo||'')}</div></div><button class="x" onclick="delLog('${l.id}')">✕</button></div>`}).join('')||'<div class="muted">기록이 없어요. 기록을 누르면 수정할 수 있어요. 달력에서 날짜를 누르면 그날 기록을 보고 추가할 수 있어요.</div>')+`</div></div>`;
+      return`<div><div class="sp" style="cursor:pointer" onclick="editLog('${l.id}')"><b>${b?esc(b.name):'기타'}</b> ${u?esc(u.name):''}<div class="muted">${pageStr(l)} ${l.min?fmtMin(l.min)+' ':''}${esc(l.memo||'')}</div></div><button class="x" onclick="delLog('${l.id}')">✕</button></div>`}).join('')||'<div class="muted">기록이 없어요. 기록을 누르면 수정할 수 있어요. 달력에서 날짜를 누르면 그날 기록을 보고 추가할 수 있어요.</div>')+`</div></div>`;
   const books=kidBooks();
   h+=`<div class="card"><h3>계획 대비 진행</h3>`;
   if(!books.length)h+='<div class="muted">문제집 탭에서 문제집을 등록하세요.</div>';
@@ -393,7 +394,7 @@ function homeCal(){
   return h+lg+`<div class="muted" style="margin-top:6px">${any?'연한 막대 = 단원별 계획 기간, 진한 막대 = 실제로 공부한 날 (단원·단계 표시) · ':'문제집 편집에서 계획 시작일·단원 목표일을 넣으면 계획 막대가, 공부를 기록하면 진행 선이 그려져요 · '}<i style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${kc}"></i> 공부한 날 <span style="color:#e599b4">✕</span> 안 한 날</div></div>`;
 }
 function openLog(){UI.logDraft={};UI.editLog=null;drawLog()}
-function editLog(id){const l=S.logs.find(x=>x.id===id);if(!l)return;UI.editLog=id;UI.date=l.date;UI.logBook=l.bookId||'';UI.logUnit=l.unitId||null;UI.logDraft={p:l.pages,m:l.min,t:l.memo};drawLog()}
+function editLog(id){const l=S.logs.find(x=>x.id===id);if(!l)return;UI.editLog=id;UI.date=l.date;UI.logBook=l.bookId||'';UI.logUnit=l.unitId||null;UI.logDraft={a:l.p0,z:l.p1,m:l.min,t:l.memo,old:l.p0==null?l.pages:null};drawLog()}
 function drawLog(){
   const k=kid(),books=kidBooks(),dr=UI.logDraft||{};
   if(UI.logBook&&!books.find(b=>b.id===UI.logBook)&&book(UI.logBook))books.push(book(UI.logBook));
@@ -407,18 +408,21 @@ function drawLog(){
    ${books.map(b=>`<option value="${b.id}" ${b.id===UI.logBook?'selected':''}>${esc(b.name)}</option>`).join('')}
    <option value="" ${!UI.logBook?'selected':''}>기타 (학원·연산 등)</option></select></label>
    ${lb?`<label class="f"><span>단원</span><select onchange="UI.logUnit=this.value">${lb.units.map(u=>`<option value="${u.id}" ${u.id===UI.logUnit?'selected':''}>${esc(u.name)} (${unitDone(u)}${u.pages?'/'+u.pages:''}쪽)</option>`).join('')}</select></label>`:''}
-   <div class="row"><label class="f" style="flex:1"><span>공부 쪽수</span><input id="lgP" type="number" inputmode="numeric" placeholder="쪽" value="${dr.p??''}"></label>
-   <label class="f" style="flex:1"><span>공부 시간(분)</span><input id="lgM" type="number" inputmode="numeric" placeholder="분" value="${dr.m??''}"></label></div>
-   <label class="f"><span>메모 (선택)</span><input id="lgT" placeholder="예: 12~15쪽, 응용 어려워함" value="${esc(dr.t??'')}"></label>
+   <div class="f" style="margin:8px 0"><span style="display:block;font-size:12px;color:#777;margin-bottom:3px">공부한 페이지${dr.old?` <span class="muted">(예전 기록: ${dr.old}쪽)</span>`:''}</span><div class="row" style="gap:6px;flex-wrap:nowrap"><input id="lgA" type="number" inputmode="numeric" placeholder="시작" value="${dr.a??''}" style="width:80px"><span>p ~</span><input id="lgZ" type="number" inputmode="numeric" placeholder="끝" value="${dr.z??''}" style="width:80px"><span>p</span></div></div>
+   <label class="f"><span>공부 시간 (분)</span><input id="lgM" type="number" inputmode="numeric" placeholder="예: 40" value="${dr.m??''}"></label>
+   <label class="f"><span>메모 (선택)</span><input id="lgT" placeholder="예: 응용 어려워함" value="${esc(dr.t??'')}"></label>
    <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn g" onclick="closeModal()">취소</button>${UI.editLog?`<button class="btn d" onclick="delLog('${UI.editLog}',1)">삭제</button>`:''}<button class="btn" onclick="addLog()">${UI.editLog?'저장':'기록하기'}</button></div>
    ${UI.editLog?'<div class="muted" style="margin-top:8px">시간만 지우려면 공부 시간 칸을 비우고 저장하세요.</div>':''}`);
 }
-function keepDraft(){UI.logDraft={p:document.getElementById('lgP').value,m:document.getElementById('lgM').value,t:document.getElementById('lgT').value}}
+function keepDraft(){UI.logDraft={...UI.logDraft,a:document.getElementById('lgA').value,z:document.getElementById('lgZ').value,m:document.getElementById('lgM').value,t:document.getElementById('lgT').value}}
 function addLog(){
-  const pages=num(document.getElementById('lgP').value),min=num(document.getElementById('lgM').value),memo=document.getElementById('lgT').value.trim();
-  if(!pages&&!min&&!memo){alert('쪽수나 시간 중 하나는 입력해 주세요.');return}
+  let p0=num(document.getElementById('lgA').value),p1=num(document.getElementById('lgZ').value);const min=num(document.getElementById('lgM').value),memo=document.getElementById('lgT').value.trim();
+  if(p0==null&&p1!=null){p0=p1}if(p0!=null&&p1==null)p1=p0;
+  if(p0!=null&&p1<p0){alert('끝 페이지가 시작 페이지보다 앞이에요.');return}
+  const pages=p0!=null?p1-p0+1:((UI.logDraft||{}).old||null);
+  if(!pages&&!min&&!memo){alert('페이지나 시간 중 하나는 입력해 주세요.');return}
   const lb=book(UI.logBook);
-  const rec={date:UI.date,kidId:UI.kid,bookId:lb?lb.id:'',unitId:lb?UI.logUnit:'',pages,min,memo},ex=UI.editLog&&S.logs.find(x=>x.id===UI.editLog);
+  const rec={date:UI.date,kidId:UI.kid,bookId:lb?lb.id:'',unitId:lb?UI.logUnit:'',pages,p0,p1,min,memo},ex=UI.editLog&&S.logs.find(x=>x.id===UI.editLog);
   if(ex)Object.assign(ex,rec);else S.logs.push({id:uid(),...rec});UI.editLog=null;
   save();closeModal();UI.month=UI.date.slice(0,7);render();
 }
@@ -673,19 +677,19 @@ function vStats(){
     sd=new Set(ml.filter(l=>l.min).map(l=>l.date)).size,mm=ml.reduce((a,l)=>a+(l.min||0),0);months.push({key,tot,sd,mm})}
   const mmx=Math.max(1,...months.map(x=>x.mm));
   h+=`<div class="card"><h3>공부시간</h3><div class="kpi" style="grid-template-columns:repeat(3,1fr)"><div><b style="font-size:16px">${fmtMin(mMin)}</b><span>이번 달 합계</span></div>
-   <div><b style="font-size:16px">${fmtMin(mDays?mMin/mDays:0)}</b><span>일평균 (공부한 날)</span></div><div><b style="font-size:16px">${fmtMin(mMin/elapsed)}</b><span>일평균 (전체 날)</span></div></div>
+   <div><b style="font-size:16px">${fmtMin(mMin/elapsed)}</b><span>일평균 (${elapsed}일 기준)</span></div><div><b style="font-size:16px">${dl.filter(x=>x.v>=goal).length}일</b><span>목표 달성</span></div></div>
    <div class="muted" style="margin:12px 0 4px">일별 (${Number(mo.slice(5))}월)</div>
    <div id="dtip" style="font-size:13px;min-height:18px;margin-bottom:4px">막대를 누르면 그날 시간이 보여요</div>
    <div class="dbw">${[Math.round(goal/2),goal].map(v=>`<div class="dgl" style="bottom:${v/dmx*100}%"></div><div class="dgt" style="bottom:${v/dmx*100}%">${v}</div>`).join('')}
     <div class="dgoal" style="bottom:${goal/dmx*100}%"></div>
     ${dl.map((x,i)=>`${i&&(f0+i)%7===0?`<div class="dwk" style="left:${i/dl.length*100}%"></div>`:''}<div class="dcol" style="left:${i/dl.length*100}%;width:${100/dl.length}%;height:${x.v/dmx*100}%" onclick="document.getElementById('dtip').textContent='${Number(mo.slice(5))}월 ${i+1}일 (${wday(x.ds)}) · ${x.v?fmtMin(x.v):(x.ds>t?'아직':'공부 안 함')}${x.v>=goal?' · 목표 달성':''}'"><i style="background:${x.v>=goal?k.color:k.color+'66'}"></i></div>`).join('')}</div>
    <div class="dxl">${[1,5,10,15,20,25,dl.length].map(d=>`<span style="left:${(d-0.5)/dl.length*100}%">${d}</span>`).join('')}</div>
-   <div class="muted" style="font-size:11px;margin-top:4px"><span style="display:inline-block;width:8px;height:10px;border-radius:2px;background:${k.color};vertical-align:middle"></span> 목표 달성 &nbsp;<span style="display:inline-block;width:8px;height:10px;border-radius:2px;background:${k.color}66;vertical-align:middle"></span> 미달성 &nbsp;<span style="color:#e03131">- - - 목표 ${goal}분</span> &nbsp;┆ 주 구분</div>
+   <div class="muted" style="font-size:11px;margin-top:4px"><span style="display:inline-block;width:8px;height:10px;border-radius:2px;background:${k.color};vertical-align:middle"></span> 목표 달성 &nbsp;<span style="display:inline-block;width:8px;height:10px;border-radius:2px;background:${k.color}66;vertical-align:middle"></span> 미달성 &nbsp;<span style="color:#e03131">- - - 목표 ${goal}m</span> &nbsp;┆ 주 구분</div>
    <div class="muted" style="margin:14px 0 4px">주별 (${Number(mo.slice(5))}월)</div>
    <div class="wk">${wk.map(w=>`<div>${w.v?shortMin(w.v):''}<i style="height:${w.v/wmx*80}px;background:${k.color}"></i>${w.n}주<em style="display:block;font-style:normal;font-size:9.5px">${Number(w.a.slice(8))}~${Number(w.z.slice(8))}일</em></div>`).join('')}</div>
-   <div class="muted" style="margin:14px 0 4px">월별 총 공부시간 · ${t.slice(0,4)}년 (${esc(k.grade)}) · 아래 파란 글씨는 일평균 (공부한 날 기준)</div>
-   <div class="wk mo">${months.map(x=>`<div><b>${x.mm?shortMin(x.mm):''}</b><i style="height:${x.mm/mmx*90}px;background:${k.color}"></i>${Number(x.key.slice(5))}월<em>${x.sd?shortMin(x.mm/x.sd):''}</em></div>`).join('')}</div>
-   <div class="muted" style="margin-top:6px">기록할 때 '공부 시간(분)'을 넣으면 집계돼요.</div></div>`;
+   <div class="muted" style="margin:14px 0 4px">월별 총 공부시간 · ${t.slice(0,4)}년 (${esc(k.grade)}) · 파란 글씨 = 일평균 (그달 날짜 수로 나눔, 이번 달은 오늘까지)</div>
+   <div class="wk mo">${months.map(x=>`<div><b>${x.mm?shortMin(x.mm):''}</b><i style="height:${x.mm/mmx*90}px;background:${k.color}"></i>${Number(x.key.slice(5))}월<em>${x.tot&&x.mm?shortMin(x.mm/x.tot):''}</em></div>`).join('')}</div>
+   <div class="muted" style="margin-top:6px">기록할 때 '공부 시간 (분)'을 넣으면 집계돼요. h=시간, m=분</div></div>`;
   // stage accuracy per book
   const bs=kidBooks(true),TEST=/단평|경시|마무리|서술형|평가|테스트|test/i,mk=x=>/^단평/.test(x)?'단평':x;
   let sh='';
