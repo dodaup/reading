@@ -343,7 +343,7 @@ function vHome(){
   const logs=S.logs.filter(l=>l.kidId===UI.kid&&l.date===UI.date),tmin=logs.reduce((a,l)=>a+(l.min||0),0);
   h+=`<div class="card"><h3>${UI.date===t?'오늘':Number(UI.date.slice(5,7))+'월 '+Number(UI.date.slice(8))+'일'} (${wday(UI.date)}) ${esc(k.name)} 기록${tmin?` · <span class="b">${fmtMin(tmin)}</span>`:''}</h3><div class="list">`+
     (logs.map(l=>{const b=book(l.bookId),u=b&&b.units.find(x=>x.id===l.unitId);
-      return`<div><div class="sp"><b>${b?esc(b.name):'기타'}</b> ${u?esc(u.name):''}<div class="muted">${l.pages?l.pages+'쪽 ':''}${l.min?l.min+'분 ':''}${esc(l.memo||'')}</div></div><button class="x" onclick="delLog('${l.id}')">✕</button></div>`}).join('')||'<div class="muted">기록이 없어요. 달력에서 날짜를 누르면 그날 기록을 보고 추가할 수 있어요.</div>')+`</div></div>`;
+      return`<div><div class="sp" style="cursor:pointer" onclick="editLog('${l.id}')"><b>${b?esc(b.name):'기타'}</b> ${u?esc(u.name):''}<div class="muted">${l.pages?l.pages+'쪽 ':''}${l.min?l.min+'분 ':''}${esc(l.memo||'')}</div></div><button class="x" onclick="delLog('${l.id}')">✕</button></div>`}).join('')||'<div class="muted">기록이 없어요. 기록을 누르면 수정할 수 있어요. 달력에서 날짜를 누르면 그날 기록을 보고 추가할 수 있어요.</div>')+`</div></div>`;
   const books=kidBooks();
   h+=`<div class="card"><h3>계획 대비 진행</h3>`;
   if(!books.length)h+='<div class="muted">문제집 탭에서 문제집을 등록하세요.</div>';
@@ -386,14 +386,17 @@ function homeCal(){
   const lg=bs.filter(x=>used.has(x.b.id)).map(x=>`<div class="row" style="gap:6px;font-size:13px;margin-top:4px"><i style="display:inline-block;width:14px;height:10px;border-radius:3px;background:${x.c}"></i>${esc(x.b.name)}</div>`).join('');
   return h+lg+`<div class="muted" style="margin-top:6px">${any?'연한 막대 = 단원별 계획 기간, 진한 막대 = 실제로 공부한 날 (단원·단계 표시) · ':'문제집 편집에서 계획 시작일·단원 목표일을 넣으면 계획 막대가, 공부를 기록하면 진행 선이 그려져요 · '}<i style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${kc}"></i> 공부한 날 <span style="color:#e599b4">✕</span> 안 한 날</div></div>`;
 }
-function openLog(){UI.logDraft={};drawLog()}
+function openLog(){UI.logDraft={};UI.editLog=null;drawLog()}
+function editLog(id){const l=S.logs.find(x=>x.id===id);if(!l)return;UI.editLog=id;UI.date=l.date;UI.logBook=l.bookId||'';UI.logUnit=l.unitId||null;UI.logDraft={p:l.pages,m:l.min,t:l.memo};drawLog()}
 function drawLog(){
   const k=kid(),books=kidBooks(),dr=UI.logDraft||{};
-  if(!books.find(b=>b.id===UI.logBook))UI.logBook=books[0]?books[0].id:'';
+  if(UI.logBook&&!books.find(b=>b.id===UI.logBook)&&book(UI.logBook))books.push(book(UI.logBook));
+  if(!books.find(b=>b.id===UI.logBook)&&!(UI.editLog&&UI.logBook===''))UI.logBook=books[0]?books[0].id:'';
   const lb=book(UI.logBook);
   if(lb&&!lb.units.find(u=>u.id===UI.logUnit)){const nu=lb.units.find(u=>!isUnitDone(lb,u))||lb.units[0];UI.logUnit=nu?nu.id:''}
-  modal(`<h3 style="margin-top:0">${esc(k.name)} 공부 기록</h3>
-   <label class="f"><span>날짜</span><input type="date" value="${UI.date}" onchange="UI.date=this.value||today()"></label>
+  const nt=UI.date!==today();
+  modal(`<h3 style="margin-top:0">${esc(k.name)} ${UI.editLog?'기록 수정':'공부 기록'}</h3>${nt?`<div class="demo" style="margin:0 0 6px">오늘이 아닌 날짜(${Number(UI.date.slice(5,7))}/${Number(UI.date.slice(8))})로 ${UI.editLog?'저장':'기록'}돼요</div>`:''}
+   <label class="f"><span>날짜</span><input type="date" value="${UI.date}" onchange="keepDraft();UI.date=this.value||today();drawLog()"></label>
    <label class="f"><span>문제집</span><select onchange="keepDraft();UI.logBook=this.value;UI.logUnit=null;drawLog()">
    ${books.map(b=>`<option value="${b.id}" ${b.id===UI.logBook?'selected':''}>${esc(b.name)}</option>`).join('')}
    <option value="" ${!UI.logBook?'selected':''}>기타 (학원·연산 등)</option></select></label>
@@ -401,17 +404,19 @@ function drawLog(){
    <div class="row"><label class="f" style="flex:1"><span>공부 쪽수</span><input id="lgP" type="number" inputmode="numeric" placeholder="쪽" value="${dr.p??''}"></label>
    <label class="f" style="flex:1"><span>공부 시간(분)</span><input id="lgM" type="number" inputmode="numeric" placeholder="분" value="${dr.m??''}"></label></div>
    <label class="f"><span>메모 (선택)</span><input id="lgT" placeholder="예: 12~15쪽, 응용 어려워함" value="${esc(dr.t??'')}"></label>
-   <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn g" onclick="closeModal()">취소</button><button class="btn" onclick="addLog()">기록하기</button></div>`);
+   <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn g" onclick="closeModal()">취소</button>${UI.editLog?`<button class="btn d" onclick="delLog('${UI.editLog}',1)">삭제</button>`:''}<button class="btn" onclick="addLog()">${UI.editLog?'저장':'기록하기'}</button></div>
+   ${UI.editLog?'<div class="muted" style="margin-top:8px">시간만 지우려면 공부 시간 칸을 비우고 저장하세요.</div>':''}`);
 }
 function keepDraft(){UI.logDraft={p:document.getElementById('lgP').value,m:document.getElementById('lgM').value,t:document.getElementById('lgT').value}}
 function addLog(){
   const pages=num(document.getElementById('lgP').value),min=num(document.getElementById('lgM').value),memo=document.getElementById('lgT').value.trim();
   if(!pages&&!min&&!memo){alert('쪽수나 시간 중 하나는 입력해 주세요.');return}
   const lb=book(UI.logBook);
-  S.logs.push({id:uid(),date:UI.date,kidId:UI.kid,bookId:lb?lb.id:'',unitId:lb?UI.logUnit:'',pages,min,memo});
+  const rec={date:UI.date,kidId:UI.kid,bookId:lb?lb.id:'',unitId:lb?UI.logUnit:'',pages,min,memo},ex=UI.editLog&&S.logs.find(x=>x.id===UI.editLog);
+  if(ex)Object.assign(ex,rec);else S.logs.push({id:uid(),...rec});UI.editLog=null;
   save();closeModal();UI.month=UI.date.slice(0,7);render();
 }
-function delLog(id){if(!confirm('이 기록을 지울까요?'))return;S.logs=S.logs.filter(l=>l.id!==id);save();render()}
+function delLog(id,fromModal){if(!confirm('이 기록을 지울까요?'))return;S.logs=S.logs.filter(l=>l.id!==id);if(fromModal){UI.editLog=null;closeModal()}save();render()}
 
 /* ----- 문제집 ----- */
 function vBooks(){
