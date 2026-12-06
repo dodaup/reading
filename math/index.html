@@ -145,6 +145,8 @@ table{border-collapse:collapse;width:100%}
 .dgoal{position:absolute;left:0;right:0;border-top:1.5px dashed #e03131}
 .dxl{position:relative;height:15px;margin-left:22px}.dxl span{position:absolute;font-size:10.5px;color:#888;transform:translateX(-50%)}
 .today{display:flex;align-items:center;gap:16px;justify-content:center;padding:4px 0}
+.slog{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px}.slog span{background:#fff4e6;color:#d9480f;border-radius:8px;padding:2px 7px;font-size:12px;cursor:pointer}
+.tb1{display:block!important;cursor:pointer}.tbn{display:flex;align-items:center;gap:6px;font-size:14px}.tbn b{line-height:1.3}.tbu{font-size:13px;color:#444;margin:3px 0 0 16px}.tbs{font-size:12.5px;color:#1c4fd8;margin:1px 0 0 28px}
 .tbk{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.tbk>div{display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer}.tbk i{width:10px;height:10px;border-radius:3px;flex:none}.tbk span{flex:1;min-width:0;line-height:1.3;word-break:keep-all}.tbk b{white-space:nowrap}
 .today .big{font-size:38px;font-weight:800;line-height:1.1;letter-spacing:-.5px}
 .demo{background:#fff4e6;color:#d9480f;font-size:12px;text-align:center;padding:6px;border-radius:10px;margin-bottom:10px}
@@ -303,7 +305,7 @@ function planPct(b,date){if(!planReady(b))return null;const p=planUnitPages(b,da
 function autoTop(b){const bst=[...new Set(b.stages.map(x=>/^단평/.test(x)?'단평':x))],ti=bst.findIndex(x=>/단평|경시|마무리|서술형|평가|테스트|test/i.test(x));return ti>0?bst[ti-1]:ti<0?bst[bst.length-1]:null}
 function shortMin(m){m=Math.round(m||0);return m>=60?(Math.round(m/6)/10)+'h':m+'m'}
 function fmtMin(m){m=Math.round(m||0);if(!m)return'0m';const h=Math.floor(m/60),r=m%60;return(h?h+'h':'')+(r?(h?' ':'')+r+'m':'')}
-function pageStr(l){if(l.p0!=null)return l.p1!=null&&l.p1!==l.p0?`${l.p0}p~${l.p1}p`:`${l.p0}p`;return l.pages?l.pages+'쪽':''}
+function pageStr(l){if(l.p0!=null)return l.p1!=null&&l.p1!==l.p0?`${l.p0}P~${l.p1}P`:`${l.p0}P`;return l.pages?l.pages+'쪽':''}
 function bookInfo(b){const ls=S.logs.filter(l=>l.bookId===b.id),ds=bookDates(b);
   const allDone=b.units.length>0&&b.units.every(u=>isUnitDone(b,u)),dues=b.units.map(u=>u.due).filter(Boolean).sort(),sts=b.units.map((u,i)=>u.due?uStart(b,i):'').filter(Boolean).sort();
   return{start:b.actualStart||ds[0]||'',end:b.actualEnd||(allDone&&ds.length?ds[ds.length-1]:''),done:!!b.actualEnd||allDone,days:ds.length,min:ls.reduce((a,l)=>a+(l.min||0),0),
@@ -335,13 +337,17 @@ function vHome(){
   const ls=S.logs.filter(l=>l.kidId===k.id&&l.date===t),m=ls.reduce((a,l)=>a+(l.min||0),0),pg=ls.reduce((a,l)=>a+(l.pages||0),0),g=k.goal||60,p=m/g,R=60,C=2*Math.PI*R,v=Math.min(1,p);
   let h=`<div class="card"><div class="row" style="margin-bottom:4px"><h3 class="sp" style="margin:0">${esc(k.name)} 오늘 공부 <span class="muted" style="font-weight:400">${Number(t.slice(5,7))}/${Number(t.slice(8))} (${wday(t)})</span></h3>
     <button class="btn s lg" onclick="openLog()">＋ 기록${UI.date===t?'':' '+Number(UI.date.slice(5,7))+'/'+Number(UI.date.slice(8))}</button></div>`;
-  const tb={};ls.forEach(l=>{if(!l.bookId)return;(tb[l.bookId]=tb[l.bookId]||[]);const ps=pageStr(l);if(ps)tb[l.bookId].push(ps)});
-  kidBooks(true).forEach(b=>{if(!(b.id in tb)&&b.units.some(u=>u.cells.some(c=>cellDates(c).includes(t))))tb[b.id]=[]});
+  const tb={},put=(bid,uid,txt,st)=>{const x=(tb[bid]=tb[bid]||{}),y=(x[uid]=x[uid]||{items:[],st:new Set()});if(txt)y.items.push(txt);if(st)y.st.add(st)};
+  ls.forEach(l=>{if(!l.bookId)return;const ps=pageStr(l);put(l.bookId,l.unitId||'_',(l.stage||'')+(ps?` (${ps})`:''),l.stage)});
+  kidBooks(true).forEach(b=>b.units.forEach(u=>ust(b,u).forEach((s0,si)=>{const c=u.cells[si];if(!c)return;
+    const hit=cellDates(c).includes(t);if(hit){const y=tb[b.id]&&tb[b.id][u.id];if(!(y&&y.st.has(s0)))put(b.id,u.id,s0,s0)}})));
   const etc=ls.filter(l=>!l.bookId).map(pageStr).filter(Boolean).join(', '),hasEtc=ls.some(l=>!l.bookId);
   const tt=m?fmtMin(m):'0m',fs=tt.length>4?26:34;
   h+=`<div class="today"><svg viewBox="0 0 150 150" width="150" height="150" style="flex:none"><circle cx="75" cy="75" r="${R}" fill="none" stroke="#e6e8ef" stroke-width="13"/>${v>0?`<circle cx="75" cy="75" r="${R}" fill="none" stroke="${k.color}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${C*v} ${C}" transform="rotate(-90 75 75)"/>`:''}
     <text x="75" y="${fs>30?82:80}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#222">${tt}</text><text x="75" y="104" text-anchor="middle" font-size="12" fill="${p>=1?'#2b8a3e':'#888'}" font-weight="${p>=1?700:400}">${p>=1?'목표 달성 🎉':Math.round(p*100)+'% · 목표 '+g+'m'}</text></svg>
-    <div class="tbk">${Object.keys(tb).length||hasEtc?Object.entries(tb).map(([id,pg])=>{const b=book(id);return b?`<div onclick="openBook('${id}')"><i style="background:${b.color||PAL[0]}"></i><span>${esc(b.name)}</span><b>${pg.join(', ')}</b></div>`:''}).join('')+(hasEtc?`<div><i style="background:#adb5bd"></i><span>기타</span><b>${etc}</b></div>`:''):'<div class="muted">아직 오늘 공부 기록이 없어요</div>'}</div></div>`;
+    <div class="tbk">${Object.keys(tb).length||hasEtc?Object.entries(tb).map(([id,us])=>{const b=book(id);if(!b)return'';
+      return`<div class="tb1" onclick="openBook('${id}')"><div class="tbn"><i style="background:${b.color||PAL[0]}"></i><b>${esc(b.name)}</b></div>${Object.entries(us).map(([uid,y])=>{const u=b.units.find(x=>x.id===uid);
+        return`<div class="tbu">${u?esc(u.name):''}</div>${y.items.filter(Boolean).map(x=>`<div class="tbs">${esc(x.trim())}</div>`).join('')}`}).join('')}</div>`}).join('')+(hasEtc?`<div class="tb1"><div class="tbn"><i style="background:#adb5bd"></i><b>기타</b></div>${etc?`<div class="tbs">(${etc})</div>`:''}</div>`:''):'<div class="muted">아직 오늘 공부 기록이 없어요</div>'}</div></div>`;
   const pb=kidBooks().filter(planReady);
   if(pb.length)h+=`<div style="margin-top:10px">`+pb.map(b=>{const done=b.units.reduce((a,u)=>a+unitDone(u),0),pt=sumPlan(b,t),tp=Math.max(0,Math.round(pt-sumPlan(b,addDays(t,-1)))),left=Math.round(pt-done);
     return`<div class="muted" style="margin:3px 0">📘 <b style="color:#333">${esc(b.name)}</b> 오늘 계획 ${tp}쪽 · ${left>0?`<span class="r">오늘까지 ${left}쪽 남음</span>`:'<span class="g">오늘 분량 완료 ✓</span>'}</div>`}).join('')+'</div>';
@@ -362,7 +368,7 @@ function vHome(){
 }
 function dayLabels(b){const m={},add=(d,un,s)=>{const x=(m[d]=m[d]||{});(x[un]=x[un]||new Set());if(s)x[un].add(s)};
   b.units.forEach(u=>{const un=(u.name.match(/^\s*(\d+)/)||[])[1]||u.name.slice(0,3);ust(b,u).forEach((s,si)=>cellDates(u.cells[si]).forEach(d=>add(d,un,s)));
-    S.logs.filter(l=>l.unitId===u.id).forEach(l=>add(l.date,un,''))});
+    S.logs.filter(l=>l.unitId===u.id).forEach(l=>add(l.date,un,l.stage||''))});
   S.logs.filter(l=>l.bookId===b.id&&!b.units.some(u=>u.id===l.unitId)).forEach(l=>{m[l.date]=m[l.date]||{}});
   const out={};Object.keys(m).forEach(d=>{out[d]=Object.keys(m[d]).sort((a,z)=>a.localeCompare(z,undefined,{numeric:true})).map(un=>{const st=[...m[d][un]];return/^\d+$/.test(un)?(st.length?un+'.'+st.join('·'):un+'단원'):un+(st.length?' '+st.join('·'):'')}).join(', ')||'공부'});return out}
 function homeCal(){
@@ -394,7 +400,7 @@ function homeCal(){
   return h+lg+`<div class="muted" style="margin-top:6px">${any?'연한 막대 = 단원별 계획 기간, 진한 막대 = 실제로 공부한 날 (단원·단계 표시) · ':'문제집 편집에서 계획 시작일·단원 목표일을 넣으면 계획 막대가, 공부를 기록하면 진행 선이 그려져요 · '}<i style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${kc}"></i> 공부한 날 <span style="color:#e599b4">✕</span> 안 한 날</div></div>`;
 }
 function openLog(){UI.logDraft={};UI.editLog=null;drawLog()}
-function editLog(id){const l=S.logs.find(x=>x.id===id);if(!l)return;UI.editLog=id;UI.date=l.date;UI.logBook=l.bookId||'';UI.logUnit=l.unitId||null;UI.logDraft={a:l.p0,z:l.p1,m:l.min,t:l.memo,old:l.p0==null?l.pages:null};drawLog()}
+function editLog(id){const l=S.logs.find(x=>x.id===id);if(!l)return;UI.editLog=id;UI.date=l.date;UI.logBook=l.bookId||'';UI.logUnit=l.unitId||null;UI.logDraft={a:l.p0,z:l.p1,m:l.min,t:l.memo,s:l.stage||'',old:l.p0==null?l.pages:null};drawLog()}
 function drawLog(){
   const k=kid(),books=kidBooks(),dr=UI.logDraft||{};
   if(UI.logBook&&!books.find(b=>b.id===UI.logBook)&&book(UI.logBook))books.push(book(UI.logBook));
@@ -407,14 +413,15 @@ function drawLog(){
    <label class="f"><span>문제집</span><select onchange="keepDraft();UI.logBook=this.value;UI.logUnit=null;drawLog()">
    ${books.map(b=>`<option value="${b.id}" ${b.id===UI.logBook?'selected':''}>${esc(b.name)}</option>`).join('')}
    <option value="" ${!UI.logBook?'selected':''}>기타 (학원·연산 등)</option></select></label>
-   ${lb?`<label class="f"><span>단원</span><select onchange="UI.logUnit=this.value">${lb.units.map(u=>`<option value="${u.id}" ${u.id===UI.logUnit?'selected':''}>${esc(u.name)} (${unitDone(u)}${u.pages?'/'+u.pages:''}쪽)</option>`).join('')}</select></label>`:''}
-   <div class="f" style="margin:8px 0"><span style="display:block;font-size:12px;color:#777;margin-bottom:3px">공부한 페이지${dr.old?` <span class="muted">(예전 기록: ${dr.old}쪽)</span>`:''}</span><div class="row" style="gap:6px;flex-wrap:nowrap"><input id="lgA" type="number" inputmode="numeric" placeholder="시작" value="${dr.a??''}" style="width:80px"><span>p ~</span><input id="lgZ" type="number" inputmode="numeric" placeholder="끝" value="${dr.z??''}" style="width:80px"><span>p</span></div></div>
+   ${lb?`<label class="f"><span>단원</span><select onchange="keepDraft();UI.logUnit=this.value;drawLog()">${lb.units.map(u=>`<option value="${u.id}" ${u.id===UI.logUnit?'selected':''}>${esc(u.name)}</option>`).join('')}</select></label>
+   ${(()=>{const u=lb.units.find(x=>x.id===UI.logUnit);return u?`<label class="f"><span>단계 (선택)</span><select id="lgS"><option value="">선택 안 함</option>${ust(lb,u).map(s0=>`<option ${dr.s===s0?'selected':''}>${esc(s0)}</option>`).join('')}</select></label>`:''})()}`:''}
+   <div class="f" style="margin:8px 0"><span style="display:block;font-size:12px;color:#777;margin-bottom:3px">공부한 페이지${dr.old?` <span class="muted">(예전 기록: ${dr.old}쪽)</span>`:''}</span><div class="row" style="gap:6px;flex-wrap:nowrap"><input id="lgA" type="number" inputmode="numeric" placeholder="시작" value="${dr.a??''}" style="width:80px"><span>P ~</span><input id="lgZ" type="number" inputmode="numeric" placeholder="끝" value="${dr.z??''}" style="width:80px"><span>P</span></div></div>
    <label class="f"><span>공부 시간 (분)</span><input id="lgM" type="number" inputmode="numeric" placeholder="예: 40" value="${dr.m??''}"></label>
    <label class="f"><span>메모 (선택)</span><input id="lgT" placeholder="예: 응용 어려워함" value="${esc(dr.t??'')}"></label>
    <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn g" onclick="closeModal()">취소</button>${UI.editLog?`<button class="btn d" onclick="delLog('${UI.editLog}',1)">삭제</button>`:''}<button class="btn" onclick="addLog()">${UI.editLog?'저장':'기록하기'}</button></div>
    ${UI.editLog?'<div class="muted" style="margin-top:8px">시간만 지우려면 공부 시간 칸을 비우고 저장하세요.</div>':''}`);
 }
-function keepDraft(){UI.logDraft={...UI.logDraft,a:document.getElementById('lgA').value,z:document.getElementById('lgZ').value,m:document.getElementById('lgM').value,t:document.getElementById('lgT').value}}
+function keepDraft(){const sEl=document.getElementById('lgS');UI.logDraft={...UI.logDraft,s:sEl&&sEl.value!=null?sEl.value:(UI.logDraft||{}).s,a:document.getElementById('lgA').value,z:document.getElementById('lgZ').value,m:document.getElementById('lgM').value,t:document.getElementById('lgT').value}}
 function addLog(){
   let p0=num(document.getElementById('lgA').value),p1=num(document.getElementById('lgZ').value);const min=num(document.getElementById('lgM').value),memo=document.getElementById('lgT').value.trim();
   if(p0==null&&p1!=null){p0=p1}if(p0!=null&&p1==null)p1=p0;
@@ -422,7 +429,7 @@ function addLog(){
   const pages=p0!=null?p1-p0+1:((UI.logDraft||{}).old||null);
   if(!pages&&!min&&!memo){alert('페이지나 시간 중 하나는 입력해 주세요.');return}
   const lb=book(UI.logBook);
-  const rec={date:UI.date,kidId:UI.kid,bookId:lb?lb.id:'',unitId:lb?UI.logUnit:'',pages,p0,p1,min,memo},ex=UI.editLog&&S.logs.find(x=>x.id===UI.editLog);
+  const rec={date:UI.date,kidId:UI.kid,bookId:lb?lb.id:'',unitId:lb?UI.logUnit:'',pages,p0,p1,min,memo,stage:(lb&&document.getElementById('lgS')&&document.getElementById('lgS').value)||''},ex=UI.editLog&&S.logs.find(x=>x.id===UI.editLog);
   if(ex)Object.assign(ex,rec);else S.logs.push({id:uid(),...rec});UI.editLog=null;
   save();closeModal();UI.month=UI.date.slice(0,7);render();
 }
@@ -457,7 +464,7 @@ function progressBoard(){
         if(!u){h+=`<td class="na${sep}"></td>`;return}
         const si=ust(b,u).indexOf(s),c=si>=0?u.cells[si]:null;
         if(si<0){h+=`<td class="na${sep}">·</td>`;return}
-        const dn=cellDone(c),pt=cellPart(c),ds=cellDates(c),p1=c&&c.w1!=null?pct(cn(c,'w1'),c.w1):null;
+        const dn=cellDone(c),pt=cellPart(c),ds=[...new Set([...cellDates(c),...stageLogs(u,s).map(l=>l.date)])].sort(),p1=c&&c.w1!=null?pct(cn(c,'w1'),c.w1):null;
         h+=`<td class="${dn?'dn':pt>0||ds.length?'pt':''}${sep}" style="background:${dn?`linear-gradient(${col}66,${col}66),#fff`:pt>0||ds.length?`linear-gradient(${col}26,${col}26),#fff`:'#fff'}" onclick="openUnit('${b.id}','${u.id}')"><i>${dn?'✓':pt>0?Math.round(pt*100)+'%':ds.length?'…':'☐'}</i>${p1!=null?`<em class="${pcls(p1)}">${p1}%</em>`:''}${ds.length?`<small>${fmtDates(ds,2)}</small>`:''}</td>`})});
       h+='</tr>'}
     h+='</table></div>'});
@@ -522,9 +529,11 @@ function fmtDates(ds,max){if(!ds||!ds.length)return'';const g=[];ds.forEach(d=>{
 function chips(key,ds){return(ds||[]).length?`<div class="dts">${ds.map(d=>`<span class="dc">${Number(d.slice(5,7))}/${Number(d.slice(8))}<b onclick="rmDate(${key},'${d}')">×</b></span>`).join('')}</div>`:''}
 function dBtns(key){return`<div class="db"><button class="dadd" onclick="addDate(${key},today())">오늘</button><label class="dadd">📅<input type="date" onchange="addDate(${key},this.value)"></label></div>`}
 function dateRow(key,ds){return`<div class="dts">${(ds||[]).map(d=>`<span class="dc">${Number(d.slice(5,7))}/${Number(d.slice(8))}<b onclick="rmDate(${key},'${d}')">×</b></span>`).join('')}<button class="dadd" onclick="addDate(${key},today())">+오늘</button><label class="dadd">📅날짜<input type="date" onchange="addDate(${key},this.value)"></label></div>`}
+function stageLogs(u,s){return S.logs.filter(l=>l.unitId===u.id&&l.stage===s).sort((a,z)=>a.date.localeCompare(z.date))}
 function stageBlock(b,u,s,si,RB){
   const c=u.cells[si]||blankCell(),subs=hasSubs(c),p1=pct(cn(c,'w1'),c.w1),key=(sj)=>`'${b.id}','${u.id}',${si},${sj}`,dn=cellDone(c);
   let h=`<div class="stg ${dn?'dn':''}"><div class="sh"><b>${esc(s)}</b><span class="muted">${c.n??'?'}문제${c.w1!=null?' · 오답 '+c.w1:''}</span><b class="${pcls(p1)}">${p1==null?'':p1+'%'}</b><span class="sp"></span>${subs?`<span class="tag ${dn?'st2':''}">${c.subs.filter(x=>x.done).length}/${c.subs.length}</span>`:''}<button class="btn g s" onclick="editSubs('${b.id}','${u.id}',${si})">소단원</button></div>`;
+  const sl=stageLogs(u,s);if(sl.length)h+=`<div class="slog">${sl.map(l=>`<span onclick="editLog('${l.id}')">${Number(l.date.slice(5,7))}/${Number(l.date.slice(8))}${pageStr(l)?' ('+pageStr(l)+')':''}${l.min?' · '+fmtMin(l.min):''}</span>`).join('')}</div>`;
   h+=`<div class="sg sgh"><span>${subs?'소단원':''}</span><span>문제</span><span>오답</span><span></span><span>푼 날</span><span>완료</span></div>`;
   if(subs){
     c.subs.forEach((x,sj)=>{const pp=pct(x.n,x.w1);
