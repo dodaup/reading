@@ -99,6 +99,7 @@ details summary{cursor:pointer;color:var(--pri);font-size:14px;margin:10px 0 6px
 .day{position:relative}.day .dx{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-size:14px;color:var(--bad);font-weight:800;line-height:1}
 .dxc{text-align:center;color:var(--bad);font-weight:800;font-size:13px;line-height:17px;height:17px;margin:1px}
 .cktbl colgroup.bg{border-left:1px solid var(--line)}.cktbl td.na{background:#fff}
+.bp>.row.between{flex-wrap:nowrap}.bp>.row.between>div:first-child{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.bp .mv{width:26px;height:26px;margin:0}.bp b{white-space:nowrap}
 /* check */
 .ck{font-weight:800;min-width:46px}.ck small{display:block;font-size:10px;font-weight:500;color:var(--sub)}
 .ck.ok{background:var(--okbg);color:var(--ok)}.ck.ok small{color:inherit;opacity:.75}.ck.ing{background:var(--warnbg);color:var(--warn)}
@@ -248,9 +249,9 @@ function vHome(){const d=U.date;const L=kidLogs();const day=L.filter(l=>l.date==
   <div class="card"><h2>문제집 진행률</h2>${kidBooks().length?bookProgressList(true):'<p class="muted">등록된 문제집이 없어요.</p>'}</div>`}
 function shiftDate(n){setDate(fmt(addDays(D(U.date),n)))}
 function setDate(ds){U.date=ds;U.cy=+ds.slice(0,4);U.cm=+ds.slice(5,7)-1;render()}
-function bookProgressList(seg,days){const bs=kidBooks().map(b=>({b,a:an(b)})).sort((x,y)=>(x.a.done-y.a.done));
-  return bs.map(({b,a})=>{const ud=a.children.filter(c=>c.done).length;
-  return `<div class="bp" onclick="openBook('${b.id}')"><div class="row between"><div><span class="dot" style="background:${b.color}"></span><b>${esc(b.name)}</b> ${b.course?`<span class="chip gray">${esc(b.course)}</span>`:''}${days?`<span class="muted" style="margin-left:4px">학습 ${a.days}일${a.first?` (${fdy(a.first)}~${a.done&&a.doneDate?fdy(a.doneDate):''})`:''}</span>`:''}</div><b style="color:${a.done?'var(--ok)':b.color}">${a.pct}%${a.done?' ✓':''}</b></div>
+function bookProgressList(seg,days){const bs=kidBooks().map(b=>({b,a:an(b)}));
+  return bs.map(({b,a},bi)=>{const ud=a.children.filter(c=>c.done).length;
+  return `<div class="bp" onclick="openBook('${b.id}')"><div class="row between"><div><span class="dot" style="background:${b.color}"></span><b>${esc(b.name)}</b> ${b.course?`<span class="chip gray">${esc(b.course)}</span>`:''}${days?`<span class="muted" style="margin-left:4px">학습 ${a.days}일${a.first?` (${fdy(a.first)}~${a.done&&a.doneDate?fdy(a.doneDate):''})`:''}</span>`:''}</div><div class="row" style="gap:4px;flex-wrap:nowrap"><b style="color:${a.done?'var(--ok)':b.color}">${a.pct}%${a.done?' ✓':''}</b>${days&&bs.length>1?`<button class="mv" onclick="event.stopPropagation();moveBook('${b.id}',-1)" ${bi===0?'disabled':''}>▲</button><button class="mv" onclick="event.stopPropagation();moveBook('${b.id}',1)" ${bi===bs.length-1?'disabled':''}>▼</button>`:''}</div></div>
   ${seg&&a.children.length?`<div class="segs">${a.children.map(u=>`<div class="seg1" title="${esc(u.item.name)} ${u.pct}%"><div class="sbar">${u.children.length?u.children.map(st=>`<div class="spart" style="flex:${st.r?st.r[1]-st.r[0]+1:1}" title="${esc(u.item.name+' '+st.item.name)} ${st.pct}%"><i style="width:${st.pct}%;background:${b.color}"></i></div>`).join(''):`<div class="spart" style="flex:1"><i style="width:${u.pct}%;background:${b.color}"></i></div>`}</div><div class="slab">${esc(u.item.name)}<br>${u.done?'<b style="color:var(--ok)">✓ 완료</b>':u.pct+'%'}</div></div>`).join('')}</div>`:`<div class="pbar"><i style="width:${a.pct}%;background:${b.color}"></i></div>`}
   ${seg?'':`<div class="muted">단원 ${ud}/${a.children.length} 완료${a.r?` · p.${a.r[0]}~${a.r[1]}`:''} · 시작 ${a.first?md(a.first):'-'}${a.done&&a.doneDate?` · 완료 ${md(a.doneDate)}`:''} · 학습 ${a.days}일 · ${fmtMin(a.min)}</div>`}</div>`}).join('')}
 function openBook(id){U.book=id;U.tab='books';render();scrollTo(0,0)}
