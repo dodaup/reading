@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -101,7 +100,7 @@ details summary{cursor:pointer;color:var(--pri);font-size:14px;margin:10px 0 6px
 .dxc{text-align:center;color:var(--bad);font-weight:800;font-size:13px;line-height:17px;height:17px;margin:1px}
 /* check */
 .ck{font-weight:800;min-width:46px}.ck small{display:block;font-size:10px;font-weight:500;color:var(--sub)}
-.ck.ok{background:var(--okbg);color:var(--ok)}.ck.ing{background:var(--warnbg);color:var(--warn)}
+.ck.ok{background:var(--okbg);color:var(--ok)}.ck.ok small{color:inherit;opacity:.75}.ck.ing{background:var(--warnbg);color:var(--warn)}
 td.na{background:#fafafa}.uh{font-weight:700;background:#fafbfd}
 /* acc */
 .ni{width:60px!important;text-align:center;padding:6px 4px;font-size:15px}
@@ -449,9 +448,11 @@ function delBook(id){const b=findBook(id);ask(`'${b.name}'과 이 문제집의 �
 
 /* ---------- 진행표 ---------- */
 function stageCols(b){const out=[];b.units.forEach(u=>{let prev=-1;u.stages.forEach(st=>{const n=(st.name||'').trim();if(!n)return;const i=out.indexOf(n);if(i>=0){prev=i;return}out.splice(prev+1,0,n);prev++})});return out}
-function ckCell(i,title){if(!i)return '<td class="na"></td>';const t=esc(title||'');
-  if(i.done)return `<td class="ck ok" title="${t}">✓${i.doneDate?`<small>${md(i.doneDate)}</small>`:''}</td>`;
-  if(i.pct)return `<td class="ck ing" title="${t}">${i.pct}%</td>`;if(i.started)return `<td class="ck ing" title="${t}">•</td>`;return `<td class="ck" title="${t}"></td>`}
+function tint(h,k){const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return h;const n=parseInt(m[1],16);return '#'+[n>>16,(n>>8)&255,n&255].map(v=>Math.round(v+(255-v)*k).toString(16).padStart(2,'0')).join('')}
+function ckCell(i,title,col){if(!i)return '<td class="na"></td>';const t=esc(title||'');
+  if(i.done)return `<td class="ck ok" title="${t}" ${col?`style="background:${tint(col,.82)};color:${darken(col,.15)}"`:''}>✓${i.doneDate?`<small>${md(i.doneDate)}</small>`:''}</td>`;
+  const ist=col?`style="background:${tint(col,.9)};color:${darken(col,.1)}"`:'';
+  if(i.pct)return `<td class="ck ing" title="${t}" ${ist}>${i.pct}%</td>`;if(i.started)return `<td class="ck ing" title="${t}" ${ist}>•</td>`;return `<td class="ck" title="${t}"></td>`}
 function bookState(b){const a=an(b);return a.done?'done':a.first?'ing':'todo'}
 function gradeCard(){const bs=kidBooks();if(!bs.length)return '';const order=Object.values(COURSES).flat();
   const g={};bs.forEach(b=>{const c=(b.course||'').trim()||'과정 미지정';(g[c]=g[c]||[]).push(b)});
@@ -471,10 +472,10 @@ function vCheck(){const bs=kidBooks();const addBtn=`<button class="btn sm" oncli
   <tr>${A.map(x=>x.ns.map(n=>`<th>${esc(n)}</th>`).join('')+'<th>단원</th>').join('')}</tr></thead><tbody>`;
   for(let i=0;i<maxU;i++){h+=`<tr><td class="uh">${i+1}단원</td>`;A.forEach(x=>{const ui=x.a.children[i];
     if(!ui){h+='<td class="na"></td>'.repeat(x.ns.length+1);return}
-    x.ns.forEach(n=>h+=ckCell(ui.children.find(c=>(c.item.name||'').trim()===n),ui.item.name+' '+n));h+=ckCell(ui,ui.item.name)});h+='</tr>'}
+    x.ns.forEach(n=>h+=ckCell(ui.children.find(c=>(c.item.name||'').trim()===n),ui.item.name+' '+n,x.b.color));h+=ckCell(ui,ui.item.name,x.b.color)});h+='</tr>'}
   h+='</tbody></table>';
   return `${newBookForm()}<div class="card"><div class="row between"><h2 style="margin:0">문제집별 진행체크</h2><div class="row" style="gap:6px">${addBtn}<select class="cksel" onchange="ckPick(this.value)"><option value="" selected>선택 ${sel.length}/${bs.length}</option><option value="@all">전체</option><option value="@ing">진행중</option><option value="@none">모두 해제</option><optgroup label="문제집 (✓ 보이는 중)">${bs.map(b=>`<option value="${b.id}">${b.hideCk?'　':'✓ '}${esc(b.name)}</option>`).join('')}</optgroup></select></div></div><div class="mt"></div>${sel.length?`<div class="tw">${h}</div>`:'<p class="muted">보여줄 문제집을 위에서 골라 주세요.</p>'}
-  <div class="legend"><span><i class="lg" style="background:var(--okbg)"></i>✓ 완료 (완료일)</span><span><i class="lg" style="background:var(--warnbg)"></i>진행 중 (페이지 %)</span></div></div>
+  <div class="legend"><span><i class="lg" style="background:#dfe5fb"></i>✓ 완료 (완료일)</span><span><i class="lg" style="background:#edf0fd"></i>진행 중 (페이지 %)</span></div></div>
   <div class="card"><h2>문제집 진행률</h2>${bookProgressList(true,true)}</div>`}
 
 /* ---------- 정답률 ---------- */
