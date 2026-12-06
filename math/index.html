@@ -68,7 +68,7 @@ table{border-collapse:collapse;width:100%}
 .kpi span{font-size:11px;color:#777}
 .wk{display:flex;align-items:flex-end;gap:5px;height:110px}
 .wk div{flex:1;text-align:center;font-size:10px;color:#888;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
-.wk i{display:block;border-radius:5px 5px 0 0;margin-top:2px}
+.wk i{display:block;border-radius:4px 4px 0 0;margin:2px auto 0;width:55%;max-width:16px}
 .uh{display:flex;align-items:center;gap:8px;cursor:pointer}
 .lvl{font-size:13px;font-weight:700;color:#555;margin:12px 0 4px}
 .rm{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f0f1f5}
@@ -137,7 +137,7 @@ table{border-collapse:collapse;width:100%}
 .pbt td em{display:block;font-style:normal;font-size:10px;font-weight:600}
 .pbt td small{display:block;color:#666;font-size:10px;line-height:1.2;white-space:normal;word-break:keep-all;max-width:64px;margin:0 auto}
 .btn.lg{background:#40c057;color:#fff;font-weight:600}
-.wk.mo{height:150px}.wk.mo b{font-size:10.5px;color:#333}.wk.mo em{display:block;font-style:normal;font-size:9.5px;color:#1c7ed6;margin-top:1px}
+.wk.mo{height:150px}.wk.mo{gap:2px}.wk.mo b{font-size:9px;color:#333;white-space:nowrap}.wk.mo em{display:block;font-style:normal;font-size:9.5px;color:#1c7ed6;margin-top:1px}
 .today{display:flex;align-items:center;gap:16px;justify-content:center;padding:4px 0}
 .tbk{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.tbk>div{display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer}.tbk i{width:10px;height:10px;border-radius:3px;flex:none}.tbk span{flex:1;min-width:0;line-height:1.3;word-break:keep-all}.tbk b{white-space:nowrap}
 .today .big{font-size:38px;font-weight:800;line-height:1.1;letter-spacing:-.5px}
@@ -653,11 +653,12 @@ function vStats(){
   const dl=[];for(let i=13;i>=0;i--){const ds=addDays(t,-i);dl.push({ds,v:my.filter(l=>l.date===ds).reduce((a,l)=>a+(l.min||0),0)})}
   const dmx=Math.max(1,...dl.map(x=>x.v));
   const f1=mo+'-01',wk=[];let ws0=addDays(f1,-((new Date(dnum(f1)*864e5).getUTCDay()+6)%7));
-  for(let n=1;ws0<=t&&ws0.slice(0,7)<=mo;n++,ws0=addDays(ws0,7)){const a0=ws0<f1?f1:ws0,e0=addDays(ws0,6),e=e0.slice(0,7)>mo?addDays(mo.slice(0,8)==mo?mo:mo,0):e0,z=e0.slice(0,7)>mo?ymd(new Date(Number(mo.slice(0,4)),Number(mo.slice(5,7)),0)):e0;
+  const mEnd=ymd(new Date(Number(mo.slice(0,4)),Number(mo.slice(5,7)),0));
+  for(let n=1;ws0<=mEnd;n++,ws0=addDays(ws0,7)){const a0=ws0<f1?f1:ws0,e0=addDays(ws0,6),z=e0>mEnd?mEnd:e0;
     wk.push({n,a:a0,z,v:my.filter(l=>l.date>=a0&&l.date<=z).reduce((x,l)=>x+(l.min||0),0)})}
   const wmx=Math.max(1,...wk.map(w=>w.v));
-  const months=[];for(let i=0;i<6;i++){const dd=new Date(Number(t.slice(0,4)),Number(t.slice(5,7))-1-i,1),key=ymd(dd).slice(0,7),
-    tot=key===mo?elapsed:new Date(dd.getFullYear(),dd.getMonth()+1,0).getDate(),ml=my.filter(l=>l.date.startsWith(key)),
+  const months=[];for(let i=0;i<12;i++){const dd=new Date(Number(t.slice(0,4)),i,1),key=ymd(dd).slice(0,7),
+    tot=key>mo?0:key===mo?elapsed:new Date(dd.getFullYear(),dd.getMonth()+1,0).getDate(),ml=my.filter(l=>l.date.startsWith(key)),
     sd=new Set(ml.filter(l=>l.min).map(l=>l.date)).size,mm=ml.reduce((a,l)=>a+(l.min||0),0);months.push({key,tot,sd,mm})}
   const mmx=Math.max(1,...months.map(x=>x.mm));
   h+=`<div class="card"><h3>공부시간</h3><div class="kpi" style="grid-template-columns:repeat(3,1fr)"><div><b style="font-size:16px">${fmtMin(mMin)}</b><span>이번 달 합계</span></div>
@@ -665,9 +666,9 @@ function vStats(){
    <div class="muted" style="margin:12px 0 4px">일별 (최근 14일, 분)</div>
    <div class="wk">${dl.map(x=>`<div>${x.v||''}<i style="height:${x.v/dmx*80}px;background:${k.color}"></i>${Number(x.ds.slice(8))}</div>`).join('')}</div>
    <div class="muted" style="margin:14px 0 4px">주별 (${Number(mo.slice(5))}월)</div>
-   <div class="wk">${wk.map(w=>`<div>${w.v?shortMin(w.v):''}<i style="height:${w.v/wmx*80}px;background:${k.color}"></i>${w.n}주<em style="display:block;font-style:normal;font-size:9.5px">${Number(w.a.slice(5,7))}/${Number(w.a.slice(8))}~${Number(w.z.slice(8))}</em></div>`).join('')}</div>
-   <div class="muted" style="margin:14px 0 4px">월별 총 공부시간 (막대) · 일평균 (공부한 날 기준)</div>
-   <div class="wk mo">${months.slice().reverse().map(x=>`<div><b>${x.mm?shortMin(x.mm):''}</b><i style="height:${x.mm/mmx*90}px;background:${k.color}"></i>${Number(x.key.slice(5))}월<em>${x.sd?'일평균 '+shortMin(x.mm/x.sd):'-'}</em></div>`).join('')}</div>
+   <div class="wk">${wk.map(w=>`<div>${w.v?shortMin(w.v):''}<i style="height:${w.v/wmx*80}px;background:${k.color}"></i>${w.n}주<em style="display:block;font-style:normal;font-size:9.5px">${Number(w.a.slice(8))}~${Number(w.z.slice(8))}일</em></div>`).join('')}</div>
+   <div class="muted" style="margin:14px 0 4px">월별 총 공부시간 · ${t.slice(0,4)}년 (${esc(k.grade)}) · 아래 파란 글씨는 일평균 (공부한 날 기준)</div>
+   <div class="wk mo">${months.map(x=>`<div><b>${x.mm?shortMin(x.mm):''}</b><i style="height:${x.mm/mmx*90}px;background:${k.color}"></i>${Number(x.key.slice(5))}월<em>${x.sd?shortMin(x.mm/x.sd):''}</em></div>`).join('')}</div>
    <div class="muted" style="margin-top:6px">기록할 때 '공부 시간(분)'을 넣으면 집계돼요.</div></div>`;
   // stage accuracy per book
   const bs=kidBooks(true),TEST=/단평|경시|마무리|서술형|평가|테스트|test/i,mk=x=>/^단평/.test(x)?'단평':x;
@@ -681,7 +682,7 @@ function vStats(){
       return`<tr style="${hi?`background:linear-gradient(${col}40,${col}40),#fff;font-weight:700`:''}"><td>${hi?'★ ':''}${esc(x)}</td><td>${agg(st[x],'w1').n||''}</td><td class="${pcls(a1.p)}">${pf(a1.p)}</td><td class="${pcls(af.p)}">${pf(af.p)}</td></tr>`}).join('')}</table></div>`});
   if(sh)h+=`<div class="card"><h3>단계별 정답률</h3>${sh}<div class="muted" style="margin-top:8px">단평1·2·3·4는 '단평'으로 합쳐 계산해요. ★ 표시는 각 문제집의 가장 높은 단계(단평·경시 바로 전 단계)예요.</div></div>`;
   if(bs.length){if(!bs.find(b=>b.id===UI.statBook))UI.statBook=bs[0].id;
-    h+=`<div class="card"><div class="row" style="margin-bottom:8px"><h3 class="sp" style="margin:0">문제집별 표</h3><select onchange="UI.statBook=this.value;render()">${bs.map(b=>`<option value="${b.id}" ${b.id===UI.statBook?'selected':''}>${esc(b.name)}</option>`).join('')}</select></div>${bookTable(book(UI.statBook))}</div>`}
+    h+=`<div class="card"><div class="row" style="margin-bottom:8px"><h3 class="sp" style="margin:0">문제집별 정답률</h3><select onchange="UI.statBook=this.value;render()">${bs.map(b=>`<option value="${b.id}" ${b.id===UI.statBook?'selected':''}>${esc(b.name)}</option>`).join('')}</select></div>${bookTable(book(UI.statBook))}</div>`}
   return h;
 }
 function shiftMonth(n){const[y,m]=UI.month.split('-').map(Number);const d=new Date(y,m-1+n,1);UI.month=ymd(d).slice(0,7);render()}
