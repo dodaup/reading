@@ -551,7 +551,8 @@ function bookTable(b){
   const td=(n,w)=>{const p=pct(n,w);return`<td class="${pcls(p)}">${p==null?'–':p}${w?`<small>${w}</small>`:''}</td>`};
   b.units.forEach(u=>{const us=ust(b,u);us.forEach((s,si)=>{const c=u.cells[si]||blankCell();
     h+=`<tr>${si===0?`<td rowspan="${us.length}" style="font-weight:600">${esc(u.name)}</td>`:''}<td>${esc(s)}</td><td>${c.n??''}</td>${ROUNDS.map(r=>td(cn(c,r[0]),eff(c,r[0]))).join('')}</tr>`})});
-  b.stages.forEach((s,si)=>{const cs=stageCells(b,si);h+=`<tr class="sum"><td colspan="2">${esc(s)} 합계</td><td>${agg(cs,'w1').n||''}</td>${ROUNDS.map(r=>{const a=agg(cs,r[0]);return td(a.n,a.n?a.w:null)}).join('')}</tr>`});
+  const sk=[],sc={};b.stages.forEach((s0,si)=>{const key=/^단평/.test(s0)?'단평':s0;if(!sc[key]){sc[key]=[];sk.push(key)}sc[key].push(...stageCells(b,si))});
+  sk.forEach(s=>{const cs=sc[s];h+=`<tr class="sum"><td colspan="2">${esc(s)} 합계</td><td>${agg(cs,'w1').n||''}</td>${ROUNDS.map(r=>{const a=agg(cs,r[0]);return td(a.n,a.n?a.w:null)}).join('')}</tr>`});
   const all=allCells(b);h+=`<tr class="sum"><td colspan="2">TOTAL</td><td>${agg(all,'w1').n||''}</td>${ROUNDS.map(r=>{const a=agg(all,r[0]);return td(a.n,a.n?a.w:null)}).join('')}</tr>`;
   return h+'</table></div><div class="muted" style="margin-top:6px">숫자=정답률(%), 작은 숫자=오답 수. 단계 합계는 본 단원만, TOTAL은 부록까지 포함해 전체 문제 수 기준으로 계산해요.</div>';
 }
@@ -651,8 +652,9 @@ function vStats(){
   const mMin=my.filter(l=>l.date.startsWith(mo)).reduce((a,l)=>a+(l.min||0),0);
   const dl=[];for(let i=13;i>=0;i--){const ds=addDays(t,-i);dl.push({ds,v:my.filter(l=>l.date===ds).reduce((a,l)=>a+(l.min||0),0)})}
   const dmx=Math.max(1,...dl.map(x=>x.v));
-  const mon=addDays(t,-((new Date(dnum(t)*864e5).getUTCDay()+6)%7)),wk=[];
-  for(let i=7;i>=0;i--){const s0=addDays(mon,-7*i),e=addDays(s0,6);wk.push({s:s0,v:my.filter(l=>l.date>=s0&&l.date<=e).reduce((a,l)=>a+(l.min||0),0)})}
+  const f1=mo+'-01',wk=[];let ws0=addDays(f1,-((new Date(dnum(f1)*864e5).getUTCDay()+6)%7));
+  for(let n=1;ws0<=t&&ws0.slice(0,7)<=mo;n++,ws0=addDays(ws0,7)){const a0=ws0<f1?f1:ws0,e0=addDays(ws0,6),e=e0.slice(0,7)>mo?addDays(mo.slice(0,8)==mo?mo:mo,0):e0,z=e0.slice(0,7)>mo?ymd(new Date(Number(mo.slice(0,4)),Number(mo.slice(5,7)),0)):e0;
+    wk.push({n,a:a0,z,v:my.filter(l=>l.date>=a0&&l.date<=z).reduce((x,l)=>x+(l.min||0),0)})}
   const wmx=Math.max(1,...wk.map(w=>w.v));
   const months=[];for(let i=0;i<6;i++){const dd=new Date(Number(t.slice(0,4)),Number(t.slice(5,7))-1-i,1),key=ymd(dd).slice(0,7),
     tot=key===mo?elapsed:new Date(dd.getFullYear(),dd.getMonth()+1,0).getDate(),ml=my.filter(l=>l.date.startsWith(key)),
@@ -662,8 +664,8 @@ function vStats(){
    <div><b style="font-size:16px">${fmtMin(mDays?mMin/mDays:0)}</b><span>일평균 (공부한 날)</span></div><div><b style="font-size:16px">${fmtMin(mMin/elapsed)}</b><span>일평균 (전체 날)</span></div></div>
    <div class="muted" style="margin:12px 0 4px">일별 (최근 14일, 분)</div>
    <div class="wk">${dl.map(x=>`<div>${x.v||''}<i style="height:${x.v/dmx*80}px;background:${k.color}"></i>${Number(x.ds.slice(8))}</div>`).join('')}</div>
-   <div class="muted" style="margin:14px 0 4px">주별 (최근 8주)</div>
-   <div class="wk">${wk.map(w=>`<div>${w.v?shortMin(w.v):''}<i style="height:${w.v/wmx*80}px;background:${k.color}"></i>${Number(w.s.slice(5,7))}/${Number(w.s.slice(8))}~</div>`).join('')}</div>
+   <div class="muted" style="margin:14px 0 4px">주별 (${Number(mo.slice(5))}월)</div>
+   <div class="wk">${wk.map(w=>`<div>${w.v?shortMin(w.v):''}<i style="height:${w.v/wmx*80}px;background:${k.color}"></i>${w.n}주<em style="display:block;font-style:normal;font-size:9.5px">${Number(w.a.slice(5,7))}/${Number(w.a.slice(8))}~${Number(w.z.slice(8))}</em></div>`).join('')}</div>
    <div class="muted" style="margin:14px 0 4px">월별 총 공부시간 (막대) · 일평균 (공부한 날 기준)</div>
    <div class="wk mo">${months.slice().reverse().map(x=>`<div><b>${x.mm?shortMin(x.mm):''}</b><i style="height:${x.mm/mmx*90}px;background:${k.color}"></i>${Number(x.key.slice(5))}월<em>${x.sd?'일평균 '+shortMin(x.mm/x.sd):'-'}</em></div>`).join('')}</div>
    <div class="muted" style="margin-top:6px">기록할 때 '공부 시간(분)'을 넣으면 집계돼요.</div></div>`;
