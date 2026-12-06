@@ -96,6 +96,7 @@ details summary{cursor:pointer;color:var(--pri);font-size:14px;margin:10px 0 6px
 .cksel{width:112px!important;font-size:16px!important;transform:scale(.75);transform-origin:right center;margin-left:-28px;font-weight:700;padding:6px 8px;border-radius:8px;background:var(--pri2);color:var(--pri);border:0}
 
 .barlab{font-size:10.5px;font-weight:800;line-height:14px;height:14px;margin:3px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day .dx{font-size:14px;color:#b4b9c4;font-weight:700;line-height:1}
 /* check */
 .ck{font-weight:800;min-width:46px}.ck small{display:block;font-size:10px;font-weight:500;color:var(--sub)}
 .ck.ok{background:var(--okbg);color:var(--ok)}.ck.ing{background:var(--warnbg);color:var(--warn)}
@@ -224,7 +225,7 @@ function stat(k,v,s,cls=''){return `<div class="stat ${cls}"><div class="k">${k}
 function itemPath(l){const {u,s,x}=parts(l);return [u&&u.name,s&&s.name,x&&x.name].filter(Boolean).map(esc).join(' · ')}
 function pageTxt(l){return (l.sp!==''&&l.sp!=null)?`p.${l.sp}${l.ep!==''&&l.ep!=null?'~'+l.ep:''}`:''}
 function logRow(l,act=true,showDate=false,noDot=false){const {b}=parts(l);const det=[pageTxt(l),l.min?fmtMin(+l.min):'',l.q?`${esc(l.q)}문항 중 <b style="color:var(--bad)">${esc(l.wr||0)}개 틀림</b>`:'',esc(l.memo)].filter(Boolean);
-  return `<div class="logrow${noDot?' ind':''}"><span class="dot" style="background:${b?b.color:'#bbb'}"></span><div class="lr-main"><div>${showDate?`<span class="muted">${md(l.date)}</span> `:''}<b>${esc(b?b.name:'삭제된 문제집')}</b> <span class="muted" style="margin-left:6px;${noDot?'color:var(--pri);font-weight:600':''}">${itemPath(l)}</span></div>${det.length?`<div class="muted">${noDot?`(${det.join(' · ')})`:det.join(' · ')}</div>`:''}</div>${act?`<button class="btn ghost sm" onclick="editLog('${l.id}')">수정</button>`:''}</div>`}
+  return `<div class="logrow${noDot?' ind':''}"><span class="dot" style="background:${b?b.color:'#bbb'}"></span><div class="lr-main"><div>${showDate?`<span class="muted">${md(l.date)}</span> `:''}<b>${esc(b?b.name:'삭제된 문제집')}</b> <span class="muted" style="margin-left:6px;${noDot?'color:var(--pri);font-weight:600':''}">${itemPath(l)}</span></div>${det.length?`<div class="muted">${noDot?(pageTxt(l)?`(${pageTxt(l)})`+(det.length>1?'&nbsp;&nbsp;'+det.slice(1).join(' · '):''):det.join(' · ')):det.join(' · ')}</div>`:''}</div>${act?`<button class="btn ghost sm" onclick="editLog('${l.id}')">수정</button>`:''}</div>`}
 
 /* ---------- 홈 ---------- */
 function vHome(){const d=U.date;const L=kidLogs();const day=L.filter(l=>l.date===d);
@@ -316,18 +317,18 @@ function calBars(){const out=[];
   return out.sort((a,b)=>a.key.localeCompare(b.key)||(b.plan-a.plan)||a.s.localeCompare(b.s))}
 function calCard(){const y=U.cy,m=U.cm;const first=new Date(y,m,1),last=new Date(y,m+1,0);const start=addDays(first,-((first.getDay()+6)%7)),end=addDays(last,6-((last.getDay()+6)%7));
   const bars=calBars().filter(b=>U.calShow==='all'||(U.calShow==='plan')===b.plan);
-  const minBy={};kidLogs().forEach(l=>minBy[l.date]=(minBy[l.date]||0)+(+l.min||0));
+  const minBy={};kidLogs().forEach(l=>minBy[l.date]=(minBy[l.date]||0)+(+l.min||0));const logDays=new Set(kidLogs().map(l=>l.date));
   const T=today();let weeks='';
   for(let ws=start;ws<=end;ws=addDays(ws,7)){const wsS=fmt(ws),weS=fmt(addDays(ws,6));let cells='';
     for(let i=0;i<7;i++){const d=addDays(ws,i),ds=fmt(d);
-      cells+=`<div class="day ${d.getMonth()!==m?'out':''} ${ds===T?'today':''} ${ds===U.date?'sel':''}" style="grid-column:${i+1};grid-row:1" onclick="U.date='${ds}';render()"><span class="dn">${d.getDate()}</span>${minBy[ds]?`<span class="dm">${minBy[ds]}m</span>`:''}</div>`}
+      cells+=`<div class="day ${d.getMonth()!==m?'out':''} ${ds===T?'today':''} ${ds===U.date?'sel':''}" style="grid-column:${i+1};grid-row:1" onclick="U.date='${ds}';render()"><span class="dn">${d.getDate()}</span>${minBy[ds]?`<span class="dm">${minBy[ds]}m</span>`:(d.getMonth()===m&&ds<T&&!logDays.has(ds)?'<span class="dx">×</span>':'')}</div>`}
     let bh='',off=0;
     const inW=b=>!(b.e<wsS||b.s>weS);const span=b=>[Math.max(0,diff(wsS,b.s)),Math.min(6,diff(wsS,b.e))];
     const pack=(list,mk)=>{const lanes=[];list.forEach(b=>{const [a,z]=span(b);let ln=0;while(lanes[ln]&&lanes[ln].some(([p,q])=>!(z<p||a>q)))ln++;(lanes[ln]=lanes[ln]||[]).push([a,z]);bh+=mk(b,a,z,ln+off)});off+=lanes.length};
     pack(bars.filter(b=>b.plan&&inW(b)),(b,a,z,r)=>`<div class="bar plan" onclick="planClick('${b.pid}')" style="grid-column:${a+1}/${z+2};grid-row:${r+2};border-color:${b.color};color:${b.color}" title="${esc(b.label)} (${md(b.s)}~${md(b.e)})">${esc(b.label)}</div>`);
     const act=bars.filter(b=>!b.plan&&inW(b));const gks=[...new Set(act.map(b=>b.gkey))].sort((x,y)=>{const m=k=>act.filter(b=>b.gkey===k).map(b=>b.s).sort()[0];return m(x).localeCompare(m(y))});
     gks.forEach(gk=>{const gb=act.filter(b=>b.gkey===gk);const sp=gb.map(span);const a=Math.min(...sp.map(x=>x[0])),z=Math.max(...sp.map(x=>x[1]));
-      bh+=`<div class="barlab" style="grid-column:${a+1}/8;grid-row:${off+2};color:${gb[0].color}" title="${esc(gb[0].glabel)}">${esc(gb[0].glabel)}</div>`;off++;
+      bh+=`<div class="barlab" style="grid-column:${a+1}/8;grid-row:${off+2};color:${darken(gb[0].color,.3)}" title="${esc(gb[0].glabel)}">${esc(gb[0].glabel)}</div>`;off++;
       pack(gb,(b,a,z,r)=>`<div class="bar act" onclick="calDay('${b.s}')" style="grid-column:${a+1}/${z+2};grid-row:${r+2};background:${b.color}" title="${esc(b.label)} (${md(b.s)})">${esc(b.slabel)}</div>`)});
     weeks+=`<div class="week">${cells}${bh}</div>`}
   return `<div class="card"><div class="calnav"><button class="btn ghost sm" onclick="calMove(-1)">◀</button><b>${y}년 ${m+1}월</b><button class="btn ghost sm" onclick="calMove(1)">▶</button></div>
@@ -336,6 +337,7 @@ function calCard(){const y=U.cy,m=U.cm;const first=new Date(y,m,1),last=new Date
   <div class="legend"><span><i class="lg" style="border:1.5px dashed var(--pri)"></i>계획</span><span><i class="lg" style="background:var(--pri)"></i>실제 진행</span><span>✓ 학습완료</span><span style="color:var(--ok);font-weight:700">00m</span> 공부시간</div><p class="muted" style="margin:4px 0 0">계획 막대를 누르면 삭제할 수 있어요.</p>
   <div class="mt"><label>문제집 색깔 (눌러서 바꾸기)</label><div class="row">${kidBooks().map(b=>`<label class="cpick"><input type="color" value="${b.color}" onchange="setColor('${b.id}',this.value)"><span>${esc(b.name)}</span></label>`).join('')}</div></div></div>
   ${planCard()}`}
+function darken(h,k){const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return h;const n=parseInt(m[1],16);const c=[n>>16,(n>>8)&255,n&255].map(v=>Math.round(v*(1-k)));return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')}
 function calDay(ds){U.date=ds;render();const el=document.getElementById('daycard');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}
 function setColor(id,v){const b=findBook(id);if(!b)return;b.color=v;save();const y=scrollY;render();scrollTo(0,y)}
 function calMove(n){let m=U.cm+n,y=U.cy;if(m<0){m=11;y--}if(m>11){m=0;y++}U.cy=y;U.cm=m;render()}
