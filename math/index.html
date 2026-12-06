@@ -134,6 +134,7 @@ table{border-collapse:collapse;width:100%}
 .pbt .u small{display:block;color:#1c4fd8;font-weight:600;font-size:11px}
 .pbt .bsep{border-left:2px solid #8e94a8}.pbt td.na{background:#fafafa;color:#ccc;cursor:default}
 .pbt td i{font-style:normal;display:block;font-weight:700;color:#aaa}.pbt td.dn i{color:#1f2433}.pbt td.pt i{color:#444}
+.pbt .pg{font-size:9.5px;font-weight:400;color:#888;margin-right:2px}
 .pbt td em{display:block;font-style:normal;font-size:10px;font-weight:600}
 .pbt td small{display:block;color:#666;font-size:10px;line-height:1.2;white-space:normal;word-break:keep-all;max-width:64px;margin:0 auto}
 .btn.lg{background:#40c057;color:#fff;font-weight:600}
@@ -465,10 +466,10 @@ function progressBoard(){
         const si=ust(b,u).indexOf(s),c=si>=0?u.cells[si]:null;
         if(si<0){h+=`<td class="na${sep}">·</td>`;return}
         const dn=cellDone(c),pt=cellPart(c),ds=[...new Set([...cellDates(c),...stageLogs(u,s).map(l=>l.date)])].sort(),p1=c&&c.w1!=null?pct(cn(c,'w1'),c.w1):null;
-        h+=`<td class="${dn?'dn':pt>0||ds.length?'pt':''}${sep}" style="background:${dn?`linear-gradient(${col}66,${col}66),#fff`:pt>0||ds.length?`linear-gradient(${col}26,${col}26),#fff`:'#fff'}" onclick="openUnit('${b.id}','${u.id}')"><i>${dn?'✓':pt>0?Math.round(pt*100)+'%':ds.length?'…':'☐'}</i>${p1!=null?`<em class="${pcls(p1)}">${p1}%</em>`:''}${ds.length?`<small>${fmtDates(ds,2)}</small>`:''}</td>`})});
+        h+=`<td class="${dn?'dn':pt>0||ds.length?'pt':''}${sep}" style="background:${dn?`linear-gradient(${col}66,${col}66),#fff`:pt>0||ds.length?`linear-gradient(${col}26,${col}26),#fff`:'#fff'}" onclick="openUnit('${b.id}','${u.id}')"><i>${dn?'✓':pt>0&&hasSubs(c)?`<span class="pg">진행</span>${c.subs.filter(x=>x.done).length}/${c.subs.length}`:ds.length?'…':'☐'}</i>${p1!=null?`<em class="${pcls(p1)}"><span class="pg">정답</span>${p1}%</em>`:''}${ds.length?`<small>${fmtDates(ds,2)}</small>`:''}</td>`})});
       h+='</tr>'}
     h+='</table></div>'});
-  return h+`<div class="muted" style="margin-top:8px">진한 배경 ✓ 완료 · 연한 배경 진행 중(소단원 %) · 흰색 아직 안 함 · 작은 글씨 = 푼 날·1차 정답률 · 칸을 누르면 그 단원 기록으로 가요. 옆으로 밀어서 보세요.</div></div>`;
+  return h+`<div class="muted" style="margin-top:8px">진한 배경 ✓ 완료 · 연한 배경 진행 중 (진행 = 완료한 소단원 수/전체, 정답 = 1차 정답률) · 흰색 아직 안 함 · 작은 글씨 = 푼 날·1차 정답률 · 칸을 누르면 그 단원 기록으로 가요. 옆으로 밀어서 보세요.</div></div>`;
 }
 function moveBook(id,dir){const mine=S.books.map((b,i)=>[b,i]).filter(x=>x[0].kidId===UI.kid),k=mine.findIndex(x=>x[0].id===id),o=mine[k+dir];if(!o)return;
   const a=mine[k][1],z=o[1];[S.books[a],S.books[z]]=[S.books[z],S.books[a]];save();render()}
