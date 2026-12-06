@@ -179,26 +179,28 @@ function rng(it,ch){let s=num(it.startPage),e=num(it.endPage);
   return (s!=null&&e!=null&&e>=s)?[s,e]:null}
 function analyze(b){
   const L=S.logs.filter(l=>l.bookId===b.id).sort((a,c)=>a.date.localeCompare(c.date));
-  const cov=new Map();
-  L.forEach(l=>{const s=num(l.sp),e=num(l.ep);if(s!=null&&e!=null)for(let p=Math.min(s,e);p<=Math.max(s,e);p++)if(!cov.has(p))cov.set(p,l.date)});
-  function info(item,key,r,ch){
-    const rel=L.filter(l=>{if(key&&l[key]===item.id)return true;const s=num(l.sp),e=num(l.ep);return !!(r&&s!=null&&e!=null&&!(Math.max(s,e)<r[0]||Math.min(s,e)>r[1]))});
+  const mkCov=LL=>{const m=new Map();LL.forEach(l=>{const s=num(l.sp),e=num(l.ep);if(s!=null&&e!=null)for(let p=Math.min(s,e);p<=Math.max(s,e);p++)if(!m.has(p))m.set(p,l.date)});return m};
+  const cov=mkCov(L);
+  // 기록에 고른 단원·단계·소단원과 맞지 않는 칸에는 페이지가 겹쳐도 반영하지 않음
+  function info(item,key,r,ch,LL){const cv=LL===L?cov:mkCov(LL);
+    const rel=LL.filter(l=>{if(key&&l[key]===item.id)return true;const s=num(l.sp),e=num(l.ep);return !!(r&&s!=null&&e!=null&&!(Math.max(s,e)<r[0]||Math.min(s,e)>r[1]))});
     let pct=0;
-    if(r){let c=0;for(let p=r[0];p<=r[1];p++)if(cov.has(p))c++;pct=Math.round(c/(r[1]-r[0]+1)*100)}
+    if(r){let c=0;for(let p=r[0];p<=r[1];p++)if(cv.has(p))c++;pct=Math.round(c/(r[1]-r[0]+1)*100)}
     else if(ch.length)pct=Math.round(ch.reduce((t,c)=>t+c.pct,0)/ch.length);
     const chAll=ch.length>0&&ch.every(c=>c.done);
     let done=false,doneDate='';
-    if(r&&cov.has(r[1])){done=true;doneDate=cov.get(r[1])}
+    if(r&&cv.has(r[1])){done=true;doneDate=cv.get(r[1])}
     else if(chAll){done=true;doneDate=ch.map(c=>c.doneDate).filter(Boolean).sort().pop()||''}
     if(item.manualDone===true){done=true;if(!doneDate)doneDate=item.doneDate||''}
     if(item.manualDone===false){done=false;doneDate=''}
     if(done)pct=100;
     const dates=[...new Set([...rel.map(l=>l.date),...(item.dates||[])])].sort();
     return {id:item.id,item,r,pct,done,doneDate,dates,started:dates.length>0,children:ch}}
-  const units=(b.units||[]).map(u=>{
-    const st=(u.stages||[]).map(s=>{const subs=(s.subs||[]).map(x=>info(x,'subId',rng(x),[]));return info(s,'stageId',rng(s,subs),subs)});
-    return info(u,'unitId',rng(u,st),st)});
-  const a=info(b,'bookId',rng(b,units),units);
+  const units=(b.units||[]).map(u=>{const LU=L.filter(l=>!l.unitId||l.unitId===u.id);
+    const st=(u.stages||[]).map(s=>{const LS=LU.filter(l=>!l.stageId||l.stageId===s.id);
+      const subs=(s.subs||[]).map(x=>info(x,'subId',rng(x),[],LS.filter(l=>!l.subId||l.subId===x.id)));return info(s,'stageId',rng(s,subs),subs,LS)});
+    return info(u,'unitId',rng(u,st),st,LU)});
+  const a=info(b,'bookId',rng(b,units),units,L);
   a.cov=cov;a.first=L[0]?L[0].date:'';a.last=L.length?L[L.length-1].date:'';a.days=new Set(L.map(l=>l.date)).size;a.min=sumMin(L);
   return a}
 function findNode(bookId,unitId,stageId,subId){const b=findBook(bookId);if(!b)return null;let n=an(b);
@@ -290,7 +292,7 @@ function suggest(i){const it=U.f.items[i];if(!it)return;const b=findBook(it.book
   const has=p=>a.cov.has(p)||taken.has(p);
   const node=findNode(it.bookId,it.unitId,it.stageId,it.subId)||a;
   if(node.r&&node!==a){let p=node.r[0];while(p<=node.r[1]&&has(p))p++;it.sp=p<=node.r[1]?p:node.r[0];it.ep=node.r[1]}
-  else{const mx=Math.max(0,...S.logs.filter(l=>l.bookId===b.id).map(l=>num(l.ep)||0),...[...taken]);it.sp=mx?mx+1:(a.r?a.r[0]:'');it.ep=''}}
+  else{const same=S.logs.filter(l=>l.bookId===b.id&&(!it.unitId||l.unitId===it.unitId));const mx=Math.max(0,...same.map(l=>num(l.ep)||0),...[...taken]);it.sp=mx?mx+1:(!it.unitId&&a.r?a.r[0]:'');it.ep=''}}
 function addItem(){const last=U.f.items[U.f.items.length-1];const it=newItem({bookId:last.bookId,unitId:last.unitId});U.f.items.push(it);suggest(U.f.items.length-1);render()}
 function rmItem(i){U.f.items.splice(i,1);if(!U.f.items.length)U.f.items.push(newItem());render()}
 function saveLog(){const f=U.f;if(!f.date)return toast('날짜를 선택해 주세요');
