@@ -96,7 +96,8 @@ details summary{cursor:pointer;color:var(--pri);font-size:14px;margin:10px 0 6px
 .cksel{width:112px!important;font-size:16px!important;transform:scale(.75);transform-origin:right center;margin-left:-28px;font-weight:700;padding:6px 8px;border-radius:8px;background:var(--pri2);color:var(--pri);border:0}
 
 .barlab{font-size:10.5px;font-weight:800;line-height:14px;height:14px;margin:3px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.day .dx{font-size:14px;color:#b4b9c4;font-weight:700;line-height:1}
+.day{position:relative}.day .dx{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-size:14px;color:var(--bad);font-weight:800;line-height:1}
+.dxc{text-align:center;color:var(--bad);font-weight:800;font-size:13px;line-height:17px;height:17px;margin:1px}
 /* check */
 .ck{font-weight:800;min-width:46px}.ck small{display:block;font-size:10px;font-weight:500;color:var(--sub)}
 .ck.ok{background:var(--okbg);color:var(--ok)}.ck.ing{background:var(--warnbg);color:var(--warn)}
@@ -321,15 +322,16 @@ function calCard(){const y=U.cy,m=U.cm;const first=new Date(y,m,1),last=new Date
   const T=today();let weeks='';
   for(let ws=start;ws<=end;ws=addDays(ws,7)){const wsS=fmt(ws),weS=fmt(addDays(ws,6));let cells='';
     for(let i=0;i<7;i++){const d=addDays(ws,i),ds=fmt(d);
-      cells+=`<div class="day ${d.getMonth()!==m?'out':''} ${ds===T?'today':''} ${ds===U.date?'sel':''}" style="grid-column:${i+1};grid-row:1" onclick="U.date='${ds}';render()"><span class="dn">${d.getDate()}</span>${minBy[ds]?`<span class="dm">${minBy[ds]}m</span>`:(d.getMonth()===m&&ds<T&&!logDays.has(ds)?'<span class="dx">×</span>':'')}</div>`}
+      cells+=`<div class="day ${d.getMonth()!==m?'out':''} ${ds===T?'today':''} ${ds===U.date?'sel':''}" style="grid-column:${i+1};grid-row:1" onclick="U.date='${ds}';render()"><span class="dn">${d.getDate()}</span>${minBy[ds]?`<span class="dm">${minBy[ds]}m</span>`:''}</div>`}
     let bh='',off=0;
     const inW=b=>!(b.e<wsS||b.s>weS);const span=b=>[Math.max(0,diff(wsS,b.s)),Math.min(6,diff(wsS,b.e))];
     const pack=(list,mk)=>{const lanes=[];list.forEach(b=>{const [a,z]=span(b);let ln=0;while(lanes[ln]&&lanes[ln].some(([p,q])=>!(z<p||a>q)))ln++;(lanes[ln]=lanes[ln]||[]).push([a,z]);bh+=mk(b,a,z,ln+off)});off+=lanes.length};
     pack(bars.filter(b=>b.plan&&inW(b)),(b,a,z,r)=>`<div class="bar plan" onclick="planClick('${b.pid}')" style="grid-column:${a+1}/${z+2};grid-row:${r+2};border-color:${b.color};color:${b.color}" title="${esc(b.label)} (${md(b.s)}~${md(b.e)})">${esc(b.label)}</div>`);
-    const act=bars.filter(b=>!b.plan&&inW(b));const gks=[...new Set(act.map(b=>b.gkey))].sort((x,y)=>{const m=k=>act.filter(b=>b.gkey===k).map(b=>b.s).sort()[0];return m(x).localeCompare(m(y))});
+    const planOff=off;    const act=bars.filter(b=>!b.plan&&inW(b));const gks=[...new Set(act.map(b=>b.gkey))].sort((x,y)=>{const m=k=>act.filter(b=>b.gkey===k).map(b=>b.s).sort()[0];return m(x).localeCompare(m(y))});
     gks.forEach(gk=>{const gb=act.filter(b=>b.gkey===gk);const sp=gb.map(span);const a=Math.min(...sp.map(x=>x[0])),z=Math.max(...sp.map(x=>x[1]));
       bh+=`<div class="barlab" style="grid-column:${a+1}/8;grid-row:${off+2};color:${darken(gb[0].color,.3)}" title="${esc(gb[0].glabel)}">${esc(gb[0].glabel)}</div>`;off++;
       pack(gb,(b,a,z,r)=>`<div class="bar act" onclick="calDay('${b.s}')" style="grid-column:${a+1}/${z+2};grid-row:${r+2};background:${b.color}" title="${esc(b.label)} (${md(b.s)})">${esc(b.slabel)}</div>`)});
+    const xr=planOff+(gks.length?1:0)+2;for(let i=0;i<7;i++){const d=addDays(ws,i),ds=fmt(d);if(d.getMonth()===m&&ds<T&&!logDays.has(ds))bh+=`<div class="dxc" style="grid-column:${i+1};grid-row:${xr}">×</div>`}
     weeks+=`<div class="week">${cells}${bh}</div>`}
   return `<div class="card"><div class="calnav"><button class="btn ghost sm" onclick="calMove(-1)">◀</button><b>${y}년 ${m+1}월</b><button class="btn ghost sm" onclick="calMove(1)">▶</button></div>
   <div class="row between"><div class="seg">${[['all','계획+실제'],['plan','계획'],['real','실제']].map(([k,n])=>`<button class="${U.calShow===k?'on':''}" onclick="U.calShow='${k}';render()">${n}</button>`).join('')}</div><button class="btn ghost sm" onclick="U.planOpen=!U.planOpen;render()">${U.planOpen?'닫기':'+ 계획'}</button></div>
