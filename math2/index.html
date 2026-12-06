@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -331,7 +332,6 @@ function calCard(){const y=U.cy,m=U.cm;const first=new Date(y,m,1),last=new Date
     gks.forEach(gk=>{const gb=act.filter(b=>b.gkey===gk);const sp=gb.map(span);const a=Math.min(...sp.map(x=>x[0])),z=Math.max(...sp.map(x=>x[1]));
       bh+=`<div class="barlab" style="grid-column:${a+1}/8;grid-row:${off+2};color:${darken(gb[0].color,.3)}" title="${esc(gb[0].glabel)}">${esc(gb[0].glabel)}</div>`;off++;
       pack(gb,(b,a,z,r)=>`<div class="bar act" onclick="calDay('${b.s}')" style="grid-column:${a+1}/${z+2};grid-row:${r+2};background:${b.color}" title="${esc(b.label)} (${md(b.s)})">${esc(b.slabel)}</div>`)});
-    const xr=planOff+(gks.length?1:0)+2;for(let i=0;i<7;i++){const d=addDays(ws,i),ds=fmt(d);if(d.getMonth()===m&&ds<T&&!logDays.has(ds))bh+=`<div class="dxc" style="grid-column:${i+1};grid-row:${xr}">×</div>`}
     weeks+=`<div class="week">${cells}${bh}</div>`}
   return `<div class="card"><div class="calnav"><button class="btn ghost sm" onclick="calMove(-1)">◀</button><b>${y}년 ${m+1}월</b><button class="btn ghost sm" onclick="calMove(1)">▶</button></div>
   <div class="row between"><div class="seg">${[['all','계획+실제'],['plan','계획'],['real','실제']].map(([k,n])=>`<button class="${U.calShow===k?'on':''}" onclick="U.calShow='${k}';render()">${n}</button>`).join('')}</div><button class="btn ghost sm" onclick="U.planOpen=!U.planOpen;render()">${U.planOpen?'닫기':'+ 계획'}</button></div>
