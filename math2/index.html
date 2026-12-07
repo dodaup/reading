@@ -487,7 +487,7 @@ const WL=['틀린 수','오답1회 틀림','오답2회 틀림','오답3회 틀�
 function rcls(r){return r==null?'':r>=.9?'r-ok':r>=.7?'r-mid':'r-bad'}
 function rcell(r){return `<td class="rt ${rcls(r)}">${r==null?'-':Math.round(r*100)+'%'}</td>`}
 function agg(list,R){const r=[],w=[];let N=0,W0=0,c=0;list.forEach(v=>{if(v.N&&v.w[0]!=null){N+=v.N;W0+=v.w[0];c++}});r[0]=c?(N-W0)/N:null;w[0]=c?W0:null;
-  for(let i=1;i<=R;i++){let a=0,bb=0,k=0;list.forEach(v=>{if(v.w[i-1]!=null&&v.w[i]!=null){a+=v.w[i-1];bb+=v.w[i];k++}});r[i]=k&&a?(a-bb)/a:null;w[i]=k?bb:null}
+  for(let i=1;i<=R;i++){let n=0,bb=0,k=0;list.forEach(v=>{if(v.N&&v.w[i]!=null){n+=v.N;bb+=v.w[i];k++}});r[i]=k&&n?(n-bb)/n:null;w[i]=k?bb:null}
   return {N:c?N:null,w,r}}
 function vAcc(){const bs=kidBooks();if(!bs.length)return emptyBooks();
   if(!bs.find(b=>b.id===U.accBook))U.accBook=bs[0].id;const b=findBook(U.accBook);const R=Math.min(4,Math.max(1,+b.rounds||2));
@@ -516,7 +516,7 @@ function vAcc(){const bs=kidBooks();if(!bs.length)return emptyBooks();
   <div class="grid g4 mt">${T.r.slice(0,3).map((r,i)=>stat(RL[i],r==null?'-':Math.round(r*100)+'%','')).join('')}${hard?stat(`★ ${esc(hard)} 정답률`,H&&H.r[0]!=null?Math.round(H.r[0]*100)+'%':'-','가장 어려운 단계','hardb'):''}</div>
   <h3>단계별 정답률</h3><div class="tw">${mx}</div>
   <div class="row mt"><label style="margin:0">가장 어려운 단계 ★</label><select style="width:auto" onchange="setHard('${b.id}',this.value)"><option value="">자동 (단평·경시 바로 앞 단계)</option>${names.map(n=>`<option ${b.hard===n?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
-  <p class="muted">정답률 = (문항 수 − 틀린 수) ÷ 문항 수 · 오답1회 정답률 = 틀린 문제를 다시 풀어 맞힌 비율 · 오답2회 정답률 = 오답1회에서 또 틀린 문제를 다시 풀어 맞힌 비율. 회차 수는 문제집 화면의 ‘오답 회차’에서 바꿔요.</p></div>
+  <p class="muted">정답률 = (문항 수 − 틀린 수) ÷ 문항 수 · 오답1회 정답률 = (문항 수 − 오답1회 틀림) ÷ 문항 수 · 오답2회 정답률 = (문항 수 − 오답2회 틀림) ÷ 문항 수. 모두 처음 문항 수를 기준으로 계산해요. 회차 수는 문제집 화면의 ‘오답 회차’에서 바꿔요.</p></div>
   <div class="card"><h2>입력표</h2><p class="muted" style="margin-top:0">흐린 숫자는 매일기록에서 자동으로 합산된 값이에요. 직접 넣으면 그 값이 우선이에요.</p>
   <div class="tw"><table><thead><tr><th>단원</th><th>단계</th>${head}</tr></thead><tbody>${rows}</tbody></table></div></div>`}
 function hardStage(b){const names=stageCols(b);if(b.hard&&names.includes(b.hard))return b.hard;if(!names.length)return '';
