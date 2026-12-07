@@ -35,7 +35,7 @@ label{display:block;font-size:12px;color:var(--sub);margin:0 0 3px}
 input,select,textarea{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);min-width:0}
 input[type=color]{padding:2px;height:40px}
 input:focus,select:focus{outline:2px solid #c9d2fb;border-color:var(--pri)}
-.btn{border:0;border-radius:10px;padding:10px 15px;font:inherit;font-weight:700;background:#5b8ff9;color:#fff;cursor:pointer;white-space:nowrap}
+.btn{border:0;border-radius:10px;padding:10px 15px;font:inherit;font-weight:700;background:#7fabfb;color:#fff;cursor:pointer;white-space:nowrap}
 .btn.ghost{background:var(--pri2);color:var(--pri)}.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}.btn.red{background:var(--badbg);color:var(--bad)}.btn.full{width:100%}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
 .muted{color:var(--sub);font-size:13px}
@@ -226,7 +226,7 @@ function render(){AN.clear();
 function go(t){U.tab=t;render();scrollTo(0,0)}
 function setKid(id){S.cur=id;U.book=null;U.accBook=null;U.edit=null;U.f=newForm();U.pf.bookId='';save();render()}
 function keepRender(){setTimeout(()=>{const a=document.activeElement,id=a&&a.id,y=scrollY;render();scrollTo(0,y);if(id){const n=document.getElementById(id);if(n)try{n.focus({preventScroll:true})}catch(e){}}},0)}
-function emptyBooks(){return `<div class="card empty">먼저 문제집을 등록해 주세요.<div class="mt"><button class="btn" onclick="U.nbOpen=true;go('check')">문제집 추가</button></div></div>`}
+function emptyBooks(){return `<div class="card empty">먼저 문제집을 등록해 주세요.<div class="mt"><button class="btn" onclick="U.nbOpen=true;go('check')">+ 문제집</button></div></div>`}
 function stat(k,v,s,cls=''){return `<div class="stat ${cls}"><div class="k">${k}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`}
 function itemPath(l){const {u,s,x}=parts(l);return [u&&u.name,s&&s.name,x&&x.name].filter(Boolean).map(esc).join(' · ')}
 function pageTxt(l){return (l.sp!==''&&l.sp!=null)?`p.${l.sp}${l.ep!==''&&l.ep!=null?'~'+l.ep:''}`:''}
@@ -247,12 +247,12 @@ function vHome(){const d=U.date;const L=kidLogs();const day=L.filter(l=>l.date==
   ${calCard()}
   <div class="card" id="daycard" style="scroll-margin-top:100px"><div class="row between"><h2 style="margin:0">${md(d)} 공부한 내용</h2><button class="btn sm" onclick="startLog()">+ 기록</button></div>
   ${day.length?day.map(l=>logRow(l)).join(''):'<p class="muted">이 날의 기록이 없어요.</p>'}</div>
-  <div class="card"><h2>문제집 진행률</h2>${kidBooks().length?bookProgressList(true):'<p class="muted">등록된 문제집이 없어요.</p>'}</div>`}
+  <div class="card"><h2>문제집 진행률</h2>${kidBooks().length?bookProgressList(true,false,true):'<p class="muted">등록된 문제집이 없어요.</p>'}</div>`}
 function shiftDate(n){setDate(fmt(addDays(D(U.date),n)))}
 function setDate(ds){U.date=ds;U.cy=+ds.slice(0,4);U.cm=+ds.slice(5,7)-1;render()}
-function bookProgressList(seg,days){const bs=kidBooks().map(b=>({b,a:an(b)}));
+function bookProgressList(seg,days,time){const bs=kidBooks().map(b=>({b,a:an(b)}));
   return bs.map(({b,a},bi)=>{const ud=a.children.filter(c=>c.done).length;
-  return `<div class="bp" onclick="openBook('${b.id}')"><div class="row between"><div><span class="dot" style="background:${b.color}"></span><b>${esc(b.name)}</b> ${b.course?`<span class="chip gray">${esc(b.course)}</span>`:''}${days?`<span class="muted" style="margin-left:4px">학습 ${a.days}일${a.first?` (${fdy(a.first)}~${a.done&&a.doneDate?fdy(a.doneDate):''})`:''}</span>`:''}</div><div class="row" style="gap:4px;flex-wrap:nowrap"><b style="color:${a.done?'var(--ok)':b.color}">${a.pct}%${a.done?' ✓':''}</b>${days&&bs.length>1?`<button class="mv" onclick="event.stopPropagation();moveBook('${b.id}',-1)" ${bi===0?'disabled':''}>▲</button><button class="mv" onclick="event.stopPropagation();moveBook('${b.id}',1)" ${bi===bs.length-1?'disabled':''}>▼</button>`:''}</div></div>
+  return `<div class="bp" onclick="openBook('${b.id}')"><div class="row between"><div><span class="dot" style="background:${b.color}"></span><b>${esc(b.name)}</b> ${b.course?`<span class="chip gray">${esc(b.course)}</span>`:''}${days?`<span class="muted" style="margin-left:4px">학습 ${a.days}일${a.first?` (${fdy(a.first)}~${a.done&&a.doneDate?fdy(a.doneDate):''})`:''}</span>`:''}${time?`<span class="muted" style="margin-left:4px">학습 ${fmtMin(a.min)}</span>`:''}</div><div class="row" style="gap:4px;flex-wrap:nowrap"><b style="color:${a.done?'var(--ok)':b.color}">${a.pct}%${a.done?' ✓':''}</b>${days&&bs.length>1?`<button class="mv" onclick="event.stopPropagation();moveBook('${b.id}',-1)" ${bi===0?'disabled':''}>▲</button><button class="mv" onclick="event.stopPropagation();moveBook('${b.id}',1)" ${bi===bs.length-1?'disabled':''}>▼</button>`:''}</div></div>
   ${seg&&a.children.length?`<div class="segs">${a.children.map(u=>`<div class="seg1" title="${esc(u.item.name)} ${u.pct}%"><div class="sbar">${u.children.length?u.children.map(st=>`<div class="spart" style="flex:${st.r?st.r[1]-st.r[0]+1:1}" title="${esc(u.item.name+' '+st.item.name)} ${st.pct}%"><i style="width:${st.pct}%;background:${b.color}"></i></div>`).join(''):`<div class="spart" style="flex:1"><i style="width:${u.pct}%;background:${b.color}"></i></div>`}</div><div class="slab">${esc(u.item.name)}<br>${u.done?'<b style="color:var(--ok)">✓ 완료</b>':u.pct+'%'}</div></div>`).join('')}</div>`:`<div class="pbar"><i style="width:${a.pct}%;background:${b.color}"></i></div>`}
   ${seg?'':`<div class="muted">단원 ${ud}/${a.children.length} 완료${a.r?` · p.${a.r[0]}~${a.r[1]}`:''} · 시작 ${a.first?md(a.first):'-'}${a.done&&a.doneDate?` · 완료 ${md(a.doneDate)}`:''} · 학습 ${a.days}일 · ${fmtMin(a.min)}</div>`}</div>`}).join('')}
 function openBook(id){U.book=id;U.tab='books';render();scrollTo(0,0)}
@@ -341,7 +341,7 @@ function calCard(){const y=U.cy,m=U.cm;const first=new Date(y,m,1),last=new Date
   <div class="row between"><div class="seg">${[['all','계획+실제'],['plan','계획'],['real','실제']].map(([k,n])=>`<button class="${U.calShow===k?'on':''}" onclick="U.calShow='${k}';render()">${n}</button>`).join('')}</div><button class="btn ghost sm" onclick="U.planOpen=!U.planOpen;render()">${U.planOpen?'닫기':'+ 계획'}</button></div>
   <div class="cal-head">${'월화수목금토일'.split('').map(c=>`<div>${c}</div>`).join('')}</div>${weeks}
   <div class="legend"><span><i class="lg" style="border:1.5px dashed var(--pri)"></i>계획</span><span><i class="lg" style="background:var(--pri)"></i>실제 진행</span><span>✓ 학습완료</span><span style="color:var(--ok);font-weight:700">00m</span> 공부시간</div><p class="muted" style="margin:4px 0 0">계획 막대를 누르면 삭제할 수 있어요.</p>
-  <div class="mt"><label>문제집 색깔 (눌러서 바꾸기)</label><div class="row">${kidBooks().map(b=>`<label class="cpick"><input type="color" value="${b.color}" onchange="setColor('${b.id}',this.value)"><span>${esc(b.name)}</span></label>`).join('')}</div></div></div>
+  ${(()=>{const ms=fmt(first),me=fmt(last);const mb=kidBooks().filter(b=>kidLogs().some(l=>l.bookId===b.id&&l.date>=ms&&l.date<=me)||S.plans.some(p=>p.kidId===S.cur&&p.bookId===b.id&&p.s<=me&&p.e>=ms));return mb.length?`<div class="mt"><label>문제집 색깔 (눌러서 바꾸기)</label><div class="row">${mb.map(b=>`<label class="cpick"><input type="color" value="${b.color}" onchange="setColor('${b.id}',this.value)"><span>${esc(b.name)}</span></label>`).join('')}</div></div>`:''})()}</div>
   ${planCard()}`}
 function darken(h,k){const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return h;const n=parseInt(m[1],16);const c=[n>>16,(n>>8)&255,n&255].map(v=>Math.round(v*(1-k)));return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')}
 function calDay(ds){U.date=ds;render();const el=document.getElementById('daycard');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}
@@ -467,7 +467,7 @@ function gradeCard(){const bs=kidBooks();if(!bs.length)return '';const order=Obj
 function ckPick(v){if(!v)return;if(v[0]==='@')ckSet(v.slice(1));else toggleCk(v)}
 function toggleCk(id){const b=findBook(id);if(!b)return;b.hideCk=!b.hideCk;save();const y=scrollY;render();scrollTo(0,y)}
 function ckSet(k){kidBooks().forEach(b=>{b.hideCk=k==='none'?true:k==='all'?false:bookState(b)!=='ing'});save();const y=scrollY;render();scrollTo(0,y)}
-function vCheck(){const bs=kidBooks();const addBtn=`<button class="btn sm" onclick="U.nbOpen=!U.nbOpen;render()">${U.nbOpen?'닫기':'문제집 추가'}</button>`;
+function vCheck(){const bs=kidBooks();const addBtn=`<button class="btn sm" onclick="U.nbOpen=!U.nbOpen;render()">${U.nbOpen?'닫기':'+ 문제집'}</button>`;
   if(!bs.length)return `<div class="card"><div class="row between"><h2 style="margin:0">문제집별 진행체크</h2>${addBtn}</div><p class="muted">등록된 문제집이 없어요. ‘문제집 추가’를 눌러 등록해 주세요.</p></div>${newBookForm()}`;
   const sel=bs.filter(b=>!b.hideCk);const st={done:'완료',ing:'진행',todo:'예정'};
   const pick=`<div class="ckpick">${bs.map(b=>`<button class="ckb ${b.hideCk?'':'on'}" style="${b.hideCk?'':`background:${b.color};border-color:${b.color}`}" onclick="toggleCk('${b.id}')">${esc(b.name)}</button>`).join('')}</div>
@@ -479,9 +479,9 @@ function vCheck(){const bs=kidBooks();const addBtn=`<button class="btn sm" oncli
     if(!ui){h+='<td class="na"></td>'.repeat(x.ns.length||1);return}
     x.ns.forEach(n=>h+=ckCell(ui.children.find(c=>(c.item.name||'').trim()===n),ui.item.name+' '+n,x.b.color));if(!x.ns.length)h+=ckCell(ui,ui.item.name,x.b.color)});h+='</tr>'}
   h+='</tbody></table>';
-  return `${newBookForm()}<div class="card"><div class="row between"><h2 style="margin:0">문제집별 진행체크</h2><div class="row" style="gap:6px">${addBtn}<select class="cksel" onchange="ckPick(this.value)"><option value="" selected>선택 ${sel.length}/${bs.length}</option><option value="@all">전체</option><option value="@ing">진행중</option><option value="@none">모두 해제</option><optgroup label="문제집 (✓ 보이는 중)">${bs.map(b=>`<option value="${b.id}">${b.hideCk?'　':'✓ '}${esc(b.name)}</option>`).join('')}</optgroup></select></div></div><div class="mt"></div>${sel.length?`<div class="tw">${h}</div>`:'<p class="muted">보여줄 문제집을 위에서 골라 주세요.</p>'}
+  return `<div class="card"><div class="row between"><h2 style="margin:0">문제집별 진행체크</h2><div class="row" style="gap:6px"><select class="cksel" onchange="ckPick(this.value)"><option value="" selected>선택 ${sel.length}/${bs.length}</option><option value="@all">전체</option><option value="@ing">진행중</option><option value="@none">모두 해제</option><optgroup label="문제집 (✓ 보이는 중)">${bs.map(b=>`<option value="${b.id}">${b.hideCk?'　':'✓ '}${esc(b.name)}</option>`).join('')}</optgroup></select></div></div><div class="mt"></div>${sel.length?`<div class="tw">${h}</div>`:'<p class="muted">보여줄 문제집을 위에서 골라 주세요.</p>'}
   <div class="legend"><span><i class="lg" style="background:#dfe5fb"></i>✓ 완료 (완료일)</span><span><i class="lg" style="background:#edf0fd"></i>진행 중 (페이지 %)</span></div></div>
-  <div class="card"><h2>문제집 진행률</h2>${bookProgressList(true,true)}</div>`}
+  ${newBookForm()}  <div class="card"><div class="row between"><h2 style="margin:0">문제집 진행률</h2>${addBtn}</div><div class="mt"></div>${bookProgressList(true,true)}</div>`}
 
 /* ---------- 정답률 ---------- */
 const WL=['틀린 수','오답1회 틀림','오답2회 틀림','오답3회 틀림','오답4회 틀림'],RL=['정답률','오답1회 정답률','오답2회 정답률','오답3회 정답률','오답4회 정답률'];
