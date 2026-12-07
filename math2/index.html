@@ -580,10 +580,10 @@ function timeline(rows){if(!rows.length)return '<p class="muted">표시할 항�
   const MW=nM>48?16:26,LW=4,RH=30,top=34,W=LW+nM*MW+10,H=top+rows.length*RH+6;
   const x=(ds,endOf)=>{const y=+ds.slice(0,4),m=+ds.slice(5,7),d=+ds.slice(8,10);const dn=dim(y,m);return LW+(monthIdx(ds)-st+(d-(endOf?0:1))/dn)*MW};
   let g='';for(let i=0;i<nM;i++){const mi=st+i,mo=mi%12+1,xx=LW+i*MW;g+=`<line x1="${xx}" x2="${xx}" y1="${mo===1?2:20}" y2="${H}" stroke="${mo===1?'#c8ccd6':'#f0f1f4'}"/>`;
-    if(mo===1)g+=`<text x="${xx+3}" y="13" font-size="11.5" font-weight="700" fill="#444">${Math.floor(mi/12)}년</text>`;
+    if(mo===1)g+=`<text x="${xx+3}" y="13" font-size="11.5" font-weight="700" fill="#444">${Math.floor(mi/12)}년${(()=>{const g=kidGradeAt(kid(),Math.floor(mi/12));return g?` (${g})`:''})()}</text>`;
     if(MW>=20||mo%3===1)g+=`<text x="${xx+MW/2}" y="29" font-size="9.5" fill="#999" text-anchor="middle">${mo}</text>`}
   rows.forEach((r,i)=>{const y0=top+i*RH;g+=`<line x1="0" x2="${W}" y1="${y0+RH}" y2="${y0+RH}" stroke="#f3f4f7"/>`;
-    if(r.ps&&r.pe)g+=`<rect x="${x(r.ps)}" y="${y0+5}" width="${Math.max(3,x(r.pe,1)-x(r.ps))}" height="8" rx="4" fill="${r.color}" fill-opacity=".18" stroke="${r.color}" stroke-dasharray="3 2"><title>계획 ${r.ps}~${r.pe}</title></rect>`;
+    if(r.ps&&r.pe)g+=`<rect x="${x(r.ps)}" y="${y0+5}" width="${Math.max(3,x(r.pe,1)-x(r.ps))}" height="8" rx="4" fill="${r.color}" fill-opacity=".18" stroke="${darken(r.color,.3)}" stroke-width="1.5" stroke-dasharray="3 2"><title>계획 ${r.ps}~${r.pe}</title></rect>`;
     if(r.as&&r.ae){const xe=x(r.ae,1);g+=`<rect x="${x(r.as)}" y="${y0+16}" width="${Math.max(3,xe-x(r.as))}" height="8" rx="4" fill="${r.color}"><title>실제 ${r.as}~${r.ae}</title></rect>`;if(r.done)g+=`<text x="${xe+3}" y="${y0+24}" font-size="11" fill="#16a34a" font-weight="800">✓</text>`}});
   const tx=x(today());g+=`<line x1="${tx}" x2="${tx}" y1="18" y2="${H}" stroke="#dc2626" stroke-width="1.5"/><text x="${tx+2}" y="${H-3}" font-size="9" fill="#dc2626">오늘</text>`;
   const lab=`<div class="tlab" style="padding-top:${top}px">${rows.map(r=>`<div style="height:${RH}px" title="${esc(r.label)}">${esc(r.label)}</div>`).join('')}</div>`;
@@ -598,7 +598,7 @@ function moveR(id,d){const r=S.roadmap.find(x=>x.id===id);if(!r)return;normR(r.l
 function moveBook(id,d){const ks=kidBooks();const i=ks.findIndex(b=>b.id===id),j=i+d;if(i<0||j<0||j>=ks.length)return;const a=S.books.indexOf(ks[i]),c=S.books.indexOf(ks[j]);[S.books[a],S.books[c]]=[S.books[c],S.books[a]];save();const y=scrollY;render();scrollTo(0,y)}
 function vRoad(){const sorted=LV.flatMap(rList);const bs=kidBooks();
   const rows=sorted.map(r=>{const a=courseActual(r.course,r.bookId);const bk=r.bookId&&findBook(r.bookId);return {label:r.course+' '+(bk?bk.name:(r.title||'')),color:bk?bk.color:(LVC[r.level]||'#4f6bed'),ps:r.ps?r.ps+'-01':'',pe:r.pe?`${r.pe}-${pad(dim(+r.pe.slice(0,4),+r.pe.slice(5,7)))}`:'',as:a.as,ae:a.ae,done:a.done}});
-  const brows=bs.map(b=>{const a=an(b);return {label:b.name,color:b.color,ps:b.planStart,pe:b.planEnd,as:a.first,ae:a.done&&a.doneDate?a.doneDate:a.last,done:a.done}});
+  const brows=bs.map(b=>{const a=an(b);return {label:(b.course?b.course+' ':'')+b.name,color:b.color,ps:b.planStart,pe:b.planEnd,as:a.first,ae:a.done&&a.doneDate?a.doneDate:a.last,done:a.done}});
   const T=today();
   const list=LV.map(lv=>{const items=rList(lv);if(!items.length)return '';
     return `<h3 style="color:${LVC[lv]}">${lv}</h3><div class="tw"><table><thead><tr><th>순서</th><th>과정</th><th>문제집</th><th>메모</th><th>계획 시작</th><th>계획 끝</th><th>실제</th><th></th></tr></thead><tbody>${items.map((r,i)=>{const a=courseActual(r.course,r.bookId);
@@ -615,7 +615,7 @@ function vRoad(){const sorted=LV.flatMap(rList);const bs=kidBooks();
   <div><label>문제집</label><select id="nr_b"><option value="">자동 (과정 일치)</option>${bs.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div>
   <div><label>계획 시작</label><input id="nr_ps" type="month"></div><div><label>계획 끝</label><input id="nr_pe" type="month"></div></div>
   <button class="btn full mt" onclick="addR()">과정 추가</button><p class="muted">같은 과정에 문제집을 여러 개 넣을 수 있어요 (예: 초3-2 개념서 → 초3-2 심화서). ▲▼로 순서를 바꿔요.</p>${list||'<p class="muted mt">과정이 없어요. ‘기본 과정 채우기’를 눌러 시작하세요.</p>'}</div>`:''}
-  <div class="card"><h2>문제집별 계획 vs 실제</h2>${timeline(brows)}
+  <div class="card"><h2>문제집별 계획 vs 진행</h2>${timeline(brows)}
   ${bs.length>1?`<h3>문제집 순서</h3>${bs.map((b,i)=>`<div class="logrow"><span class="dot" style="background:${b.color}"></span><div class="lr-main">${esc(b.name)}</div><button class="mv" onclick="moveBook('${b.id}',-1)" ${i===0?'disabled':''}>▲</button><button class="mv" onclick="moveBook('${b.id}',1)" ${i===bs.length-1?'disabled':''}>▼</button></div>`).join('')}`:''}
   <p class="muted">계획 기간은 문제집 화면의 계획 시작일·완료일에서 넣어요. 문제집 순서는 다른 화면에도 똑같이 적용돼요.</p></div>`}
 function updR(id,f,v){const r=S.roadmap.find(x=>x.id===id);if(!r)return;r[f]=v;save();keepRender()}
@@ -626,7 +626,7 @@ function addR(){const c=$('#nr_c').value.trim();if(!c)return toast('과정을 �
 function fillCourses(){let n=0;Object.entries(COURSES).forEach(([lv,cs])=>{cs.forEach(c=>{if(!S.roadmap.find(r=>r.kidId===S.cur&&r.course===c)){S.roadmap.push({id:uid(),kidId:S.cur,level:lv,course:c,bookId:'',title:'',ps:'',pe:''});n++}})});save();render();toast(`${n}개 과정을 추가했어요`)}
 
 /* ---------- 설정 ---------- */
-function vSet(){return `<div class="card"><h2>아이 설정</h2>${S.kids.map((k,i)=>`<div class="grid g2" style="grid-template-columns:auto auto 1fr 1fr auto;align-items:end;margin-bottom:8px"><div style="display:flex;flex-direction:column;gap:2px"><button class="mv" onclick="moveKid('${k.id}',-1)" ${i===0?'disabled':''}>▲</button><button class="mv" onclick="moveKid('${k.id}',1)" ${i===S.kids.length-1?'disabled':''}>▼</button></div><div><label>색깔</label><input type="color" value="${kidColor(k,i)}" onchange="setK('${k.id}','color',this.value)" style="width:46px"></div><div><label>이름</label><input value="${esc(k.name)}" onchange="setK('${k.id}','name',this.value)"></div><div><label>하루 목표 (m)</label><input type="number" inputmode="numeric" value="${k.goal||''}" onchange="setK('${k.id}','goal',+this.value)"></div><button class="btn red sm" onclick="delKid('${k.id}')">삭제</button></div>`).join('')}
+function vSet(){return `<div class="card"><h2>아이 설정</h2>${S.kids.map((k,i)=>`<div class="grid g2" style="grid-template-columns:auto auto minmax(0,1fr) auto auto auto;gap:6px;align-items:end;margin-bottom:8px"><div style="display:flex;flex-direction:column;gap:2px"><button class="mv" onclick="moveKid('${k.id}',-1)" ${i===0?'disabled':''}>▲</button><button class="mv" onclick="moveKid('${k.id}',1)" ${i===S.kids.length-1?'disabled':''}>▼</button></div><div><label>색깔</label><input type="color" value="${kidColor(k,i)}" onchange="setK('${k.id}','color',this.value)" style="width:46px"></div><div><label>이름</label><input value="${esc(k.name)}" onchange="setK('${k.id}','name',this.value)"></div><div><label>학년</label><select style="width:auto;padding:8px 4px" onchange="setGrade('${k.id}',this.value)"><option value="">-</option>${GRADES.map(g=>`<option ${kidGradeAt(k,new Date().getFullYear())===g?'selected':''}>${g}</option>`).join('')}</select></div><div><label>목표(m)</label><input type="number" inputmode="numeric" style="width:58px;padding:8px 4px;text-align:center" value="${k.goal||''}" onchange="setK('${k.id}','goal',+this.value)"></div><button class="btn red sm" onclick="delKid('${k.id}')">삭제</button></div>`).join('')}
   <button class="btn ghost sm" onclick="addKid()">+ 아이 추가</button></div>
   <div class="card"><h2>백업 · 옮기기</h2><p class="muted">데이터는 이 기기의 브라우저에만 저장돼요. 아이폰 ↔ PC로 옮기거나 혹시 모를 상황에 대비해 가끔 백업 파일을 저장해 두세요.</p>
   <div class="row"><button class="btn" onclick="exportData()">백업 파일 저장</button><label class="btn ghost" style="margin:0;color:var(--pri);font-size:15px">백업 불러오기<input type="file" accept=".json,application/json" style="display:none" onchange="importData(this)"></label></div></div>
@@ -634,6 +634,9 @@ function vSet(){return `<div class="card"><h2>아이 설정</h2>${S.kids.map((k,
 const KIDC=['#4f6bed','#e8590c','#2f9e44','#ae3ec9','#1098ad'];
 function kidColor(k,i){return k.color||KIDC[(i<0?0:i)%KIDC.length]}
 function moveKid(id,d){const i=S.kids.findIndex(k=>k.id===id),j=i+d;if(i<0||j<0||j>=S.kids.length)return;S.kids.forEach((k,x)=>{if(!k.color)k.color=kidColor(k,x)});[S.kids[i],S.kids[j]]=[S.kids[j],S.kids[i]];save();render()}
+const GRADES=['초1','초2','초3','초4','초5','초6','중1','중2','중3','고1','고2','고3'];
+function kidGradeAt(k,y){if(!k||!k.grade)return '';const i=GRADES.indexOf(k.grade);if(i<0)return '';const j=i+(y-(k.gy||new Date().getFullYear()));return j>=0&&j<GRADES.length?GRADES[j]:''}
+function setGrade(id,v){const k=S.kids.find(x=>x.id===id);if(!k)return;if(v){k.grade=v;k.gy=new Date().getFullYear()}else{delete k.grade;delete k.gy}save();render()}
 function setK(id,f,v){const k=S.kids.find(x=>x.id===id);k[f]=v;save();render()}
 function addKid(){const id=uid();S.kids.forEach((k,x)=>{if(!k.color)k.color=kidColor(k,x)});S.kids.push({id,name:`아이${S.kids.length+1}`,goal:60,color:KIDC[S.kids.length%KIDC.length]});save();render()}
 function delKid(id){if(S.kids.length<=1)return toast('최소 한 명은 있어야 해요');const k=S.kids.find(x=>x.id===id);ask(`${k.name}의 문제집·기록을 모두 삭제할까요?`,()=>{
