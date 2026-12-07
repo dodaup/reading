@@ -116,6 +116,11 @@ td.na{background:#fafafa}.uh{font-weight:700;background:#fafbfd}
 th.hard{background:#ffe9a8;color:#7a5200}td.hard{background:#fff6d6}
 .hardrow td{background:#fffaea}.sumrow td.hard{background:#ffe9a8}.hardrow2 td{background:#fff6d6}.mtx td{font-size:15px}.mtx td.stg{text-align:center}.sn{display:inline;white-space:nowrap;width:auto!important}.sn .star:empty{display:none}.sn .star{width:auto;margin-right:1px}.star{display:inline-block;width:1.1em;text-align:right;color:#b7791f}.stat.hardb{background:#fff3c4}
 .sumrow td{background:#f6f7fb;font-weight:700}
+/* 오답 원인 */
+.cbar{display:flex;height:14px;border-radius:4px;overflow:hidden;background:#eceef3;min-width:120px}.cbar i{display:block;height:100%}.cbar i.un{background:repeating-linear-gradient(45deg,#e3e5ea 0 4px,#f3f4f7 4px 8px)}
+.cz{font-size:11px;line-height:1.25}.czi{background:#fffaf3}
+.ctip{background:#f3f5ff;border-radius:10px;padding:9px 12px;font-size:14px;margin-top:10px}
+.cstat .v{font-size:19px}
 /* stats */
 .chart{width:100%;height:auto;display:block}
 .hm td{padding:0;width:18px;height:18px;border:2px solid #fff;border-radius:4px}
@@ -166,7 +171,8 @@ function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');c
 
 const now=new Date();
 const U={tab:'home',date:today(),cy:now.getFullYear(),cm:now.getMonth(),calSel:today(),calShow:'all',book:null,accBook:null,sy:now.getFullYear(),sm:now.getMonth()+1,edit:null,f:null,pf:{bookId:'',unitId:'',stageId:'',s:today(),e:today(),n:7}};
-function newItem(o={}){return {bookId:'',unitId:'',stageId:'',subId:'',sp:'',ep:'',q:'',wr:'',...o}}
+const CAUSE=['계산 실수','문제 잘못 읽음','풀다가 틀림','못 풂'],CAUSE_S=['계산','읽기','풀다 틀림','못 풂'],CAUSE_C=['#f08c00','#ffc078','#e03131','#862e9c'];
+function newItem(o={}){return {bookId:'',unitId:'',stageId:'',subId:'',sp:'',ep:'',q:'',wr:'',c:['','','',''],...o}}
 function newForm(){return {date:U.date||today(),min:'',memo:'',items:[newItem()]}}
 U.f=newForm();
 
@@ -235,9 +241,10 @@ function emptyBooks(){return `<div class="card empty">먼저 문제집을 등록
 function stat(k,v,s,cls=''){return `<div class="stat ${cls}"><div class="k">${k}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`}
 function itemPath(l){const {u,s,x}=parts(l);return [u&&u.name,s&&s.name,x&&x.name].filter(Boolean).map(esc).join(' · ')}
 function pageTxt(l){return (l.sp!==''&&l.sp!=null)?`p.${l.sp}${l.ep!==''&&l.ep!=null?'~'+l.ep:''}`:''}
-function logRow(l,act=true,showDate=false,noDot=false){const {b}=parts(l);const det=[pageTxt(l),l.min?fmtMin(+l.min):'',l.q?`${esc(l.q)}문항 중 <b style="color:var(--bad)">${esc(l.wr||0)}개 틀림</b>`:'',esc(l.memo)].filter(Boolean);
+function logRow(l,act=true,showDate=false,noDot=false){const {b}=parts(l);const det=[pageTxt(l),l.min?fmtMin(+l.min):'',l.q?`${esc(l.q)}문항 중 <b style="color:var(--bad)">${esc(l.wr||0)}개 틀림</b>`:'',causeTxt(l.c),esc(l.memo)].filter(Boolean);
   return `<div class="logrow${noDot?' ind':''}"><span class="dot" style="background:${b?b.color:'#bbb'}"></span><div class="lr-main"><div>${showDate?`<span class="muted">${md(l.date)}</span> `:''}<b>${esc(b?bookLabel(b):'삭제된 문제집')}</b> ${noDot?(()=>{const p=parts(l);const bl=[p.u&&p.u.name,p.s&&p.s.name].filter(Boolean).map(esc).join(' · ');return `<span style="margin-left:6px;color:var(--pri);font-weight:400;font-size:13px">${bl}</span>${p.x?`<span class="muted"> · ${esc(p.x.name)}</span>`:''}`})():`<span class="muted" style="margin-left:6px">${itemPath(l)}</span>`}</div>${det.length?`<div class="muted">${noDot?(pageTxt(l)?`(${pageTxt(l)})`+(det.length>1?'&nbsp;&nbsp;'+det.slice(1).join(' · '):''):det.join(' · ')):det.join(' · ')}</div>`:''}</div>${act?`<button class="btn ghost xs" onclick="editLog('${l.id}')">수정</button>`:''}</div>`}
 
+function causeTxt(c){if(!c)return '';const t=c.map((v,k)=>num(v)?`${CAUSE_S[k]} ${num(v)}`:'').filter(Boolean);return t.length?`<span style="color:#8a5a00">(${t.join('·')})</span>`:''}
 /* ---------- 홈 ---------- */
 function vHome(){const d=U.date;const L=kidLogs();const day=L.filter(l=>l.date===d);
   const dm=sumMin(day);const [y,m,dd]=d.split('-').map(Number);const mp=`${y}-${pad(m)}`;
@@ -278,7 +285,9 @@ function vLog(){const bs=kidBooks();if(!bs.length)return emptyBooks();
     <div><label>소단원</label><select onchange="pick(${i},'subId',this.value)" ${s&&s.subs.length?'':'disabled'}>${opt(s?s.subs:[],it.subId,'소단원')}</select></div></div>
     <div class="grid g2 mt"><div><label>시작 페이지</label><input type="number" inputmode="numeric" value="${esc(it.sp)}" oninput="U.f.items[${i}].sp=this.value"></div>
     <div><label>끝난 페이지</label><input type="number" inputmode="numeric" value="${esc(it.ep)}" oninput="U.f.items[${i}].ep=this.value"></div></div>
-    <details ${it.q?'open':''}><summary>문항 수 · 틀린 개수 (선택 — 정답률에 자동 반영)</summary><div class="grid g2"><div><label>푼 문항 수</label><input type="number" inputmode="numeric" value="${esc(it.q)}" oninput="U.f.items[${i}].q=this.value"></div><div><label>틀린 개수</label><input type="number" inputmode="numeric" value="${esc(it.wr)}" oninput="U.f.items[${i}].wr=this.value"></div></div></details></div>`};
+    <details ${it.q?'open':''}><summary>문항 수 · 틀린 개수 (선택 — 정답률에 자동 반영)</summary><div class="grid g2"><div><label>푼 문항 수</label><input type="number" inputmode="numeric" value="${esc(it.q)}" oninput="U.f.items[${i}].q=this.value"></div><div><label>틀린 개수</label><input type="number" inputmode="numeric" value="${esc(it.wr)}" oninput="U.f.items[${i}].wr=this.value"></div></div>
+    <label class="mt" style="margin-top:10px">틀린 문제 원인 (개수 · 선택)</label><div class="grid g4">${CAUSE.map((n,k)=>`<div><label><i class="lg" style="width:10px;background:${CAUSE_C[k]}"></i>${n}</label><input type="number" inputmode="numeric" value="${esc((it.c||[])[k])}" oninput="(U.f.items[${i}].c=U.f.items[${i}].c||['','','',''])[${k}]=this.value"></div>`).join('')}</div>
+    <p class="muted" style="margin:4px 0 0">계산 실수·문제 잘못 읽음 = 실수 · 풀다가 틀림·못 풂 = 실력 부족. 틀린 개수를 비워 두면 원인 합계로 채워져요.</p></details></div>`};
   return `${formOpen?'':`<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn sm" onclick="U.logOpen=true;render()">+ 기록</button></div>`}
   ${formOpen?`<div class="card"><div class="row between"><h2 style="margin:0">${U.edit?'✏️ 기록 수정':'매일 학습기록'}</h2><button class="btn ghost sm" onclick="cancelEdit()">닫기</button></div><div class="mt"></div>
   <div class="grid g2"><div><label>날짜</label><input type="date" value="${f.date}" onchange="U.f.date=this.value;render()"></div>
@@ -317,6 +326,7 @@ function addItem(){const last=U.f.items[U.f.items.length-1];const it=newItem({bo
 function rmItem(i){U.f.items.splice(i,1);if(!U.f.items.length)U.f.items.push(newItem());render()}
 function saveLog(){const f=U.f;if(!f.date)return toast('날짜를 선택해 주세요');
   const its=f.items.filter(it=>it.bookId);if(!its.length)return toast('문제집을 선택해 주세요');if(its.length<f.items.length)return toast('문제집을 고르지 않은 칸이 있어요');
+  for(const it of its){const cs=(it.c||[]).reduce((t,v)=>t+(num(v)||0),0);if(cs&&(it.wr===''||it.wr==null))it.wr=String(cs);else if(cs>(num(it.wr)||0))return toast('원인별 개수의 합이 틀린 개수보다 많아요')}
   const books=[...new Set(its.map(it=>it.bookId))];const before={};books.forEach(id=>before[id]=doneSet(id));
   const recs=its.map(it=>{let sp=num(it.sp),ep=num(it.ep);if(sp!=null&&ep!=null&&ep<sp)[sp,ep]=[ep,sp];if(sp!=null&&ep==null)ep=sp;return {...it,sp:sp??'',ep:ep??'',date:f.date,memo:f.memo,kidId:S.cur,min:''}});
   const total=num(f.min)||0;const w=recs.map(r=>r.sp!==''?(r.ep-r.sp+1):1);const ws=w.reduce((a,b)=>a+b,0);let left=total;
@@ -325,7 +335,7 @@ function saveLog(){const f=U.f;if(!f.date)return toast('날짜를 선택해 주�
   save();AN.clear();const newly=[];books.forEach(id=>{const af=doneSet(id);af.forEach(x=>{if(!before[id].has(x))newly.push(x)})});
   toast(newly.length?`🎉 ${newly.slice(0,3).join(', ')} 학습완료!`:recs.length>1?`${recs.length}개 기록을 저장했어요`:'저장했어요');
   const last=recs[recs.length-1];U.edit=null;U.logOpen=false;U.f={...newForm(),date:f.date,items:[newItem({bookId:last.bookId,unitId:last.unitId,stageId:last.stageId,subId:last.subId})]};suggest(0);render()}
-function editLog(id){const l=S.logs.find(x=>x.id===id);if(!l)return;U.edit=id;U.f={date:l.date,min:l.min,memo:l.memo||'',items:[newItem({bookId:l.bookId,unitId:l.unitId,stageId:l.stageId,subId:l.subId,sp:l.sp,ep:l.ep,q:l.q,wr:l.wr})]};U.tab='log';render();scrollTo(0,0)}
+function editLog(id){const l=S.logs.find(x=>x.id===id);if(!l)return;U.edit=id;U.f={date:l.date,min:l.min,memo:l.memo||'',items:[newItem({bookId:l.bookId,unitId:l.unitId,stageId:l.stageId,subId:l.subId,sp:l.sp,ep:l.ep,q:l.q,wr:l.wr,c:[...(l.c||['','','',''])]})]};U.tab='log';render();scrollTo(0,0)}
 function cancelEdit(){U.edit=null;U.logOpen=false;U.f=newForm();render()}
 function delLog(id){ask('이 기록을 삭제할까요?',()=>{S.logs=S.logs.filter(l=>l.id!==id);U.edit=null;U.logOpen=false;U.f=newForm();save();render();toast('삭제했어요')});}
 function startLog(){U.edit=null;U.logOpen=true;U.f=newForm();U.f.date=U.date;go('log')}
@@ -408,7 +418,7 @@ function inp(d,f,v,extra=''){const id='i_'+[d.b,d.u,d.s,d.x,f,d.i].filter(x=>x!=
 function upd(el){const d=el.dataset;const o=obj(d);if(!o)return;let v=el.value;const f=d.f;
   if(f==='stageNames')v=v.split(',').map(x=>x.trim()).filter(Boolean);
   if(f==='rounds')v=+v;
-  if(f==='w'){o.w=o.w||[];o.w[+d.i]=v}else o[f]=v;
+  if(f==='w'||f==='c'){o[f]=o[f]||[];o[f][+d.i]=v}else o[f]=v;
   if(f==='endPage'&&num(v)!=null)autoNext(d,num(v));
   save();keepRender()}
 function autoNext(d,e){let list=null,id=null;
@@ -511,14 +521,18 @@ function vAcc(){const bs=kidBooks();if(!bs.length)return emptyBooks();
   if(!bs.find(b=>b.id===U.accBook))U.accBook=bs[0].id;const b=findBook(U.accBook);const R=Math.min(4,Math.max(1,+b.rounds||2));
   const L=S.logs.filter(l=>l.bookId===b.id);
   const val=s=>{const lq=L.filter(l=>l.stageId===s.id&&num(l.q)!=null);const aq=lq.length?lq.reduce((t,l)=>t+num(l.q),0):null,aw=lq.length?lq.reduce((t,l)=>t+(num(l.wr)||0),0):null;
-    const w=[];for(let i=0;i<=R;i++)w[i]=num((s.w||[])[i]);if(w[0]==null)w[0]=aw;return {N:num(s.total)??aq,w,aq,aw}};
+    const w=[];for(let i=0;i<=R;i++)w[i]=num((s.w||[])[i]);if(w[0]==null)w[0]=aw;
+    const lc=L.filter(l=>l.stageId===s.id&&l.c&&l.c.some(v=>num(v)!=null));const ac=[0,1,2,3].map(k=>lc.length?lc.reduce((t,l)=>t+(num(l.c[k])||0),0):null);
+    const c=[0,1,2,3].map(k=>num((s.c||[])[k])??ac[k]);return {N:num(s.total)??aq,w,aq,aw,c,ac}};
   let rows='';const all=[];const byU=[];const byS={};
   b.units.forEach(u=>{const ul=[];u.stages.forEach((s,j)=>{const v=val(s);ul.push(v);all.push(v);(byS[(s.name||'').trim()]=byS[(s.name||'').trim()]||[]).push(v);const r=agg([v],R).r;const d={b:b.id,u:u.id,s:s.id};
     rows+=`<tr class="${s.name===hardStage(b)?'hardrow':''}">${j===0?`<td rowspan="${u.stages.length+1}" class="uh">${esc(u.name)}</td>`:''}<td>${esc(s.name)}</td><td>${inp(d,'total',s.total,`class="ni" type="number" inputmode="numeric" placeholder="${v.aq??''}"`)}</td>
-    ${Array.from({length:R+1},(_,i)=>`<td>${inp({...d,i},'w',(s.w||[])[i],`class="ni" type="number" inputmode="numeric" placeholder="${i===0&&v.aw!=null?v.aw:''}"`)}</td>${rcell(r[i])}`).join('')}</tr>`});
+    ${Array.from({length:R+1},(_,i)=>`<td>${inp({...d,i},'w',(s.w||[])[i],`class="ni" type="number" inputmode="numeric" placeholder="${i===0&&v.aw!=null?v.aw:''}"`)}</td>${rcell(r[i])}`).join('')}
+    ${[0,1,2,3].map(k=>`<td class="czi">${inp({...d,i:k},'c',(s.c||[])[k],`class="ni" type="number" inputmode="numeric" placeholder="${v.ac[k]??''}"`)}</td>`).join('')}</tr>`});
     const ua=agg(ul,R);byU.push({u,a:ua});
-    if(u.stages.length)rows+=`<tr class="sumrow"><td>total</td><td>${ua.N??'-'}</td>${Array.from({length:R+1},(_,i)=>`<td>${ua.w[i]??'-'}</td>${rcell(ua.r[i])}`).join('')}</tr>`});
-  const head=`<th>문항 수</th>${Array.from({length:R+1},(_,i)=>`<th>${WL[i]}</th><th>${RL[i]}</th>`).join('')}`;
+    const uc=cAgg(ul);byU[byU.length-1].c=uc;
+    if(u.stages.length)rows+=`<tr class="sumrow"><td>total</td><td>${ua.N??'-'}</td>${Array.from({length:R+1},(_,i)=>`<td>${ua.w[i]??'-'}</td>${rcell(ua.r[i])}`).join('')}${uc.c.map(x=>`<td>${uc.n?x:'-'}</td>`).join('')}</tr>`});
+  const head=`<th>문항 수</th>${Array.from({length:R+1},(_,i)=>`<th>${WL[i]}</th><th>${RL[i]}</th>`).join('')}${CAUSE.map((n,k)=>`<th class="cz" style="border-bottom:3px solid ${CAUSE_C[k]}">${n.replace(' ','<br>')}</th>`).join('')}`;
   const T=agg(all,R);
   const names=stageCols(b);const hard=hardStage(b);
   const SR=['정답','오답1회','오답2회','오답3회','오답4회'];
@@ -536,8 +550,30 @@ function vAcc(){const bs=kidBooks();if(!bs.length)return emptyBooks();
   ${hard?`<h3>★ ${esc(hard)} 단원별 정답률</h3><div class="tw"><table class="mtx"><thead><tr><th>단원</th><th>문항 수</th>${Array.from({length:R+1},(_,i)=>`<th>${CL[i]}</th>`).join('')}</tr></thead><tbody>${(()=>{const all=[];const rows=b.units.map(u=>{const hs=u.stages.filter(st=>(st.name||'').trim()===hard);if(!hs.length)return '';const vs=hs.map(val);all.push(...vs);const a=agg(vs,R);return `<tr><td class="uh">${esc(u.name)}</td><td>${a.N??'-'}</td>${a.r.map(rcell).join('')}</tr>`}).join('');const t=agg(all,R);return rows+`<tr class="sumrow"><td>Total</td><td>${t.N??'-'}</td>${t.r.map(rcell).join('')}</tr>`})()}</tbody></table></div>`:''}
   <div class="row mt"><label style="margin:0">가장 어려운 단계 ★</label><select style="width:auto" onchange="setHard('${b.id}',this.value)"><option value="">자동 (단평·경시 바로 앞 단계)</option>${names.map(n=>`<option ${b.hard===n?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
   <p class="muted">정답률 = (문항 수 − 틀린 수) ÷ 문항 수 · 오답1회 정답률 = (문항 수 − 오답1회 틀림) ÷ 문항 수 · 오답2회 정답률 = (문항 수 − 오답2회 틀림) ÷ 문항 수. 모두 처음 문항 수를 기준으로 계산해요. 회차 수는 문제집 화면의 ‘오답 회차’에서 바꿔요.</p></div>
-  <div class="card"><h2>입력표</h2><p class="muted" style="margin-top:0">흐린 숫자는 매일기록에서 자동으로 합산된 값이에요. 직접 넣으면 그 값이 우선이에요.</p>
+  ${causeCard(b,all,byU,names,byS)}
+  <div class="card"><h2>입력표</h2><p class="muted" style="margin-top:0">흐린 숫자는 매일기록에서 자동으로 합산된 값이에요. 직접 넣으면 그 값이 우선이에요. 오답 원인 칸은 처음 풀 때 틀린 문제의 원인별 개수예요.</p>
   <div class="tw"><table><thead><tr><th>단원</th><th>단계</th>${head}</tr></thead><tbody>${rows}</tbody></table></div></div>`}
+function cAgg(list){const c=[0,0,0,0];let w=0,has=false;list.forEach(v=>{if(v.w&&v.w[0]!=null)w+=v.w[0];(v.c||[]).forEach((x,k)=>{if(x!=null){c[k]+=x;has=true}})});const n=c.reduce((a,b)=>a+b,0);return {c,n:has?n:0,w}}
+function cBar(a){const tot=Math.max(a.w,a.n);if(!tot)return '<div class="cbar"></div>';const un=Math.max(0,a.w-a.n);
+  return `<div class="cbar">${a.c.map((x,k)=>x?`<i style="width:${x/tot*100}%;background:${CAUSE_C[k]}" title="${CAUSE[k]} ${x}개"></i>`:'').join('')}${un?`<i class="un" style="width:${un/tot*100}%" title="원인 미기록 ${un}개"></i>`:''}</div>`}
+function cPct(a,ks){if(!a.n)return '-';return Math.round(ks.reduce((t,k)=>t+a.c[k],0)/a.n*100)+'%'}
+function causeCard(b,all,byU,names,byS){const T=cAgg(all);
+  if(!T.n)return `<div class="card"><h2>오답 원인</h2><p class="muted" style="margin:0">아직 기록된 원인이 없어요. 매일 기록의 ‘틀린 문제 원인’이나 아래 입력표의 원인 칸에 개수를 넣으면 여기에 분석이 나와요.</p></div>`;
+  const mis=T.c[0]+T.c[1],sk=T.c[2]+T.c[3];const top=T.c.indexOf(Math.max(...T.c));
+  const tip=mis>=sk?`실수(계산·읽기)가 <b>${cPct(T,[0,1])}</b>로 더 많아요. 문제집 수준은 그대로 두고 <b>검산·묻는 것에 밑줄·단위 확인</b> 같은 풀이 습관을 잡으면 정답률이 바로 올라요.`
+    :top===3?`손도 못 댄 문제가 가장 많아요(<b>${T.c[3]}개</b>). 지금 단계가 버거운 편이에요. 힌트를 주고 다시 풀거나, 시간을 두고 재도전해 보세요.`
+    :`풀다가 틀린 문제가 많아요. 실력 부족이 <b>${cPct(T,[2,3])}</b>예요. 아래에서 비율이 높은 단원의 개념·유형을 복습해 주세요.`;
+  const row=(lab,a)=>`<tr><td class="uh">${lab}</td><td>${a.w||'-'}</td><td style="width:45%">${cBar(a)}</td><td class="rt" style="color:#d9480f">${cPct(a,[0,1])}</td><td class="rt" style="color:#c92a2a">${cPct(a,[2,3])}</td></tr>`;
+  const th=`<thead><tr><th>%LAB%</th><th>틀린 수</th><th>원인</th><th>실수</th><th>실력</th></tr></thead>`;
+  return `<div class="card"><h2>오답 원인 <span class="muted" style="font-weight:400">(처음 풀 때 틀린 문제 · 원인 기록 ${T.n}개${T.w>T.n?` / 틀린 ${T.w}개`:''})</span></h2>
+  <div class="grid g4">${CAUSE.map((n,k)=>stat(`<i class="lg" style="width:10px;background:${CAUSE_C[k]}"></i>${n}`,T.c[k]+'개',Math.round(T.c[k]/T.n*100)+'%','cstat')).join('')}</div>
+  <div class="mt">${cBar(T)}</div>
+  <div class="row between muted" style="font-size:12.5px;margin-top:4px"><span>실수 (계산·읽기) <b style="color:#d9480f">${cPct(T,[0,1])}</b></span><span>실력 부족 (풀다 틀림·못 풂) <b style="color:#c92a2a">${cPct(T,[2,3])}</b></span></div>
+  <div class="ctip">💡 ${tip}</div>
+  <h3>단원별 오답 원인</h3><div class="tw"><table>${th.replace('%LAB%','단원')}<tbody>${byU.filter(x=>x.c&&x.c.w).map(x=>row(esc(x.u.name),x.c)).join('')}</tbody></table></div>
+  <h3>단계별 오답 원인</h3><div class="tw"><table>${th.replace('%LAB%','단계')}<tbody>${names.map(n=>{const a=cAgg(byS[n]||[]);return a.w?row(esc(n),a):''}).join('')}</tbody></table></div>
+  <div class="legend">${CAUSE.map((n,k)=>`<span><i class="lg" style="background:${CAUSE_C[k]}"></i>${n}</span>`).join('')}<span><i class="lg" style="background:repeating-linear-gradient(45deg,#e3e5ea 0 4px,#f3f4f7 4px 8px)"></i>원인 미기록</span></div>
+  <p class="muted" style="margin:6px 0 0">실수·실력 %는 원인을 기록한 문제 중 비율이에요.</p></div>`}
 function hardStage(b){const names=stageCols(b);if(b.hard&&names.includes(b.hard))return b.hard;if(!names.length)return '';
   const i=names.findIndex(n=>/단평|경시|평가|TEST|테스트|단원평가/i.test(n));if(i>0)return names[i-1];if(i===0)return names[0];return names[names.length-1]}
 function setHard(id,v){const b=findBook(id);b.hard=v;save();render()}
