@@ -549,11 +549,12 @@ function vStats(){const y=U.sy,m=U.sm;const L=kidLogs();const by={},dset=new Set
   const ys=[...new Set([now.getFullYear(),...L.map(l=>+l.date.slice(0,4))])].sort();
   return `<div class="card"><div class="row"><select style="width:auto" onchange="U.sy=+this.value;render()">${ys.map(v=>`<option ${v===y?'selected':''} value="${v}">${v}년</option>`).join('')}</select><select style="width:auto" onchange="U.sm=+this.value;render()">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${i+1===m?'selected':''}>${i+1}월</option>`).join('')}</select><span class="muted">목표 ${goal?fmtMin(goal):'없음'} (설정에서 변경)</span></div>
   <div class="grid g4 mt">${stat(`${m}월 총 공부시간`,fmtMin(mt))}${stat('일평균',fmtMin(mt/n),`${n}일로 나눔`)}${stat('공부한 날',studied+'일')}${stat('안 한 날',Math.max(0,elapsed-studied)+'일',elapsed<n&&elapsed>0?`${elapsed}일까지 기준`:'')}</div></div>
+  <div class="card"><h2>${y}년 공부한 날 · 안 한 날</h2><div class="tw">${hm}</div><div class="legend"><span><i class="lg" style="background:#2f9e44"></i>목표 달성</span><span><i class="lg" style="background:#74c58a"></i>목표 절반 이상</span><span><i class="lg" style="background:#c7e9d0"></i>조금</span><span><i class="lg" style="background:#eceef2"></i>안 한 날</span></div></div>
   <div class="card"><h2>${m}월 일별 공부시간</h2>${barChart(dv,dv.map((_,i)=>i+1),{goal,color:'#4f6bed',fv:v=>Math.round(v),goalTxt:`목표 ${goal}m`})}<div class="legend"><span><i class="lg" style="background:#4f6bed"></i>목표 달성</span><span><i class="lg" style="background:#4f6bed;opacity:.55"></i>목표 미달</span><span><i class="lg" style="border-top:2px dashed #dc2626;height:0"></i>목표시간</span></div></div>
   <div class="card"><h2>${y}년 월별 총 공부시간</h2>${barChart(mons.map(x=>x.t/60),mons.map((_,i)=>(i+1)+'월'),{color:'#2f9e44',fv:v=>(Math.round(v*10)/10)+'h'})}
   <h2 class="mt">월별 일평균 (그달 날짜 수로 나눔)</h2>${barChart(mons.map(x=>x.avg),mons.map((_,i)=>(i+1)+'월'),{goal,color:'#e8590c',fv:v=>Math.round(v)+'m',goalTxt:`목표 ${goal}m`})}
   <div class="tw mt"><table><thead><tr><th>월</th>${mons.map((_,i)=>`<th>${i+1}</th>`).join('')}</tr></thead><tbody><tr><td class="uh">총</td>${mons.map(x=>`<td>${x.t?fmtMin(x.t):'-'}</td>`).join('')}</tr><tr><td class="uh">일평균</td>${mons.map(x=>`<td>${x.t?Math.round(x.avg)+'m':'-'}</td>`).join('')}</tr></tbody></table></div></div>
-  <div class="card"><h2>${y}년 공부한 날 · 안 한 날</h2><div class="tw">${hm}</div><div class="legend"><span><i class="lg" style="background:#2f9e44"></i>목표 달성</span><span><i class="lg" style="background:#74c58a"></i>목표 절반 이상</span><span><i class="lg" style="background:#c7e9d0"></i>조금</span><span><i class="lg" style="background:#eceef2"></i>안 한 날</span></div></div>`}
+`}
 
 /* ---------- 로드맵 ---------- */
 function monthIdx(ds){return (+ds.slice(0,4))*12+(+ds.slice(5,7))-1}
