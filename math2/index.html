@@ -578,11 +578,11 @@ function monthIdx(ds){return (+ds.slice(0,4))*12+(+ds.slice(5,7))-1}
 function timeline(rows){if(!rows.length)return '<p class="muted">표시할 항목이 없어요.</p>';
   const all=[today()];rows.forEach(r=>[r.ps,r.pe,r.as,r.ae].forEach(d=>d&&all.push(d)));all.sort();
   const st=Math.floor(monthIdx(all[0])/12)*12,en=Math.floor(monthIdx(all[all.length-1])/12)*12+11;const nM=en-st+1;
-  const MW=nM>48?16:26,LW=4,RH=30,top=34,W=LW+nM*MW+10,H=top+rows.length*RH+6;
+  const MW=nM>48?20:26,LW=4,RH=30,top=34,W=LW+nM*MW+10,H=top+rows.length*RH+6;
   const x=(ds,endOf)=>{const y=+ds.slice(0,4),m=+ds.slice(5,7),d=+ds.slice(8,10);const dn=dim(y,m);return LW+(monthIdx(ds)-st+(d-(endOf?0:1))/dn)*MW};
   let g='';for(let i=0;i<nM;i++){const mi=st+i,mo=mi%12+1,xx=LW+i*MW;g+=`<line x1="${xx}" x2="${xx}" y1="${mo===1?2:20}" y2="${H}" stroke="${mo===1?'#c8ccd6':'#f0f1f4'}"/>`;
     if(mo===1)g+=`<text x="${xx+3}" y="13" font-size="11.5" font-weight="700" fill="#444">${Math.floor(mi/12)}년${(()=>{const g=kidGradeAt(kid(),Math.floor(mi/12));return g?` (${g})`:''})()}</text>`;
-    if(MW>=20||mo%3===1)g+=`<text x="${xx+MW/2}" y="29" font-size="9.5" fill="#999" text-anchor="middle">${mo}</text>`}
+    g+=`<text x="${xx+MW/2}" y="29" font-size="${MW<26?9:9.5}" fill="#999" text-anchor="middle">${mo}</text>`}
   rows.forEach((r,i)=>{const y0=top+i*RH;g+=`<line x1="0" x2="${W}" y1="${y0+RH}" y2="${y0+RH}" stroke="#f3f4f7"/>`;
     if(r.ps&&r.pe)g+=`<rect x="${x(r.ps)}" y="${y0+5}" width="${Math.max(3,x(r.pe,1)-x(r.ps))}" height="8" rx="4" fill="${r.color}" fill-opacity=".18" stroke="${darken(r.color,.3)}" stroke-width="1.5" stroke-dasharray="3 2"><title>계획 ${r.ps}~${r.pe}</title></rect>`;
     if(r.as&&r.ae){const xe=x(r.ae,1);g+=`<rect x="${x(r.as)}" y="${y0+16}" width="${Math.max(3,xe-x(r.as))}" height="8" rx="4" fill="${r.color}"><title>실제 ${r.as}~${r.ae}</title></rect>`;if(r.done)g+=`<text x="${xe+3}" y="${y0+24}" font-size="11" fill="#16a34a" font-weight="800">✓</text>`}});
