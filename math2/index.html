@@ -217,7 +217,7 @@ function analyze(b){
     if(item.manualDone===false){done=false;doneDate=''}
     if(done)pct=100;
     const dates=[...new Set([...rel.map(l=>l.date),...(item.dates||[])])].sort();
-    return {id:item.id,item,r,pct,done,doneDate,dates,started:dates.length>0,children:ch}}
+    return {id:item.id,item,r,pct,done,doneDate,dates,started:dates.length>0||ch.some(c=>c.started||c.done||c.pct>0),children:ch}}
   const units=(b.units||[]).map(u=>{const LU=L.filter(l=>!l.unitId||l.unitId===u.id);
     const st=(u.stages||[]).map(s=>{const LS=LU.filter(l=>!l.stageId||l.stageId===s.id);
       const subs=(s.subs||[]).map(x=>info(x,'subId',rng(x),[],LS.filter(l=>!l.subId||l.subId===x.id)));return info(s,'stageId',rng(s,subs),subs,LS)});
@@ -452,8 +452,9 @@ function autoNext(d,e){let list=null,id=null;
 const PG='class="pgin" type="number" inputmode="numeric"';
 function argS(d){return `'${d.b||''}','${d.u||''}','${d.s||''}','${d.x||''}'`}
 function badge(i,d){const m=i.item.manualDone;
-  const t=i.done?`✓ 완료${i.doneDate?' '+md(i.doneDate):''}`:(i.pct?i.pct+'%':(i.started?'진행중':'미시작'));
-  return `<button class="badge ${i.done?'ok':(i.pct||i.started)?'ing':''}" onclick="toggleDone(${argS(d)})" title="눌러서 수동 완료/해제">${t}${m!=null&&m!==undefined?' ·수동':''}</button>`}
+  const auto=i.pct?i.pct+'%':(i.started?'진행중':'미시작');
+  const t=m===false?'✕ 미완료로 고정':i.done?`✓ 완료${i.doneDate?' '+md(i.doneDate):''}${m===true?' ·수동':''}`:auto;
+  return `<button class="badge ${m===false?'':i.done?'ok':(i.pct||i.started)?'ing':''}" onclick="toggleDone(${argS(d)})" title="누를 때마다: 자동 → 완료(수동) → 미완료로 고정 → 자동">${t}</button>`}
 function dateChips(i,d){const man=new Set(i.item.dates||[]);
   return `<div class="row" style="gap:0;margin-top:4px">${i.dates.map(x=>man.has(x)?`<button class="chip man" onclick="rmDate(${argS(d)},'${x}')" title="눌러서 삭제">${md(x)} ×</button>`:`<span class="chip">${md(x)}</span>`).join('')}<label class="adddate">+날짜<input type="date" onchange="addDate(this,${argS(d)})"></label>${i.item.manualDone===true?`<label class="adddate" style="margin-left:10px;color:var(--ok)">완료일<input type="date" value="${i.item.doneDate||''}" onchange="setDoneDate(this,${argS(d)})"></label>`:''}</div>`}
 function vBookDetail(b){const a=an(b);const ud=a.children.filter(c=>c.done).length;const B={b:b.id};
@@ -473,7 +474,7 @@ function vBookDetail(b){const a=an(b);const ud=a.children.filter(c=>c.done).leng
   </div>
   <div class="mt"><label>새 단원에 넣을 단계 이름 (쉼표)</label>${inp(B,'stageNames',(b.stageNames||[]).join(', '))}</div>
   ${a.dates.length?`<div class="mt"><label>공부한 날짜 (${a.dates.length}일)</label>${a.dates.map(x=>`<span class="chip">${md(x)}</span>`).join('')}</div>`:''}
-  <p class="muted">💡 페이지는 단원·단계·소단원 중 아는 곳만 넣어도 돼요. 비워 두면 아래 단계에서 자동 계산돼요. 상태 버튼을 누르면 수동 완료/해제/자동으로 바뀌어요. 수동 완료하면 그 단원·단계에 넣은 마지막 날짜가 완료일이 되고, 옆의 ‘완료일’에서 바꿀 수 있어요.</p>
+  <p class="muted">💡 페이지는 단원·단계·소단원 중 아는 곳만 넣어도 돼요. 비워 두면 아래 단계에서 자동 계산돼요. 상태 버튼은 누를 때마다 <b>자동(미시작·진행중·%) → ✓ 완료 ·수동 → ✕ 미완료로 고정 → 자동</b> 순서로 바뀌어요. ‘미완료로 고정’이면 단계를 모두 완료해도 단원이 완료되지 않으니, 한 번 더 눌러 자동으로 돌려 주세요. 수동 완료하면 그 단원·단계에 넣은 마지막 날짜가 완료일이 되고, 옆의 ‘완료일’에서 바꿀 수 있어요.</p>
   <button class="btn red sm" onclick="delBook('${b.id}')">문제집 삭제</button></div>
   ${b.units.map(u=>unitCard(b,u,a.children.find(c=>c.id===u.id))).join('')}
   <button class="btn ghost full" onclick="addUnit('${b.id}')">+ 단원 추가</button>`}
