@@ -398,7 +398,7 @@ function shelfBooks(){
  if(sh.missing)L=L.filter(b=>!b.pages||!b.kind||!b.area||((b.lang||'en')==='en'&&!b.ar));
  if(q)L=L.filter(b=>{const f={title:b.title,author:b.author,series:b.series}[sh.by];return (f!=null?String(f):[b.title,b.author,b.series].join(' ')).toLowerCase().includes(q)});
  const rc=b=>vals(S.entries).filter(e=>e.itemId===b.id&&e.status==='done').length;
- const key={created:b=>b.created||0,title:b=>(b.title||'').toLowerCase(),author:b=>(b.author||'').toLowerCase(),series:b=>(b.series||'￿').toLowerCase()+'|'+String(+b.seriesNo||0).padStart(5,'0'),ar:b=>b.ar===''?-1:+b.ar,read:rc}[sh.sort]||(b=>b.created);
+ const key={created:b=>b.created||0,title:b=>(b.title||'').toLowerCase(),author:b=>(b.author||'').toLowerCase(),series:b=>(b.series||' ').toLowerCase()+'|'+String(+b.seriesNo||0).padStart(5,'0'),ar:b=>b.ar===''?-1:+b.ar,read:rc}[sh.sort]||(b=>b.created);
  L.sort((a,b)=>{const x=key(a),y=key(b);return (x<y?-1:x>y?1:0)*sh.dir});
  return{L,dm}}
 function renderShelfList(){
@@ -453,8 +453,14 @@ function vStats(){
  const tmin=sumR(pids,from,to,x=>x.min);
  const de=doneEntries(pids).filter(e=>e.doneAt>=from&&e.doneAt<=to&&(e.cat==='eng'||e.cat==='kor'));
  const pg=sumR(pids,from,to,(x,c)=>c==='eng'||c==='kor'?x.pg:0);
+ const td=today(),lastD=to>td?td:to;let firstD=from;
+ if(per==='all'){firstD=td;for(const p of pids)for(const d in idx()[p]||{})if(d<firstD)firstD=d}
+ const nd=lastD>=firstD?dayDiff(firstD,lastD)+1:0;
+ let act=0;for(let d=firstD;nd&&d<=lastD;d=addD(d,1))if(pids.some(p=>active(p,d)))act++;
+ const avg=m=>nd?fmtMin(m/nd):'-';
  h+=`<div class="met"><div><span class="lab">총 시간</span><b>${fmtMin(tmin)}</b></div><div><span class="lab">완독</span><b>${de.length}권</b></div><div><span class="lab">읽은 쪽수</span><b>${fmtN(pg)}</b></div></div>`;
- h+=`<div class="card"><div class="h">활동별 시간</div>${hbars(CK.map(k=>{const m=sumR(pids,from,to,(x,c)=>c===k?x.min:0);return[CATS[k].n,m,CATS[k].c,fmtMin(m)]}))}</div>`;
+ h+=`<div class="met" style="grid-template-columns:1fr 1fr"><div><span class="lab">일평균 · ${nd}일 기준</span><b>${avg(tmin)}</b></div><div><span class="lab">기록한 날 평균 · ${act}일</span><b>${act?fmtMin(tmin/act):'-'}</b></div></div>`;
+ h+=`<div class="card"><div class="row"><span class="h sp">활동별 시간</span><span class="lab">합계 · 일평균</span></div>${hbars(CK.map(k=>{const m=sumR(pids,from,to,(x,c)=>c===k?x.min:0);return[CATS[k].n,m,CATS[k].c,fmtMin(m)+' · '+avg(m)]}))}<div class="mut" style="margin-top:6px">일평균은 기간의 모든 날(오늘까지)로 나눈 값이에요. 쪽수 일평균 ${nd?fmtN(pg/nd):'-'}쪽</div></div>`;
  const eg=+S.settings.expGoal||1000,em=pids.reduce((s,p)=>s+expMin(p),0),eh=em/60,inR=sumR(pids,from,to,(x,c)=>c==='kor'?0:x.min);
  const parts=['heul','jip','eng'].map(k=>[k,pids.reduce((s,p)=>{const P=prof(p);return s+sumR([p],(P&&P.expStart)||'0000','9999',(x,c)=>c===k?x.min:0)},0)]);const prior=pids.reduce((s,p)=>s+((prof(p)||{}).priorH||0)*60,0);
  h+=`<div class="card"><div class="row"><span class="h sp">영어 노출 누적</span><span class="lab">시작일부터 · 흘듣+집듣+영책</span></div><div class="row" style="align-items:baseline;gap:4px;margin-top:2px"><b style="font-size:22px;color:#534AB7">${fmtN(eh)}</b><span class="lab">/ ${fmtN(eg)}시간</span><span class="sp"></span><span class="lab">이 기간 +${fmtMin(inR)}</span></div>
