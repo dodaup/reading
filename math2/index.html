@@ -68,7 +68,7 @@ details summary{cursor:pointer;color:var(--pri);font-size:14px;margin:10px 0 6px
 .day .dn{font-weight:700}.day.out{opacity:.35}.day.today .dn{background:var(--pri);color:#fff;border-radius:99px;padding:0 5px}
 .day.sel{background:#eef1fd}.day .dm{font-size:10px;color:var(--ok);font-weight:700}
 .bar{font-size:10.5px;line-height:15px;height:17px;margin:1px 1px;padding:0 4px;border-radius:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#fff;font-weight:600;border:1.5px solid transparent}
-.bar.act{cursor:pointer;padding:0 3px;letter-spacing:-.2px}.bar.plan{background:#fff;border-style:dashed;font-weight:500;cursor:pointer}
+.bar.act{cursor:pointer;padding:0 3px;letter-spacing:-.2px}.bar.act.man{opacity:.38}.bar.plan{background:#fff;border-style:dashed;font-weight:500;cursor:pointer}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-top:6px;flex-wrap:wrap;align-items:center}
 .lg{display:inline-block;width:22px;height:10px;border-radius:3px;vertical-align:middle;margin-right:4px}
 .cpick{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:3px 10px 3px 3px;margin:0;font-size:13px;color:var(--ink);cursor:pointer}
@@ -223,7 +223,9 @@ function analyze(b){
       const subs=(s.subs||[]).map(x=>info(x,'subId',rng(x),[],LS.filter(l=>!l.subId||l.subId===x.id)));return info(s,'stageId',rng(s,subs),subs,LS)});
     return info(u,'unitId',rng(u,st),st,LU)});
   const a=info(b,'bookId',rng(b,units),units,L);
-  a.cov=cov;a.first=L[0]?L[0].date:'';a.last=L.length?L[L.length-1].date:'';a.days=new Set(L.map(l=>l.date)).size;a.min=sumMin(L);
+  a.cov=cov;a.first=L[0]?L[0].date:'';a.last=L.length?L[L.length-1].date:'';
+  {const ds=[];let prog=false;const walk=n=>{if(n.done||n.pct>0||n.started)prog=true;(n.dates||[]).forEach(d=>ds.push(d));if(n.done&&n.doneDate)ds.push(n.doneDate);n.children.forEach(walk)};walk(a);ds.sort();a.prog=prog;a.f2=a.first||ds[0]||'';a.l2=a.last||ds[ds.length-1]||''}
+  a.days=new Set(L.map(l=>l.date)).size;a.min=sumMin(L);
   return a}
 function findNode(bookId,unitId,stageId,subId){const b=findBook(bookId);if(!b)return null;let n=an(b);
   for(const id of [unitId,stageId,subId]){if(!id)break;n=n.children.find(c=>c.id===id);if(!n)return null}return n}
@@ -363,8 +365,10 @@ function label3(bookId,unitId,stageId){const b=findBook(bookId);if(!b)return '';
 function calBars(){const out=[];
   S.plans.filter(p=>p.kidId===S.cur).forEach(p=>{const b=findBook(p.bookId);if(!b||!p.s||!p.e)return;out.push({pid:p.id,s:p.s,e:p.e,plan:true,color:b.color,label:label3(p.bookId,p.unitId,p.stageId),key:[p.bookId,p.unitId||'',p.stageId||''].join('|')})});
   const g={};kidLogs().forEach(l=>{const b=findBook(l.bookId);if(!b)return;const gk=l.bookId+'|'+(l.unitId||'');const k=gk+'|'+l.date;const x=g[k]||(g[k]={b,gk,ui:l.unitId||'',date:l.date,st:[],rk:[]});if(l.kind){if(!x.rk.includes(l.kind))x.rk.push(l.kind)}else if(l.stageId&&!x.st.includes(l.stageId))x.st.push(l.stageId)});
+  const addM=(b,ui,si,d)=>{const gk=b.id+'|'+(ui||'');const k=gk+'|'+d;const x=g[k]||(g[k]={b,gk,ui:ui||'',date:d,st:[],rk:[],man:true});if(si&&!x.st.includes(si))x.st.push(si)};
+  allKidBooks().forEach(b=>{(b.dates||[]).forEach(d=>addM(b,'','',d));(b.units||[]).forEach(u=>{(u.dates||[]).forEach(d=>addM(b,u.id,'',d));(u.stages||[]).forEach(st=>{(st.dates||[]).forEach(d=>addM(b,u.id,st.id,d));(st.subs||[]).forEach(sb=>(sb.dates||[]).forEach(d=>addM(b,u.id,st.id,d)))})})});
   Object.values(g).forEach(x=>{const u=x.b.units.find(z=>z.id===x.ui);const names=x.st.map(si=>{const st=u&&u.stages.find(z=>z.id===si);const n=findNode(x.b.id,x.ui,si);return st?st.name+(n&&n.done&&n.doneDate===x.date?' ✓':''):''}).filter(Boolean).concat(x.rk.sort().map(k=>'오답'+k.slice(1)));
-    out.push({s:x.date,e:x.date,plan:false,color:x.b.color,label:label3(x.b.id,x.ui,'')+' '+names.join('·'),slabel:names.join('·'),gkey:x.gk,glabel:label3(x.b.id,x.ui,''),key:x.gk+'|'+x.date})});
+    out.push({s:x.date,e:x.date,plan:false,color:x.b.color,label:label3(x.b.id,x.ui,'')+' '+names.join('·'),slabel:names.join('·'),man:!!x.man,gkey:x.gk,glabel:label3(x.b.id,x.ui,''),key:x.gk+'|'+x.date})});
   return out.sort((a,b)=>a.key.localeCompare(b.key)||(b.plan-a.plan)||a.s.localeCompare(b.s))}
 function calCard(){const y=U.cy,m=U.cm;const first=new Date(y,m,1),last=new Date(y,m+1,0);const start=addDays(first,-((first.getDay()+6)%7)),end=addDays(last,6-((last.getDay()+6)%7));
   const bars=calBars().filter(b=>U.calShow==='all'||(U.calShow==='plan')===b.plan);
@@ -380,12 +384,12 @@ function calCard(){const y=U.cy,m=U.cm;const first=new Date(y,m,1),last=new Date
     const planOff=off;    const act=bars.filter(b=>!b.plan&&inW(b));const gks=[...new Set(act.map(b=>b.gkey))].sort((x,y)=>{const m=k=>act.filter(b=>b.gkey===k).map(b=>b.s).sort()[0];return m(x).localeCompare(m(y))});
     gks.forEach(gk=>{const gb=act.filter(b=>b.gkey===gk);const sp=gb.map(span);const a=Math.min(...sp.map(x=>x[0])),z=Math.max(...sp.map(x=>x[1]));
       bh+=`<div class="barlab" style="grid-column:${a+1}/8;grid-row:${off+2};color:${darken(gb[0].color,.3)}" title="${esc(gb[0].glabel)}">${esc(gb[0].glabel)}</div>`;off++;
-      pack(gb,(b,a,z,r)=>`<div class="bar act" onclick="calDay('${b.s}')" style="grid-column:${a+1}/${z+2};grid-row:${r+2};background:${b.color}" title="${esc(b.label)} (${md(b.s)})">${esc(b.slabel)}</div>`)});
+      pack(gb,(b,a,z,r)=>`<div class="bar act${b.man?' man':''}" onclick="calDay('${b.s}')" style="grid-column:${a+1}/${z+2};grid-row:${r+2};background:${b.color}" title="${esc(b.label)} (${md(b.s)})${b.man?' · 날짜만 기록':''}">${esc(b.slabel)}</div>`)});
     weeks+=`<div class="week">${cells}${bh}</div>`}
   return `<div class="card"><div class="calnav"><button class="btn ghost sm" onclick="calMove(-1)">◀</button><b>${y}년 ${m+1}월</b><button class="btn ghost sm" onclick="calMove(1)">▶</button></div>
   <div class="row between"><div class="seg">${[['all','계획+실제'],['plan','계획'],['real','실제']].map(([k,n])=>`<button class="${U.calShow===k?'on':''}" onclick="U.calShow='${k}';render()">${n}</button>`).join('')}</div><button class="btn ghost sm" onclick="U.planOpen=!U.planOpen;render()">${U.planOpen?'닫기':'+ 계획'}</button></div>
   <div class="cal-head">${'월화수목금토일'.split('').map(c=>`<div>${c}</div>`).join('')}</div>${weeks}
-  <div class="legend"><span><i class="lg" style="border:1.5px dashed var(--pri)"></i>계획</span><span><i class="lg" style="background:var(--pri)"></i>실제 진행</span><span>✓ 학습완료</span><span style="color:var(--ok);font-weight:700">00m</span> 공부시간</div><p class="muted" style="margin:4px 0 0">계획 막대를 누르면 삭제할 수 있어요.</p>
+  <div class="legend"><span><i class="lg" style="border:1.5px dashed var(--pri)"></i>계획</span><span><i class="lg" style="background:var(--pri)"></i>실제 진행</span><span><i class="lg" style="background:var(--pri);opacity:.38"></i>날짜만 기록</span><span>✓ 학습완료</span><span style="color:var(--ok);font-weight:700">00m</span> 공부시간</div><p class="muted" style="margin:4px 0 0">계획 막대를 누르면 삭제할 수 있어요.</p>
   ${(()=>{const ms=fmt(first),me=fmt(last);const mb=allKidBooks().filter(b=>kidLogs().some(l=>l.bookId===b.id&&l.date>=ms&&l.date<=me)||S.plans.some(p=>p.kidId===S.cur&&p.bookId===b.id&&p.s<=me&&p.e>=ms));return mb.length?`<div class="mt"><label>문제집 색깔 (눌러서 바꾸기)</label><div class="row">${mb.map(b=>`<label class="cpick"><input type="color" value="${b.color}" onchange="setColor('${b.id}',this.value)"><span>${esc(bookLabel(b))}</span></label>`).join('')}</div></div>`:''})()}</div>
   ${planCard()}`}
 function darken(h,k){const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return h;const n=parseInt(m[1],16);const c=[n>>16,(n>>8)&255,n&255].map(v=>Math.round(v*(1-k)));return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')}
@@ -504,7 +508,7 @@ function ckCell(i,title,col){if(!i)return '<td class="na"></td>';const t=esc(tit
   if(i.done)return `<td class="ck ok" title="${t}" ${col?`style="background:${tint(col,.82)};color:${darken(col,.15)}"`:''}>✓${i.doneDate?`<small>${md(i.doneDate)}</small>`:''}</td>`;
   const ist=col?`style="background:${tint(col,.9)};color:${darken(col,.1)}"`:'';
   if(i.pct)return `<td class="ck ing" title="${t}" ${ist}>${i.pct}%</td>`;if(i.started)return `<td class="ck ing" title="${t}" ${ist}>•</td>`;return `<td class="ck" title="${t}"></td>`}
-function bookState(b){const a=an(b);return a.done?'done':a.first?'ing':'todo'}
+function bookState(b){const a=an(b);return a.done?'done':(a.first||a.prog)?'ing':'todo'}
 function gradeCard(){const bs=kidBooks();if(!bs.length)return '';const order=Object.values(COURSES).flat();
   const g={};bs.filter(b=>!b.hideGrade).forEach(b=>{const c=(b.course||'').trim()||'과정 미지정';(g[c]=g[c]||[]).push(b)});
   const keys=Object.keys(g).sort((x,y)=>{const i=order.indexOf(x),j=order.indexOf(y);return (i<0?999:i)-(j<0?999:j)||x.localeCompare(y)});
@@ -650,7 +654,7 @@ function timeline(rows){if(!rows.length)return '<p class="muted">표시할 항�
   const lab=rows.map(r=>`<div ${r.bid?`class="tlk" onclick="openBook('${r.bid}')"`:''} style="height:${RH}px;${r.sep?'box-shadow:inset 0 1.5px 0 #8b92a3':''}" title="${esc(r.label)}">${esc(r.label)}</div>`).join('');
   return `<div class="tlbox"><div class="tlhead"><div class="tlc"></div><div class="tlhs"><svg width="${W}" height="${top}" style="display:block">${gh}</svg></div></div><div class="tlbody"><div class="tlab2">${lab}</div><div class="tl tlbs" data-sx="${Math.max(0,tx-120)}" onscroll="this.parentNode.previousElementSibling.lastChild.scrollLeft=this.scrollLeft"><svg width="${W}" height="${H}" style="display:block">${g}</svg></div></div></div><div class="legend"><span><i class="lg" style="border:1.5px dashed var(--pri);background:#eef1fd"></i>계획</span><span><i class="lg" style="background:var(--pri)"></i>실제</span><span style="color:var(--ok)">✓ 완료</span><span style="color:var(--bad)">| 오늘</span></div>`}
 function courseActual(course,bookId){const bs=bookId?kidBooks().filter(b=>b.id===bookId):kidBooks().filter(b=>b.course&&b.course===course);let as='',ae='',done=false;
-  bs.forEach(b=>{const a=an(b);if(a.first&&(!as||a.first<as))as=a.first;const e=a.done&&a.doneDate?a.doneDate:a.last;if(e&&(!ae||e>ae))ae=e;if(a.done)done=true});return {as,ae,done,n:bs.length}}
+  bs.forEach(b=>{const a=an(b);if(a.f2&&(!as||a.f2<as))as=a.f2;const e=a.done&&a.doneDate?a.doneDate:a.l2;if(e&&(!ae||e>ae))ae=e;if(a.done)done=true});return {as,ae,done,n:bs.length}}
 const LV=['초등','중등','고등'],LVC={'초등':'#2f9e44','중등':'#4f6bed','고등':'#ae3ec9'};
 function rKey(r){const i=(COURSES[r.level]||[]).indexOf(r.course);return r.ord!=null?r.ord:1000+(i<0?99:i)}
 function rList(lv){return S.roadmap.filter(r=>r.kidId===S.cur&&r.level===lv).sort((a,b)=>rKey(a)-rKey(b))}
@@ -671,7 +675,7 @@ function dragEnd(e){removeEventListener('pointermove',dragMove);removeEventListe
 function moveBook(id,d,key){const ks=kidBooks().filter(b=>!key||!b[key]);const i=ks.findIndex(b=>b.id===id),j=i+d;if(i<0||j<0||j>=ks.length)return;const a=S.books.indexOf(ks[i]),c=S.books.indexOf(ks[j]);[S.books[a],S.books[c]]=[S.books[c],S.books[a]];save();const y=scrollY;render();scrollTo(0,y)}
 function vRoad(){const sorted=LV.flatMap(rList);const bs=kidBooks();
   const rows=sorted.map((r,ri)=>{const a=courseActual(r.course,r.bookId);const bk=r.bookId&&findBook(r.bookId);const nm=bk?bk.name:(r.title||kidBooks().filter(b=>b.course===r.course).map(b=>b.name).join('·'));const mb=kidBooks().filter(b=>b.course===r.course);return {bid:r.bookId||(mb.length===1?mb[0].id:''),sep:ri>0&&sorted[ri-1].level!==r.level,label:r.course+' '+(bk?bk.name:(r.title||'')),bar:(r.course+' '+nm).trim(),color:bk?bk.color:(LVC[r.level]||'#4f6bed'),ps:r.ps?r.ps+'-01':'',pe:r.pe?`${r.pe}-${pad(dim(+r.pe.slice(0,4),+r.pe.slice(5,7)))}`:'',as:a.as,ae:a.ae,done:a.done}});
-  const gk=b=>{const m=/^([초중고]\d)/.exec((b.course||'').trim());return m?m[1]:(b.course||'').trim()};const vb=bs.filter(b=>!b.hideTl);const brows=vb.map((b,bi)=>{const a=an(b);return {sep:bi>0&&gk(vb[bi-1])!==gk(b),bid:b.id,label:(b.course?b.course+' ':'')+b.name,bar:(b.course?b.course+' ':'')+b.name,color:b.color,ps:b.planStart,pe:b.planEnd,as:a.first,ae:a.done&&a.doneDate?a.doneDate:a.last,done:a.done}});
+  const gk=b=>{const m=/^([초중고]\d)/.exec((b.course||'').trim());return m?m[1]:(b.course||'').trim()};const vb=bs.filter(b=>!b.hideTl);const brows=vb.map((b,bi)=>{const a=an(b);return {sep:bi>0&&gk(vb[bi-1])!==gk(b),bid:b.id,label:(b.course?b.course+' ':'')+b.name,bar:(b.course?b.course+' ':'')+b.name,color:b.color,ps:b.planStart,pe:b.planEnd,as:a.f2,ae:a.done&&a.doneDate?a.doneDate:a.l2,done:a.done}});
   const T=today();
   const list=LV.map(lv=>{const items=rList(lv);if(!items.length)return '';
     return `<h3 style="color:${LVC[lv]}">${lv}</h3><div class="tw"><table><thead><tr><th>순서</th><th>과정</th><th>문제집</th><th>메모</th><th>계획 시작</th><th>계획 끝</th><th>실제</th><th></th></tr></thead><tbody>${items.map((r,i)=>{const a=courseActual(r.course,r.bookId);
