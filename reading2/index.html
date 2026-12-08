@@ -92,8 +92,8 @@ main{padding:0 12px}
 .met{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .met div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 10px}
 .met b{display:block;font-size:16px;white-space:nowrap}
-.hm{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
-.hm div{aspect-ratio:1;border-radius:5px;font-size:10px;display:flex;align-items:center;justify-content:center}
+.hm{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:8px auto 0;max-width:260px}
+.hm div{aspect-ratio:1.25;border-radius:4px;font-size:9px;display:flex;align-items:center;justify-content:center}
 .gem{display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--t2);text-align:center;gap:2px}
 .gem.off svg{opacity:.22;filter:grayscale(1)}
 .gem.off{color:var(--t3)}
@@ -359,9 +359,13 @@ function vToday(){
   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;align-items:end;height:66px">${days.map(d=>{const gp=goalPct(P,d);const r=gp?gp.pct:0;const fut=d>td;return `<div style="display:flex;flex-direction:column;align-items:center;gap:2px"><div style="width:16px;height:48px;border-radius:5px;position:relative;${fut?'border:1px dashed var(--line)':'background:var(--soft)'}"><div style="position:absolute;bottom:0;left:0;right:0;height:${Math.round(r*100)}%;border-radius:5px;background:${r>=1?c.c:c.c+'99'}"></div></div><span style="font-size:11px;color:${d===td?c.fg:'var(--t3)'};font-weight:${d===td?700:400}">${WD[parseD(d).getDay()]}</span></div>`}).join('')}</div>`}
  else h+=`<div class="h">이번 주</div>`;
  h+=`<div class="two" style="margin-top:10px"><div style="background:${c.bg};color:${c.fg};border-radius:12px;padding:7px 10px"><div style="font-size:12px">이번 주 일평균</div><b style="font-size:16px">${wn?fmtMin(wsum/wn):'-'}</b></div><div style="background:var(--soft);border-radius:12px;padding:7px 10px"><div class="lab">이번 달 일평균</div><b style="font-size:16px">${mn?fmtMin(msum/mn):'-'}</b></div></div>`;
- const avgs=CK.map(k=>[k,wn?sumR([P.id],ws,we,(x,cc)=>cc===k?x.min:0)/wn:0]),amx=Math.max(1,...avgs.map(a=>a[1]));
- h+=avgs.map(([k,a])=>{const g=P.goals[k]||{},gm=g.u==='min'&&+g.v>0?+g.v:0,r=gm?Math.min(1,a/gm):a/amx;return `<div class="cbar"><span class="n">${CATS[k].s}</span><div class="bar"><div style="width:${Math.round(r*100)}%;background:${CATS[k].c}"></div></div><span class="v" style="min-width:96px">하루 ${fmtMin(a)}${gm?' / '+gm+'분':''}</span></div>`}).join('');
- h+=`<div class="mut" style="margin-top:4px">막대는 이번 주 활동별 하루 평균${CK.some(k=>(P.goals[k]||{}).u==='min'&&+(P.goals[k]||{}).v>0)?'과 하루 목표':''}이에요</div></div>`;
+ const left=Math.max(1,7-dayDiff(ws,td));const fu=(v,u)=>u==='min'?fmtMin(v):fmtN(v)+UNITS[u];
+ const wrows=CK.map(k=>{const u=(P.goals[k]||{}).u||'min',goal=weekGoal(P,k),cur=days.reduce((s,d)=>s+valOf(P.id,d,k,u),0);return{k,u,goal,cur}});
+ h+=`<div class="lab" style="margin-top:12px">활동별 이번 주 진행 · 오늘 포함 남은 ${left}일</div>`+wrows.map(({k,u,goal,cur})=>{const C=CATS[k];if(!goal)return `<div class="cbar"><span class="n">${C.s}</span><span class="sp mut">주간 목표 없음 · 이번 주 ${fu(cur,u)}</span></div>`;
+  const r=Math.min(1,cur/goal),pct=Math.round(cur/goal*100),need=Math.max(0,goal-cur),per=Math.ceil(need/left);
+  return `<div style="margin-top:8px"><div class="cbar" style="margin-top:0"><span class="n">${C.s}</span><div class="bar" style="height:9px"><div style="width:${Math.round(r*100)}%;background:${C.c}"></div></div><b style="min-width:42px;text-align:right;color:${C.fg}">${pct}%</b></div>
+  <div style="margin-left:52px;font-size:12px;${need?'color:var(--t2)':'color:'+C.fg+';font-weight:600'}">${need?`<b style="color:#A32D2D">${fu(need,u)} 부족</b> · 하루 ${fu(per,u)}씩`:'주간 목표 달성!'} <span class="mut">· ${u==='min'?(fmtC(cur)==='-'?'0분':fmtC(cur))+' / '+fmtC(goal):fu(cur,u)+' / '+fu(goal,u)}</span></div></div>`}).join('');
+ h+=`</div>`;
  h+=quick();
  const rd=vals(S.entries).filter(e=>e.pid===P.id&&e.status==='reading'&&item(e.itemId)).map(e=>({e,last:(e.logs||[]).reduce((m,l)=>l.date>m?l.date:m,'')})).sort((a,b)=>b.last.localeCompare(a.last)).slice(0,4);
  if(rd.length)h+=`<div class="lab" style="margin-top:14px">이어서 읽기</div><div class="card" style="padding:4px 12px;margin-top:4px">${rd.map(({e})=>{const it=item(e.itemId),pg=pagesRead(e),C=CATS[e.cat];return `<div class="item">${cover(it,34)}<div class="sp" style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600">${esc(it.title)}</div><div class="bar" style="margin:4px 0"><div style="width:${it.pages?Math.min(100,Math.round(pg/it.pages*100)):0}%;background:${C.c}"></div></div><div class="mut">${C.s} · ${it.pages?pg+' / '+it.pages+'쪽':pg+'쪽'}${it.ar?' · AR '+esc(it.ar):''}</div></div><button class="ib" style="color:${C.c}" data-a="recItem" data-id="${it.id}" data-cat="${e.cat}"><i class="ti ti-player-play"></i></button></div>`}).join('')}</div>`;
@@ -533,10 +537,10 @@ function statsPeriod(pids){
   for(let i=1;i<=last;i++){const d=m0.slice(0,8)+pad(i);const m=sumR(pids,d,d,x=>x.min);const a=pids.some(p=>active(p,d));if(a)act++;const l=!a?-1:m>=120?3:m>=60?2:m>=20?1:0;cells+=`<div style="background:${l<0?'var(--soft)':lv[l]};color:${l>=2?'#fff':l<0?'var(--t3)':'#72243E'};${d===today()?'outline:1.5px solid #993556':''}">${i}</div>`}
   h+=`<div class="card"><div class="row"><span class="h sp">기록한 날</span><span class="lab">${act} / ${last}일</span></div><div class="hm">${['월','화','수','목','금','토','일'].map(w=>`<div style="font-size:11px;color:var(--t3);aspect-ratio:auto">${w}</div>`).join('')}${cells}</div></div>`}
  return h}
-function arTrend(pids,to){const end=parseD(to>today()?today():to);const pts=[];for(let i=5;i>=0;i--){const d=new Date(end.getFullYear(),end.getMonth()-i,1);const m=ds(d).slice(0,7);const bs=doneEntries(pids).filter(e=>e.cat==='eng'&&(e.doneAt||'').startsWith(m)).map(e=>item(e.itemId)).filter(b=>b&&b.ar!=='');pts.push([(d.getMonth()+1)+'월',bs.length?bs.reduce((s,b)=>s+ +b.ar,0)/bs.length:null])}
- const vs=pts.filter(p=>p[1]!=null);if(vs.length<1)return '';const mx=Math.max(...vs.map(p=>p[1]))+.5,mn=Math.max(0,Math.min(...vs.map(p=>p[1]))-.5);const W=300,H=70;const x=i=>14+i*(W-28)/5,y=v=>8+(H-24)*(1-(v-mn)/(mx-mn||1));
+function arTrend(pids,to){const end=parseD(to>today()?today():to);const pts=[];for(let i=11;i>=0;i--){const d=new Date(end.getFullYear(),end.getMonth()-i,1);const m=ds(d).slice(0,7);const bs=doneEntries(pids).filter(e=>e.cat==='eng'&&(e.doneAt||'').startsWith(m)).map(e=>item(e.itemId)).filter(b=>b&&b.ar!=='');pts.push([(d.getMonth()+1)+'월',bs.length?bs.reduce((s,b)=>s+ +b.ar,0)/bs.length:null])}
+ const vs=pts.filter(p=>p[1]!=null);if(vs.length<1)return '';const mx=Math.max(...vs.map(p=>p[1]))+.5,mn=Math.max(0,Math.min(...vs.map(p=>p[1]))-.5);const W=320,H=74;const x=i=>14+i*(W-28)/11,y=v=>10+(H-26)*(1-(v-mn)/(mx-mn||1));
  const line=pts.map((p,i)=>p[1]==null?null:[x(i),y(p[1])]).filter(Boolean);
- return `<div class="lab" style="margin-top:10px">평균 AR 추이 (최근 6개월)</div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${line.length>1?`<polyline points="${line.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#378ADD" stroke-width="2"/>`:''}${pts.map((p,i)=>`${p[1]!=null?`<circle cx="${x(i)}" cy="${y(p[1])}" r="3.5" fill="#378ADD"/><text x="${x(i)}" y="${y(p[1])-7}" text-anchor="middle" font-size="10" fill="#0C447C">${p[1].toFixed(1)}</text>`:''}<text x="${x(i)}" y="${H-2}" text-anchor="middle" font-size="10" fill="#9C9A94">${p[0]}</text>`).join('')}</svg>`}
+ return `<div class="lab" style="margin-top:10px">평균 AR 추이 (최근 12개월)</div><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:460px;display:block;margin:0 auto;height:auto">${line.length>1?`<polyline points="${line.map(p=>p.map(n=>n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#378ADD" stroke-width="1.5"/>`:''}${pts.map((p,i)=>`${p[1]!=null?`<circle cx="${x(i).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="2.5" fill="#378ADD"/><text x="${x(i).toFixed(1)}" y="${(y(p[1])-5).toFixed(1)}" text-anchor="middle" font-size="7" fill="#0C447C">${p[1].toFixed(1)}</text>`:''}<text x="${x(i).toFixed(1)}" y="${H-3}" text-anchor="middle" font-size="7" fill="#9C9A94">${p[0]}</text>`).join('')}</svg>`}
 function statYears(pids){const f=firstDate(pids);if(!f)return[];const a=+f.slice(0,4),b=+today().slice(0,4);const out=[];for(let y=a;y<=b;y++)out.push(y);return out}
 function engLogs(pids){const out=[];for(const e of vals(S.entries))if(e.cat==='eng'&&pids.includes(e.pid)){const it=item(e.itemId);for(const l of e.logs||[])if(+l.pages)out.push([l.date,+l.pages,it])}return out}
 function statsYear(pids){
@@ -560,10 +564,10 @@ function statsYear(pids){
  h+=`<div class="card"><div class="row"><span class="h sp">영어책 종류 · 월별 읽은 쪽수</span><span class="lab">${sel}년</span></div>`;
  if(!sum)h+=`<div class="mut" style="margin-top:6px">이 해에는 쪽수 기록이 없어요</div>`;
  else{const W=320,H=180,x0=34,ch=H-34,step=(W-x0-4)/12,bw=Math.min(18,step-4);const nice=v=>{const p=Math.pow(10,Math.floor(Math.log10(v)));return [1,2,5,10].map(n=>n*p).find(n=>v/n<=4)||p*10};const st=nice(mx),top=Math.ceil(mx/st)*st;
-  let svg=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;margin-top:6px">`;
-  for(let v=0;v<=top;v+=st){const y=8+ch*(1-v/top);svg+=`<line x1="${x0}" x2="${W}" y1="${y}" y2="${y}" stroke="#F0E6EA"/><text x="${x0-4}" y="${y+3}" text-anchor="end" font-size="9" fill="#9C9A94">${fmtN(v)}</text>`}
+  let svg=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:460px;display:block;margin:6px auto 0;height:auto">`;
+  for(let v=0;v<=top;v+=st){const y=8+ch*(1-v/top);svg+=`<line x1="${x0}" x2="${W}" y1="${y}" y2="${y}" stroke="#F0E6EA"/><text x="${x0-4}" y="${y+3}" text-anchor="end" font-size="7" fill="#9C9A94">${fmtN(v)}</text>`}
   for(let m=0;m<12;m++){let acc=0;const x=x0+m*step+(step-bw)/2;for(const k of order){const v=kinds[k][m];if(!v)continue;const hh=ch*v/top,y=8+ch*(1-(acc+v)/top);svg+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" fill="${col(k)}"><title>${m+1}월 ${esc(k)} ${v}쪽</title></rect>`;acc+=v}
-   svg+=`<text x="${(x+bw/2).toFixed(1)}" y="${H-12}" text-anchor="middle" font-size="9" fill="#9C9A94">${m+1}</text>`;if(tot[m])svg+=`<text x="${(x+bw/2).toFixed(1)}" y="${(8+ch*(1-tot[m]/top)-3).toFixed(1)}" text-anchor="middle" font-size="8" fill="#6B6966">${tot[m]}</text>`}
+   svg+=`<text x="${(x+bw/2).toFixed(1)}" y="${H-14}" text-anchor="middle" font-size="7.5" fill="#9C9A94">${m+1}월</text>`;if(tot[m])svg+=`<text x="${(x+bw/2).toFixed(1)}" y="${(8+ch*(1-tot[m]/top)-3).toFixed(1)}" text-anchor="middle" font-size="6.5" fill="#6B6966">${tot[m]}</text>`}
   h+=svg+`</svg><div class="row" style="flex-wrap:wrap;gap:2px 10px;font-size:11px;color:var(--t2)">${order.map(k=>`<span><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${col(k)}"></i> ${esc(k)} ${fmtN(kinds[k].reduce((a,b)=>a+b,0))}쪽</span>`).join('')}</div><div class="mut" style="margin-top:4px">${sel}년 합계 ${fmtN(sum)}쪽</div>`}
  h+=`</div>`;
  const dn=doneEntries(pids).filter(e=>(e.doneAt||'').startsWith(sel+'-'));
