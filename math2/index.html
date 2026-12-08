@@ -227,6 +227,8 @@ function analyze(b){
   {const ds=[],dset=new Set(L.map(l=>l.date));let prog=false;const walk=n=>{if(n.done||n.pct>0||n.started)prog=true;(n.dates||[]).forEach(d=>{ds.push(d);dset.add(d)});if(n.done&&n.doneDate)ds.push(n.doneDate);n.children.forEach(walk)};walk(a);ds.sort();a.prog=prog;a.f2=[a.first,ds[0]].filter(Boolean).sort()[0]||'';a.l2=[a.last,ds[ds.length-1]].filter(Boolean).sort().pop()||'';a.days2=dset.size}
   a.days=new Set(L.map(l=>l.date)).size;a.min=sumMin(L);
   return a}
+function lastDate(n){if(!n)return '';const ds=[];const w=z=>{(z.dates||[]).forEach(d=>ds.push(d));(z.children||[]).forEach(w)};w(n);return ds.sort().pop()||''}
+function setDoneDate(el,b,u,s,x){const o=obj({b,u,s,x});if(!o||!el.value)return;o.doneDate=el.value;save();const y=scrollY;render();scrollTo(0,y)}
 function findNode(bookId,unitId,stageId,subId){const b=findBook(bookId);if(!b)return null;let n=an(b);
   for(const id of [unitId,stageId,subId]){if(!id)break;n=n.children.find(c=>c.id===id);if(!n)return null}return n}
 function doneSet(bookId){const b=findBook(bookId);const out=new Set();if(!b)return out;AN.delete(b.id);const a=an(b);
@@ -453,7 +455,7 @@ function badge(i,d){const m=i.item.manualDone;
   const t=i.done?`✓ 완료${i.doneDate?' '+md(i.doneDate):''}`:(i.pct?i.pct+'%':(i.started?'진행중':'미시작'));
   return `<button class="badge ${i.done?'ok':(i.pct||i.started)?'ing':''}" onclick="toggleDone(${argS(d)})" title="눌러서 수동 완료/해제">${t}${m!=null&&m!==undefined?' ·수동':''}</button>`}
 function dateChips(i,d){const man=new Set(i.item.dates||[]);
-  return `<div class="row" style="gap:0;margin-top:4px">${i.dates.map(x=>man.has(x)?`<button class="chip man" onclick="rmDate(${argS(d)},'${x}')" title="눌러서 삭제">${md(x)} ×</button>`:`<span class="chip">${md(x)}</span>`).join('')}<label class="adddate">+날짜<input type="date" onchange="addDate(this,${argS(d)})"></label></div>`}
+  return `<div class="row" style="gap:0;margin-top:4px">${i.dates.map(x=>man.has(x)?`<button class="chip man" onclick="rmDate(${argS(d)},'${x}')" title="눌러서 삭제">${md(x)} ×</button>`:`<span class="chip">${md(x)}</span>`).join('')}<label class="adddate">+날짜<input type="date" onchange="addDate(this,${argS(d)})"></label>${i.item.manualDone===true?`<label class="adddate" style="margin-left:10px;color:var(--ok)">완료일<input type="date" value="${i.item.doneDate||''}" onchange="setDoneDate(this,${argS(d)})"></label>`:''}</div>`}
 function vBookDetail(b){const a=an(b);const ud=a.children.filter(c=>c.done).length;const B={b:b.id};
   return `<div class="row" style="margin-bottom:10px"><button class="btn ghost sm" onclick="U.book=null;go('check')">← 진행</button></div>
   <div class="card" style="border-top:5px solid ${b.color}"><h2>${esc(bookLabel(b))}</h2>
@@ -471,7 +473,7 @@ function vBookDetail(b){const a=an(b);const ud=a.children.filter(c=>c.done).leng
   </div>
   <div class="mt"><label>새 단원에 넣을 단계 이름 (쉼표)</label>${inp(B,'stageNames',(b.stageNames||[]).join(', '))}</div>
   ${a.dates.length?`<div class="mt"><label>공부한 날짜 (${a.dates.length}일)</label>${a.dates.map(x=>`<span class="chip">${md(x)}</span>`).join('')}</div>`:''}
-  <p class="muted">💡 페이지는 단원·단계·소단원 중 아는 곳만 넣어도 돼요. 비워 두면 아래 단계에서 자동 계산돼요. 상태 버튼을 누르면 수동 완료/해제/자동으로 바뀌어요.</p>
+  <p class="muted">💡 페이지는 단원·단계·소단원 중 아는 곳만 넣어도 돼요. 비워 두면 아래 단계에서 자동 계산돼요. 상태 버튼을 누르면 수동 완료/해제/자동으로 바뀌어요. 수동 완료하면 그 단원·단계에 넣은 마지막 날짜가 완료일이 되고, 옆의 ‘완료일’에서 바꿀 수 있어요.</p>
   <button class="btn red sm" onclick="delBook('${b.id}')">문제집 삭제</button></div>
   ${b.units.map(u=>unitCard(b,u,a.children.find(c=>c.id===u.id))).join('')}
   <button class="btn ghost full" onclick="addUnit('${b.id}')">+ 단원 추가</button>`}
@@ -488,7 +490,7 @@ function stageRow(b,u,s,si){const d={b:b.id,u:u.id,s:s.id};
   ${dateChips(si,d)}
   ${s.subs.map(x=>{const xi=si.children.find(c=>c.id===x.id);const dx={...d,x:x.id};return `<div class="subrow"><div class="row">${inp(dx,'name',x.name,'class="nm"')}<span class="muted">p.</span>${inp(dx,'startPage',x.startPage,PG)}<span>~</span>${inp(dx,'endPage',x.endPage,PG)}${badge(xi,dx)}<button class="x" onclick="delItem(${argS(dx)})">×</button></div></div>`}).join('')}</div>`}
 function toggleDone(b,u,s,x){const o=obj({b,u,s,x});if(!o)return;
-  if(o.manualDone==null){o.manualDone=true;o.doneDate=today()}else if(o.manualDone===true)o.manualDone=false;else{delete o.manualDone;delete o.doneDate}
+  if(o.manualDone==null){o.manualDone=true;o.doneDate=lastDate(findNode(b,u,s,x))||today()}else if(o.manualDone===true)o.manualDone=false;else{delete o.manualDone;delete o.doneDate}
   save();const y=scrollY;render();scrollTo(0,y)}
 function addDate(el,b,u,s,x){const o=obj({b,u,s,x});if(!o||!el.value)return;o.dates=[...new Set([...(o.dates||[]),el.value])].sort();save();const y=scrollY;render();scrollTo(0,y)}
 function rmDate(b,u,s,x,dt){const o=obj({b,u,s,x});if(!o)return;o.dates=(o.dates||[]).filter(z=>z!==dt);save();const y=scrollY;render();scrollTo(0,y)}
