@@ -110,6 +110,7 @@ table.mtx{table-layout:fixed;min-width:340px}.mtx th:first-child{width:22%}
 .gkey{font-size:12px;font-weight:500;color:var(--sub)}.gkey .gb{cursor:default}.tlk{cursor:pointer;color:var(--pri)}
 .dh{flex:none;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;color:#9aa1b2;font-size:18px;padding:4px 8px;line-height:1}.drow.dragging{background:#eef1fd;box-shadow:0 4px 14px rgba(20,30,60,.15);border-radius:10px;position:relative;z-index:5}
 .rwbox{margin-top:8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.rwh,.rwr{display:grid;grid-template-columns:1fr 1fr 110px;gap:8px;align-items:center;padding:6px 10px}.rwh{background:#fafbfd;font-size:12px;color:var(--sub);font-weight:700}.rwr{border-top:1px solid var(--line);font-size:14px}.rwr input{padding:6px 8px;text-align:center}.rwr small{font-size:11px}.chip.rk{background:#fff1e6;color:#d9480f;font-weight:700}
+.logrow.ind .lr-main>div:first-child>b{font-size:13.5px}
 /* check */
 .ck{font-weight:800;min-width:46px}.ck small{display:block;font-size:10px;font-weight:500;color:var(--sub)}
 .ck.ok{background:var(--okbg);color:var(--ok)}.ck.ok small{color:inherit;opacity:.75}.ck.ing{background:var(--warnbg);color:var(--warn)}
@@ -363,7 +364,7 @@ function calBars(){const out=[];
   S.plans.filter(p=>p.kidId===S.cur).forEach(p=>{const b=findBook(p.bookId);if(!b||!p.s||!p.e)return;out.push({pid:p.id,s:p.s,e:p.e,plan:true,color:b.color,label:label3(p.bookId,p.unitId,p.stageId),key:[p.bookId,p.unitId||'',p.stageId||''].join('|')})});
   const g={};kidLogs().forEach(l=>{const b=findBook(l.bookId);if(!b)return;const gk=l.bookId+'|'+(l.unitId||'');const k=gk+'|'+l.date;const x=g[k]||(g[k]={b,gk,ui:l.unitId||'',date:l.date,st:[],rk:[]});if(l.kind){if(!x.rk.includes(l.kind))x.rk.push(l.kind)}else if(l.stageId&&!x.st.includes(l.stageId))x.st.push(l.stageId)});
   Object.values(g).forEach(x=>{const u=x.b.units.find(z=>z.id===x.ui);const names=x.st.map(si=>{const st=u&&u.stages.find(z=>z.id===si);const n=findNode(x.b.id,x.ui,si);return st?st.name+(n&&n.done&&n.doneDate===x.date?' ✓':''):''}).filter(Boolean).concat(x.rk.sort().map(k=>'오답'+k.slice(1)));
-    out.push({s:x.date,e:x.date,plan:false,color:x.b.color,label:label3(x.b.id,x.ui,'')+' '+names.join('·'),slabel:names.join('·')||'학습',gkey:x.gk,glabel:label3(x.b.id,x.ui,''),key:x.gk+'|'+x.date})});
+    out.push({s:x.date,e:x.date,plan:false,color:x.b.color,label:label3(x.b.id,x.ui,'')+' '+names.join('·'),slabel:names.join('·'),gkey:x.gk,glabel:label3(x.b.id,x.ui,''),key:x.gk+'|'+x.date})});
   return out.sort((a,b)=>a.key.localeCompare(b.key)||(b.plan-a.plan)||a.s.localeCompare(b.s))}
 function calCard(){const y=U.cy,m=U.cm;const first=new Date(y,m,1),last=new Date(y,m+1,0);const start=addDays(first,-((first.getDay()+6)%7)),end=addDays(last,6-((last.getDay()+6)%7));
   const bars=calBars().filter(b=>U.calShow==='all'||(U.calShow==='plan')===b.plan);
