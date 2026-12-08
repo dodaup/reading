@@ -109,6 +109,7 @@ table.mtx{table-layout:fixed;min-width:340px}.mtx th:first-child{width:22%}
 .etcbox{margin-top:10px;padding:10px 12px;background:#fafbfd;border-radius:10px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.etcl{cursor:pointer;white-space:nowrap}
 .gkey{font-size:12px;font-weight:500;color:var(--sub)}.gkey .gb{cursor:default}.tlk{cursor:pointer;color:var(--pri)}
 .dh{flex:none;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;color:#9aa1b2;font-size:18px;padding:4px 8px;line-height:1}.drow.dragging{background:#eef1fd;box-shadow:0 4px 14px rgba(20,30,60,.15);border-radius:10px;position:relative;z-index:5}
+.rwbox{margin-top:8px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.rwh,.rwr{display:grid;grid-template-columns:1fr 1fr 110px;gap:8px;align-items:center;padding:6px 10px}.rwh{background:#fafbfd;font-size:12px;color:var(--sub);font-weight:700}.rwr{border-top:1px solid var(--line);font-size:14px}.rwr input{padding:6px 8px;text-align:center}.rwr small{font-size:11px}.chip.rk{background:#fff1e6;color:#d9480f;font-weight:700}
 /* check */
 .ck{font-weight:800;min-width:46px}.ck small{display:block;font-size:10px;font-weight:500;color:var(--sub)}
 .ck.ok{background:var(--okbg);color:var(--ok)}.ck.ok small{color:inherit;opacity:.75}.ck.ing{background:var(--warnbg);color:var(--warn)}
@@ -200,9 +201,9 @@ function rng(it,ch){let s=num(it.startPage),e=num(it.endPage);
 function analyze(b){
   const L=S.logs.filter(l=>l.bookId===b.id).sort((a,c)=>a.date.localeCompare(c.date));
   const mkCov=LL=>{const m=new Map();LL.forEach(l=>{const s=num(l.sp),e=num(l.ep);if(s!=null&&e!=null)for(let p=Math.min(s,e);p<=Math.max(s,e);p++)if(!m.has(p))m.set(p,l.date)});return m};
-  const cov=mkCov(L);
+  const cov=mkCov(L.filter(l=>!l.kind));
   // 기록에 고른 단원·단계·소단원과 맞지 않는 칸에는 페이지가 겹쳐도 반영하지 않음
-  function info(item,key,r,ch,LL){const cv=LL===L?cov:mkCov(LL);
+  function info(item,key,r,ch,LL){const cv=LL===L?cov:mkCov(LL.filter(l=>!l.kind));
     const rel=LL.filter(l=>{if(key&&l[key]===item.id)return true;const s=num(l.sp),e=num(l.ep);return !!(r&&s!=null&&e!=null&&!(Math.max(s,e)<r[0]||Math.min(s,e)>r[1]))});
     let pct=0;
     if(r){let c=0;for(let p=r[0];p<=r[1];p++)if(cv.has(p))c++;pct=Math.round(c/(r[1]-r[0]+1)*100)}
@@ -247,8 +248,8 @@ function emptyBooks(){return `<div class="card empty">먼저 문제집을 등록
 function stat(k,v,s,cls=''){return `<div class="stat ${cls}"><div class="k">${k}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`}
 function itemPath(l){const {u,s,x}=parts(l);return [u&&u.name,s&&s.name,x&&x.name].filter(Boolean).map(esc).join(' · ')}
 function pageTxt(l){return (l.sp!==''&&l.sp!=null)?`p.${l.sp}${l.ep!==''&&l.ep!=null?'~'+l.ep:''}`:''}
-function logRow(l,act=true,showDate=false,noDot=false){const {b}=parts(l);const det=[pageTxt(l),l.min?fmtMin(+l.min):'',l.q?`${esc(l.q)}문항 중 <b style="color:var(--bad)">${esc(l.wr||0)}개 틀림</b>`:'',causeTxt(l.c),esc(l.memo)].filter(Boolean);
-  return `<div class="logrow${noDot?' ind':''}"><span class="dot" style="background:${b?b.color:'#bbb'}"></span><div class="lr-main"><div>${showDate?`<span class="muted">${md(l.date)}</span> `:''}<b>${esc(b?bookLabel(b):'삭제된 문제집')}</b> ${noDot?(()=>{const p=parts(l);const bl=[p.u&&p.u.name,p.s&&p.s.name].filter(Boolean).map(esc).join(' · ');return `<span style="margin-left:6px;color:var(--pri);font-weight:400;font-size:13px">${bl}</span>${p.x?`<span class="muted"> · ${esc(p.x.name)}</span>`:''}`})():`<span class="muted" style="margin-left:6px">${itemPath(l)}</span>`}</div>${det.length?`<div class="muted">${noDot?(pageTxt(l)?`(${pageTxt(l)})`+(det.length>1?'&nbsp;&nbsp;'+det.slice(1).join(' · '):''):det.join(' · ')):det.join(' · ')}</div>`:''}</div>${act?`<button class="btn ghost xs" onclick="editLog('${l.id}')">수정</button>`:''}</div>`}
+function logRow(l,act=true,showDate=false,noDot=false){const {b}=parts(l);const rwT=l.kind&&l.rw?(()=>{const pu=parts(l).u;const t=Object.entries(l.rw).filter(([k,v])=>num(v)!=null).map(([k,v])=>{const st=pu&&pu.stages.find(z=>z.id===k);return `${esc(st?st.name:'')} ${num(v)}`});const sum=Object.values(l.rw).reduce((a,v)=>a+(num(v)||0),0);return t.length?`또 틀림 <b style="color:var(--bad)">${sum}개</b> (${t.join('·')})`:''})():'';const det=[pageTxt(l),l.min?fmtMin(+l.min):'',l.q?`${esc(l.q)}문항 중 <b style="color:var(--bad)">${esc(l.wr||0)}개 틀림</b>`:'',rwT,causeTxt(l.c),esc(l.memo)].filter(Boolean);const kTag=l.kind?`<span class="chip rk">오답${l.kind.slice(1)}회</span>`:'';
+  return `<div class="logrow${noDot?' ind':''}"><span class="dot" style="background:${b?b.color:'#bbb'}"></span><div class="lr-main"><div>${showDate?`<span class="muted">${md(l.date)}</span> `:''}<b>${esc(b?bookLabel(b):'삭제된 문제집')}</b> ${kTag}${noDot?(()=>{const p=parts(l);const bl=[p.u&&p.u.name,p.s&&p.s.name].filter(Boolean).map(esc).join(' · ');return `<span style="margin-left:6px;color:var(--pri);font-weight:400;font-size:13px">${bl}</span>${p.x?`<span class="muted"> · ${esc(p.x.name)}</span>`:''}`})():`<span class="muted" style="margin-left:6px">${itemPath(l)}</span>`}</div>${det.length?`<div class="muted">${noDot?(pageTxt(l)?`(${pageTxt(l)})`+(det.length>1?'&nbsp;&nbsp;'+det.slice(1).join(' · '):''):det.join(' · ')):det.join(' · ')}</div>`:''}</div>${act?`<button class="btn ghost xs" onclick="editLog('${l.id}')">수정</button>`:''}</div>`}
 
 function causeTxt(c){if(!c)return '';const t=c.map((v,k)=>num(v)?`${CAUSE_S[k]} ${num(v)}`:'').filter(Boolean);return t.length?`<span style="color:#8a5a00">(${t.join('·')})</span>`:''}
 /* ---------- 홈 ---------- */
@@ -286,14 +287,15 @@ function vLog(){const bs=allKidBooks();
   const itemH=(it,i)=>{const b=findBook(it.bookId);const u=b&&b.units.find(x=>x.id===it.unitId);const s=u&&u.stages.find(x=>x.id===it.stageId);
     return `<div class="${multi?'itembox':''}">${multi?`<div class="row between"><b style="font-size:14px">공부 내용 ${i+1}</b><button class="x" onclick="rmItem(${i})">×</button></div>`:''}
     <div class="mt"><label>문제집</label><select onchange="pick(${i},'bookId',this.value)">${opt(bs.map(b=>({...b,name:(b.type==='etc'?'🔢 ':'')+bookLabel(b)})),it.bookId,'문제집 선택')}${kidEtc().length?'':'<option value="@calc">🔢 연산 (문제집 없이 기록)</option>'}</select></div>
-    ${b&&b.type==='etc'&&!b.units.length?'':`<div class="grid g3 mt"><div><label>단원</label><select onchange="pick(${i},'unitId',this.value)" ${b?'':'disabled'}>${opt(b?b.units:[],it.unitId,'단원')}</select></div>
+    ${b&&b.type!=='etc'?`<div class="mt"><label>풀이 종류</label><div class="seg">${['처음 풀이',...Array.from({length:Math.min(4,Math.max(1,+b.rounds||2))},(_,k)=>`오답 ${k+1}회`)].map((n,k)=>`<button class="${(it.kind||'')===(k?'r'+k:'')?'on':''}" onclick="setKind(${i},'${k?'r'+k:''}')">${n}</button>`).join('')}</div></div>`:''}
+    ${it.kind&&b?reviewH(it,i,b):''}${it.kind?'':`${b&&b.type==='etc'&&!b.units.length?'':`<div class="grid g3 mt"><div><label>단원</label><select onchange="pick(${i},'unitId',this.value)" ${b?'':'disabled'}>${opt(b?b.units:[],it.unitId,'단원')}</select></div>
     <div><label>단계</label><select onchange="pick(${i},'stageId',this.value)" ${u?'':'disabled'}>${opt(u?u.stages:[],it.stageId,'단계')}</select></div>
     <div><label>소단원</label><select onchange="pick(${i},'subId',this.value)" ${s&&s.subs.length?'':'disabled'}>${opt(s?s.subs:[],it.subId,'소단원')}</select></div></div>`}
     <div class="grid g2 mt"><div><label>시작 페이지</label><input type="number" inputmode="numeric" value="${esc(it.sp)}" oninput="U.f.items[${i}].sp=this.value"></div>
     <div><label>끝난 페이지</label><input type="number" inputmode="numeric" value="${esc(it.ep)}" oninput="U.f.items[${i}].ep=this.value"></div></div>
     <details ${it.q?'open':''}><summary>문항 수 · 틀린 개수 (선택 — 정답률에 자동 반영)</summary><div class="grid g2"><div><label>푼 문항 수</label><input type="number" inputmode="numeric" value="${esc(it.q)}" oninput="U.f.items[${i}].q=this.value"></div><div><label>틀린 개수</label><input type="number" inputmode="numeric" value="${esc(it.wr)}" oninput="U.f.items[${i}].wr=this.value"></div></div>
     <label class="mt" style="margin-top:10px">틀린 문제 원인 (개수 · 선택)</label><div class="grid g4">${CAUSE.map((n,k)=>`<div><label><i class="lg" style="width:10px;background:${CAUSE_C[k]}"></i>${n}</label><input type="number" inputmode="numeric" value="${esc((it.c||[])[k])}" oninput="(U.f.items[${i}].c=U.f.items[${i}].c||['','','',''])[${k}]=this.value"></div>`).join('')}</div>
-    <p class="muted" style="margin:4px 0 0">계산 실수·문제 잘못 읽음 = 실수 · 풀다가 틀림·못 풂 = 실력 부족. 틀린 개수를 비워 두면 원인 합계로 채워져요.</p></details></div>`};
+    <p class="muted" style="margin:4px 0 0">계산 실수·문제 잘못 읽음 = 실수 · 풀다가 틀림·못 풂 = 실력 부족. 틀린 개수를 비워 두면 원인 합계로 채워져요.</p></details>`}</div>`};
   return `${formOpen?'':`<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn sm" onclick="U.logOpen=true;render()">+ 기록</button></div>`}
   ${formOpen?`<div class="card"><div class="row between"><h2 style="margin:0">${U.edit?'✏️ 기록 수정':'매일 학습기록'}</h2><button class="btn ghost sm" onclick="cancelEdit()">닫기</button></div><div class="mt"></div>
   <div class="grid g2"><div><label>날짜</label><input type="date" value="${f.date}" onchange="U.f.date=this.value;render()"></div>
@@ -322,18 +324,26 @@ function logMonthSum(y,m){const mp=`${y}-${pad(m)}`;const T=today();const n=dim(
   <div class="legend" style="justify-content:space-between;margin-bottom:50px"><span>공부한 날 <b style="color:var(--ink)">${st}일</b> · 안 한 날 <b style="color:var(--ink)">${Math.max(0,el-st)}일</b></span><span><i class="lg" style="background:#2f9e44"></i>목표 달성 <i class="lg" style="background:#eceef2;margin-left:6px"></i>안 함</span></div>`}
 function logMonth(n){const lm=U.lm||today().slice(0,7);let y=+lm.slice(0,4),m=+lm.slice(5,7)+n;if(m<1){m=12;y--}if(m>12){m=1;y++}U.lm=`${y}-${pad(m)}`;render()}
 function pick(i,k,v){if(k==='bookId'&&v==='@calc'){v=mkCalc()}const it=U.f.items[i];it[k]=v;const order=['bookId','unitId','stageId','subId'];for(let j=order.indexOf(k)+1;j<4;j++)it[order[j]]='';suggest(i);render()}
-function suggest(i){const it=U.f.items[i];if(!it)return;const b=findBook(it.bookId);if(!b)return;const a=an(b);
+function suggest(i){const it=U.f.items[i];if(!it||it.kind)return;const b=findBook(it.bookId);if(!b)return;const a=an(b);
   const taken=new Set();U.f.items.forEach((o,j)=>{if(j!==i&&o.bookId===it.bookId){const s=num(o.sp),e=num(o.ep);if(s!=null&&e!=null)for(let p=s;p<=e;p++)taken.add(p)}});
   const has=p=>a.cov.has(p)||taken.has(p);
   const node=findNode(it.bookId,it.unitId,it.stageId,it.subId)||a;
   if(node.r&&node!==a){let p=node.r[0];while(p<=node.r[1]&&has(p))p++;it.sp=p<=node.r[1]?p:node.r[0];it.ep=node.r[1]}
   else{const same=S.logs.filter(l=>l.bookId===b.id&&(!it.unitId||l.unitId===it.unitId));const mx=Math.max(0,...same.map(l=>num(l.ep)||0),...[...taken]);it.sp=mx?mx+1:(!it.unitId&&a.r?a.r[0]:'');it.ep=''}}
+function reviewH(it,i,b){const n=it.kind.slice(1);const u=b.units.find(x=>x.id===it.unitId);
+  return `<div class="mt"><label>단원 (오답 ${n}회 · 단원 전체)</label><select onchange="pick(${i},'unitId',this.value)">${'<option value="">단원 선택</option>'+b.units.map(o=>`<option value="${o.id}" ${o.id===it.unitId?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
+  ${u?`<div class="rwbox"><div class="rwh"><span>단계</span><span>처음 틀린 수</span><span>오답 ${n}회 또 틀린 개수</span></div>${u.stages.map(st=>{const w0=stageWrong(b,st,0),wp=n>1?stageWrong(b,st,n-1):null;return `<div class="rwr"><span>${esc(st.name)}</span><span class="muted">${w0??'-'}${wp!=null?` <small>(오답${n-1}회 ${wp})</small>`:''}</span><input type="number" inputmode="numeric" value="${esc((it.rw||{})[st.id]??'')}" oninput="(U.f.items[${i}].rw=U.f.items[${i}].rw||{})['${st.id}']=this.value" placeholder="0"></div>`}).join('')}</div>
+  <p class="muted" style="margin:6px 0 0">이번에 다시 풀어서 <b>또 틀린 개수</b>만 넣으면 돼요. 헷갈렸던 문제를 같이 풀었어도 틀린 개수만 세요. 정답률 탭에 자동 반영되고, 진행률에는 영향이 없어요.</p>`:''}`}
+function stageWrong(b,st,r){if(r===0){const v=num((st.w||[])[0]);if(v!=null)return v;const L=S.logs.filter(l=>l.bookId===b.id&&l.stageId===st.id&&!l.kind&&num(l.wr)!=null);return L.length?L.reduce((t,l)=>t+num(l.wr),0):null}
+  const v=num((st.w||[])[r]);if(v!=null)return v;const L=S.logs.filter(l=>l.bookId===b.id&&l.kind==='r'+r&&l.rw&&num(l.rw[st.id])!=null);return L.length?L.reduce((t,l)=>t+num(l.rw[st.id]),0):null}
+function setKind(i,k){const it=U.f.items[i];it.kind=k;it.stageId='';it.subId='';it.rw={};if(k){it.sp='';it.ep='';it.q='';it.wr='';it.c=['','','','']}else suggest(i);render()}
 function mkCalc(){const used=allKidBooks().map(b=>b.color);const b={id:uid(),kidId:S.cur,type:'etc',name:'연산',course:'',color:PALETTE.find(c=>!used.includes(c))||'#0b7285',rounds:2,startPage:'',endPage:'',planStart:'',planEnd:'',stageNames:[],units:[]};S.books.push(b);save();toast('‘연산’을 만들었어요');return b.id}
 function addItem(){const last=U.f.items[U.f.items.length-1];const it=newItem({bookId:last.bookId,unitId:last.unitId});U.f.items.push(it);suggest(U.f.items.length-1);render()}
 function rmItem(i){U.f.items.splice(i,1);if(!U.f.items.length)U.f.items.push(newItem());render()}
 function saveLog(){const f=U.f;if(!f.date)return toast('날짜를 선택해 주세요');
   const its=f.items.filter(it=>it.bookId);if(!its.length)return toast('문제집을 선택해 주세요');if(its.length<f.items.length)return toast('문제집을 고르지 않은 칸이 있어요');
-  for(const it of its){const cs=(it.c||[]).reduce((t,v)=>t+(num(v)||0),0);if(cs&&(it.wr===''||it.wr==null))it.wr=String(cs);else if(cs>(num(it.wr)||0))return toast('원인별 개수의 합이 틀린 개수보다 많아요')}
+  for(const it of its){if(it.kind&&!it.unitId)return toast('오답풀이는 단원을 골라 주세요')}
+  for(const it of its){if(it.kind)continue;const cs=(it.c||[]).reduce((t,v)=>t+(num(v)||0),0);if(cs&&(it.wr===''||it.wr==null))it.wr=String(cs);else if(cs>(num(it.wr)||0))return toast('원인별 개수의 합이 틀린 개수보다 많아요')}
   const books=[...new Set(its.map(it=>it.bookId))];const before={};books.forEach(id=>before[id]=doneSet(id));
   const recs=its.map(it=>{let sp=num(it.sp),ep=num(it.ep);if(sp!=null&&ep!=null&&ep<sp)[sp,ep]=[ep,sp];if(sp!=null&&ep==null)ep=sp;return {...it,sp:sp??'',ep:ep??'',date:f.date,memo:f.memo,kidId:S.cur,min:''}});
   const total=num(f.min)||0;const w=recs.map(r=>r.sp!==''?(r.ep-r.sp+1):1);const ws=w.reduce((a,b)=>a+b,0);let left=total;
@@ -342,7 +352,7 @@ function saveLog(){const f=U.f;if(!f.date)return toast('날짜를 선택해 주�
   save();AN.clear();const newly=[];books.forEach(id=>{const af=doneSet(id);af.forEach(x=>{if(!before[id].has(x))newly.push(x)})});
   toast(newly.length?`🎉 ${newly.slice(0,3).join(', ')} 학습완료!`:recs.length>1?`${recs.length}개 기록을 저장했어요`:'저장했어요');
   const last=recs[recs.length-1];U.edit=null;U.logOpen=false;U.f={...newForm(),date:f.date,items:[newItem({bookId:last.bookId,unitId:last.unitId,stageId:last.stageId,subId:last.subId})]};suggest(0);render()}
-function editLog(id){const l=S.logs.find(x=>x.id===id);if(!l)return;U.edit=id;U.f={date:l.date,min:l.min,memo:l.memo||'',items:[newItem({bookId:l.bookId,unitId:l.unitId,stageId:l.stageId,subId:l.subId,sp:l.sp,ep:l.ep,q:l.q,wr:l.wr,c:[...(l.c||['','','',''])]})]};U.tab='log';render();scrollTo(0,0)}
+function editLog(id){const l=S.logs.find(x=>x.id===id);if(!l)return;U.edit=id;U.f={date:l.date,min:l.min,memo:l.memo||'',items:[newItem({bookId:l.bookId,unitId:l.unitId,stageId:l.stageId,subId:l.subId,sp:l.sp,ep:l.ep,q:l.q,wr:l.wr,c:[...(l.c||['','','',''])],kind:l.kind||'',rw:{...(l.rw||{})}})]};U.tab='log';render();scrollTo(0,0)}
 function cancelEdit(){U.edit=null;U.logOpen=false;U.f=newForm();render()}
 function delLog(id){ask('이 기록을 삭제할까요?',()=>{S.logs=S.logs.filter(l=>l.id!==id);U.edit=null;U.logOpen=false;U.f=newForm();save();render();toast('삭제했어요')});}
 function startLog(){U.edit=null;U.logOpen=true;U.f=newForm();U.f.date=U.date;go('log')}
@@ -351,8 +361,8 @@ function startLog(){U.edit=null;U.logOpen=true;U.f=newForm();U.f.date=U.date;go(
 function label3(bookId,unitId,stageId){const b=findBook(bookId);if(!b)return '';const u=b.units.find(x=>x.id===unitId);const s=u&&u.stages.find(x=>x.id===stageId);return [bookLabel(b),u&&u.name,s&&s.name].filter(Boolean).join(' ')}
 function calBars(){const out=[];
   S.plans.filter(p=>p.kidId===S.cur).forEach(p=>{const b=findBook(p.bookId);if(!b||!p.s||!p.e)return;out.push({pid:p.id,s:p.s,e:p.e,plan:true,color:b.color,label:label3(p.bookId,p.unitId,p.stageId),key:[p.bookId,p.unitId||'',p.stageId||''].join('|')})});
-  const g={};kidLogs().forEach(l=>{const b=findBook(l.bookId);if(!b)return;const gk=l.bookId+'|'+(l.unitId||'');const k=gk+'|'+l.date;const x=g[k]||(g[k]={b,gk,ui:l.unitId||'',date:l.date,st:[]});if(l.stageId&&!x.st.includes(l.stageId))x.st.push(l.stageId)});
-  Object.values(g).forEach(x=>{const u=x.b.units.find(z=>z.id===x.ui);const names=x.st.map(si=>{const st=u&&u.stages.find(z=>z.id===si);const n=findNode(x.b.id,x.ui,si);return st?st.name+(n&&n.done&&n.doneDate===x.date?' ✓':''):''}).filter(Boolean);
+  const g={};kidLogs().forEach(l=>{const b=findBook(l.bookId);if(!b)return;const gk=l.bookId+'|'+(l.unitId||'');const k=gk+'|'+l.date;const x=g[k]||(g[k]={b,gk,ui:l.unitId||'',date:l.date,st:[],rk:[]});if(l.kind){if(!x.rk.includes(l.kind))x.rk.push(l.kind)}else if(l.stageId&&!x.st.includes(l.stageId))x.st.push(l.stageId)});
+  Object.values(g).forEach(x=>{const u=x.b.units.find(z=>z.id===x.ui);const names=x.st.map(si=>{const st=u&&u.stages.find(z=>z.id===si);const n=findNode(x.b.id,x.ui,si);return st?st.name+(n&&n.done&&n.doneDate===x.date?' ✓':''):''}).filter(Boolean).concat(x.rk.sort().map(k=>'오답'+k.slice(1)));
     out.push({s:x.date,e:x.date,plan:false,color:x.b.color,label:label3(x.b.id,x.ui,'')+' '+names.join('·'),slabel:names.join('·')||'학습',gkey:x.gk,glabel:label3(x.b.id,x.ui,''),key:x.gk+'|'+x.date})});
   return out.sort((a,b)=>a.key.localeCompare(b.key)||(b.plan-a.plan)||a.s.localeCompare(b.s))}
 function calCard(){const y=U.cy,m=U.cm;const first=new Date(y,m,1),last=new Date(y,m+1,0);const start=addDays(first,-((first.getDay()+6)%7)),end=addDays(last,6-((last.getDay()+6)%7));
@@ -531,14 +541,14 @@ function agg(list,R){const r=[],w=[];let N=0,W0=0,c=0;list.forEach(v=>{if(v.N&&v
 function vAcc(){const bs=kidBooks();if(!bs.length)return emptyBooks();
   if(!bs.find(b=>b.id===U.accBook))U.accBook=bs[0].id;const b=findBook(U.accBook);const R=Math.min(4,Math.max(1,+b.rounds||2));
   const L=S.logs.filter(l=>l.bookId===b.id);
-  const val=s=>{const lq=L.filter(l=>l.stageId===s.id&&num(l.q)!=null);const aq=lq.length?lq.reduce((t,l)=>t+num(l.q),0):null,aw=lq.length?lq.reduce((t,l)=>t+(num(l.wr)||0),0):null;
-    const w=[];for(let i=0;i<=R;i++)w[i]=num((s.w||[])[i]);if(w[0]==null)w[0]=aw;
+  const val=s=>{const lq=L.filter(l=>l.stageId===s.id&&!l.kind&&num(l.q)!=null);const aq=lq.length?lq.reduce((t,l)=>t+num(l.q),0):null,aw=lq.length?lq.reduce((t,l)=>t+(num(l.wr)||0),0):null;
+    const w=[],ar=[];for(let i=0;i<=R;i++){w[i]=num((s.w||[])[i]);if(i>0){const lr=L.filter(l=>l.kind==='r'+i&&l.rw&&num(l.rw[s.id])!=null);ar[i]=lr.length?lr.reduce((t,l)=>t+num(l.rw[s.id]),0):null;if(w[i]==null)w[i]=ar[i]}}if(w[0]==null)w[0]=aw;
     const lc=L.filter(l=>l.stageId===s.id&&l.c&&l.c.some(v=>num(v)!=null));const ac=[0,1,2,3].map(k=>lc.length?lc.reduce((t,l)=>t+(num(l.c[k])||0),0):null);
-    const c=[0,1,2,3].map(k=>num((s.c||[])[k])??ac[k]);return {N:num(s.total)??aq,w,aq,aw,c,ac}};
+    const c=[0,1,2,3].map(k=>num((s.c||[])[k])??ac[k]);return {N:num(s.total)??aq,w,aq,aw,c,ac,ar}};
   let rows='';const all=[];const byU=[];const byS={};
   b.units.forEach(u=>{const ul=[];u.stages.forEach((s,j)=>{const v=val(s);ul.push(v);all.push(v);(byS[(s.name||'').trim()]=byS[(s.name||'').trim()]||[]).push(v);const r=agg([v],R).r;const d={b:b.id,u:u.id,s:s.id};
     rows+=`<tr class="${s.name===hardStage(b)?'hardrow':''}">${j===0?`<td rowspan="${u.stages.length+1}" class="uh">${esc(u.name)}</td>`:''}<td>${esc(s.name)}</td><td>${inp(d,'total',s.total,`class="ni" type="number" inputmode="numeric" placeholder="${v.aq??''}"`)}</td>
-    ${Array.from({length:R+1},(_,i)=>`<td>${inp({...d,i},'w',(s.w||[])[i],`class="ni" type="number" inputmode="numeric" placeholder="${i===0&&v.aw!=null?v.aw:''}"`)}</td>${rcell(r[i])}`).join('')}
+    ${Array.from({length:R+1},(_,i)=>`<td>${inp({...d,i},'w',(s.w||[])[i],`class="ni" type="number" inputmode="numeric" placeholder="${i===0?(v.aw??''):(v.ar[i]??'')}"`)}</td>${rcell(r[i])}`).join('')}
     ${[0,1,2,3].map(k=>`<td class="czi">${inp({...d,i:k},'c',(s.c||[])[k],`class="ni" type="number" inputmode="numeric" placeholder="${v.ac[k]??''}"`)}</td>`).join('')}</tr>`});
     const ua=agg(ul,R);byU.push({u,a:ua});
     const uc=cAgg(ul);byU[byU.length-1].c=uc;
