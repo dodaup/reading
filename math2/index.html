@@ -224,7 +224,7 @@ function analyze(b){
     return info(u,'unitId',rng(u,st),st,LU)});
   const a=info(b,'bookId',rng(b,units),units,L);
   a.cov=cov;a.first=L[0]?L[0].date:'';a.last=L.length?L[L.length-1].date:'';
-  {const ds=[];let prog=false;const walk=n=>{if(n.done||n.pct>0||n.started)prog=true;(n.dates||[]).forEach(d=>ds.push(d));if(n.done&&n.doneDate)ds.push(n.doneDate);n.children.forEach(walk)};walk(a);ds.sort();a.prog=prog;a.f2=a.first||ds[0]||'';a.l2=a.last||ds[ds.length-1]||''}
+  {const ds=[],dset=new Set(L.map(l=>l.date));let prog=false;const walk=n=>{if(n.done||n.pct>0||n.started)prog=true;(n.dates||[]).forEach(d=>{ds.push(d);dset.add(d)});if(n.done&&n.doneDate)ds.push(n.doneDate);n.children.forEach(walk)};walk(a);ds.sort();a.prog=prog;a.f2=[a.first,ds[0]].filter(Boolean).sort()[0]||'';a.l2=[a.last,ds[ds.length-1]].filter(Boolean).sort().pop()||'';a.days2=dset.size}
   a.days=new Set(L.map(l=>l.date)).size;a.min=sumMin(L);
   return a}
 function findNode(bookId,unitId,stageId,subId){const b=findBook(bookId);if(!b)return null;let n=an(b);
@@ -274,9 +274,9 @@ function shiftDate(n){setDate(fmt(addDays(D(U.date),n)))}
 function setDate(ds){U.date=ds;U.cy=+ds.slice(0,4);U.cm=+ds.slice(5,7)-1;render()}
 function bookProgressList(seg,days,time,mv){const bs=kidBooks().filter(b=>!b.hideProg).map(b=>({b,a:an(b)}));if(!bs.length)return '<p class="muted">보여줄 문제집을 오른쪽 위 ‘선택’에서 골라 주세요.</p>';
   return '<div>'+bs.map(({b,a},bi)=>{const ud=a.children.filter(c=>c.done).length;
-  return `<div class="bp drow" data-id="${b.id}" onclick="openBook('${b.id}')"><div class="row between"><div><span class="dot" style="background:${b.color}"></span><b>${esc(b.name)}</b> ${b.course?`<span class="chip gray">${esc(b.course)}</span>`:''}${days?`<span class="muted" style="margin-left:4px">학습 ${a.days}일${a.first?` (${fdy(a.first)}~${a.done&&a.doneDate?fdy(a.doneDate):''})`:''}</span>`:''}${time?`<span class="muted" style="margin-left:4px">학습 ${fmtMin(a.min)}</span>`:''}</div><div class="row" style="gap:4px;flex-wrap:nowrap"><b style="color:${a.done?'var(--ok)':b.color}">${a.pct}%${a.done?' ✓':''}</b>${mv&&bs.length>1?`<span class="dh" onclick="event.stopPropagation()" onpointerdown="dragStart(event,'books')">☰</span>`:''}</div></div>
+  return `<div class="bp drow" data-id="${b.id}" onclick="openBook('${b.id}')"><div class="row between"><div><span class="dot" style="background:${b.color}"></span><b>${esc(b.name)}</b> ${b.course?`<span class="chip gray">${esc(b.course)}</span>`:''}${days?`<span class="muted" style="margin-left:4px">학습 ${a.days2}일${a.f2?` (${fdy(a.f2)}~${a.done&&a.doneDate?fdy(a.doneDate):''})`:''}</span>`:''}${time?`<span class="muted" style="margin-left:4px">학습 ${fmtMin(a.min)}</span>`:''}</div><div class="row" style="gap:4px;flex-wrap:nowrap"><b style="color:${a.done?'var(--ok)':b.color}">${a.pct}%${a.done?' ✓':''}</b>${mv&&bs.length>1?`<span class="dh" onclick="event.stopPropagation()" onpointerdown="dragStart(event,'books')">☰</span>`:''}</div></div>
   ${seg&&a.children.length?`<div class="segs">${a.children.map(u=>`<div class="seg1" title="${esc(u.item.name)} ${u.pct}%"><div class="sbar">${u.children.length?u.children.map(st=>`<div class="spart" style="flex:${st.r?st.r[1]-st.r[0]+1:1}" title="${esc(u.item.name+' '+st.item.name)} ${st.pct}%"><i style="width:${st.pct}%;background:${b.color}"></i></div>`).join(''):`<div class="spart" style="flex:1"><i style="width:${u.pct}%;background:${b.color}"></i></div>`}</div><div class="slab">${esc(u.item.name)}<br>${u.done?'<b style="color:var(--ok)">✓ 완료</b>':u.pct+'%'}</div></div>`).join('')}</div>`:`<div class="pbar"><i style="width:${a.pct}%;background:${b.color}"></i></div>`}
-  ${seg?'':`<div class="muted">단원 ${ud}/${a.children.length} 완료${a.r?` · p.${a.r[0]}~${a.r[1]}`:''} · 시작 ${a.first?md(a.first):'-'}${a.done&&a.doneDate?` · 완료 ${md(a.doneDate)}`:''} · 학습 ${a.days}일 · ${fmtMin(a.min)}</div>`}</div>`}).join('')+'</div>'}
+  ${seg?'':`<div class="muted">단원 ${ud}/${a.children.length} 완료${a.r?` · p.${a.r[0]}~${a.r[1]}`:''} · 시작 ${a.f2?md(a.f2):'-'}${a.done&&a.doneDate?` · 완료 ${md(a.doneDate)}`:''} · 학습 ${a.days2}일 · ${fmtMin(a.min)}</div>`}</div>`}).join('')+'</div>'}
 function openBook(id){U.book=id;U.tab='books';render();scrollTo(0,0)}
 
 /* ---------- 매일기록 ---------- */
@@ -458,7 +458,7 @@ function vBookDetail(b){const a=an(b);const ud=a.children.filter(c=>c.done).leng
   return `<div class="row" style="margin-bottom:10px"><button class="btn ghost sm" onclick="U.book=null;go('check')">← 진행</button></div>
   <div class="card" style="border-top:5px solid ${b.color}"><h2>${esc(bookLabel(b))}</h2>
   <div class="pbar"><i style="width:${a.pct}%;background:${b.color}"></i></div>
-  <div class="muted">진행률 <b style="color:var(--ink)">${a.pct}%</b> · 단원 ${ud}/${a.children.length} 완료${a.r?` · p.${a.r[0]}~${a.r[1]}`:''} · 시작 ${a.first||'-'} · 완료 ${a.done?a.doneDate||'✓':'-'} · 학습 ${a.days}일 · ${fmtMin(a.min)}</div>
+  <div class="muted">진행률 <b style="color:var(--ink)">${a.pct}%</b> · 단원 ${ud}/${a.children.length} 완료${a.r?` · p.${a.r[0]}~${a.r[1]}`:''} · 시작 ${a.f2||'-'} · 완료 ${a.done?a.doneDate||'✓':'-'} · 학습 ${a.days2}일 · ${fmtMin(a.min)}</div>
   <div class="grid g2 mt">
    <div><label>문제집 이름</label>${inp(B,'name',b.name)}</div>
    <div><label>과정 (로드맵 연결)</label>${inp(B,'course',b.course,'list="courses" placeholder="예: 초3-2"')}</div>
