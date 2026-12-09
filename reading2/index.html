@@ -435,7 +435,7 @@ function vShelf(){
   <select data-ch="shAr" style="width:auto;font-size:12px;padding:4px 8px"><option value="">AR 전체</option>${AR_BANDS.map((b,i)=>`<option value="${i}" ${sh.ar===String(i)?'selected':''}>AR ${b[1]>50?b[0]+'+':b[0]+'~'+b[1]}</option>`).join('')}</select>
   <select data-ch="shKind" style="width:auto;font-size:12px;padding:4px 8px"><option value="">종류 전체</option>${kinds.map(k=>`<option ${sh.kind===k?'selected':''}>${esc(k)}</option>`).join('')}</select>
   <select data-ch="shSeries" style="width:auto;max-width:150px;font-size:12px;padding:4px 8px"><option value="">시리즈 전체</option>${series.map(k=>`<option ${sh.series===k?'selected':''}>${esc(k)}</option>`).join('')}</select>
-  <button class="chip ${sh.unread?'on':''}" data-a="shToggle" data-id="unread"><i class="ti ti-zzz"></i>아무도 안 읽음</button>
+  <select data-ch="shUnread" style="width:auto;font-size:12px;padding:4px 8px;${sh.unread?'background:var(--accbg);color:var(--accfg);border-color:var(--acc)':''}"><option value="">읽음 상태 전체</option><option value="none" ${sh.unread==='none'?'selected':''}>아무도 안 읽은 책</option>${profs().map(p=>`<option value="${p.id}" ${sh.unread===p.id?'selected':''}>${esc(p.name)} · 안 읽은 책</option>`).join('')}</select>
   <button class="chip ${sh.missing?'on':''}" data-a="shToggle" data-id="missing"><i class="ti ti-alert-circle"></i>정보 빠진 책</button>
  </div>
  <div class="row" style="margin-top:8px"><select data-ch="shSort" style="width:auto;font-size:12px;padding:4px 8px">${[['created','추가한 순'],['callno','청구기호 (도서관 서가 순)'],['title','제목'],['author','작가'],['series','시리즈·권'],['ar','AR'],['read','읽은 횟수']].map(o=>`<option value="${o[0]}" ${sh.sort===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select><button class="chip" data-a="shDir"><i class="ti ti-sort-${sh.dir>0?'ascending':'descending'}"></i>${sh.dir>0?'오름차순':'내림차순'}</button><span class="sp"></span>
@@ -451,7 +451,9 @@ function shelfBooks(){
  if(sh.ar!==''){const[a,z]=AR_BANDS[+sh.ar];L=L.filter(b=>b.ar!==''&&+b.ar>=a&&+b.ar<z)}
  if(sh.kind)L=L.filter(b=>b.kind===sh.kind);
  if(sh.series)L=L.filter(b=>b.series===sh.series);
- if(sh.unread)L=L.filter(b=>!dm[b.id]&&!vals(S.entries).some(e=>e.itemId===b.id));
+ if(sh.unread===true)sh.unread='none';
+ if(sh.unread==='none')L=L.filter(b=>!dm[b.id]&&!vals(S.entries).some(e=>e.itemId===b.id));
+ else if(sh.unread){if(!prof(sh.unread))sh.unread='';else L=L.filter(b=>!(dm[b.id]&&dm[b.id].has(sh.unread)))}
  if(sh.missing)L=L.filter(b=>!b.pages||!b.kind||!b.area||((b.lang||'en')==='en'&&!b.ar));
  if(q)L=L.filter(b=>{const f={title:b.title,author:b.author,series:b.series}[sh.by];return (f!=null?String(f):[b.title,b.author,b.series,b.callno].join(' ')).toLowerCase().includes(q)});
  const rc=b=>vals(S.entries).filter(e=>e.itemId===b.id&&e.status==='done').length;
@@ -880,6 +882,7 @@ const CH={
  pG:t=>{const p=prof(t.dataset.id);p.grade=t.value===''?'':+t.value;if(!p.gradeYear)p.gradeYear=new Date().getFullYear();put('profiles',p);render()},rVP:t=>{R.newVid.platform=t.value},
  shFolderSel:t=>{const v=t.value;if(v==='__add'){render();addRec3()}else if(v==='__mng'){render();A.folders()}else{U.sh.folder=v;render()}},
  selAct:t=>{const v=t.value;t.value='';({loan:A.loanSel,ret:A.retSel,series:A.bulkSeries,move:A.bulkMove}[v]||(()=>{}))()},
+ shUnread:t=>{U.sh.unread=t.value;render()},
  shBy:t=>{U.sh.by=t.value;renderShelfList();saveU()},shLang:t=>{U.sh.lang=t.value;render()},shAr:t=>{U.sh.ar=t.value;render()},shKind:t=>{U.sh.kind=t.value;render()},shSeries:t=>{U.sh.series=t.value;render()},shSort:t=>{U.sh.sort=t.value;if(t.value==='callno'||t.value==='title'||t.value==='author'||t.value==='series')U.sh.dir=1;render()},
  ed:t=>{E[t.dataset.k]=t.value;if(['lang'].includes(t.dataset.k))renderSheet()},
  bsNum:t=>{BS.num=t.checked},mvF:t=>{MV.folder=t.value},
