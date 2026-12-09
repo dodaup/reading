@@ -363,8 +363,7 @@ function vToday(){
  const wrows=CK.map(k=>{const u=(P.goals[k]||{}).u||'min',goal=weekGoal(P,k),cur=days.reduce((s,d)=>s+valOf(P.id,d,k,u),0);return{k,u,goal,cur}});
  h+=`<div class="lab" style="margin-top:12px">활동별 이번 주 진행</div>`+wrows.map(({k,u,goal,cur})=>{const C=CATS[k];if(!goal)return `<div class="cbar"><span class="n">${C.s}</span><span class="sp mut">주간 목표 없음 · 이번 주 ${fu(cur,u)}</span></div>`;
   const r=Math.min(1,cur/goal),pct=Math.round(cur/goal*100),need=Math.max(0,goal-cur),per=Math.ceil(need/left);
-  return `<div style="margin-top:8px"><div class="cbar" style="margin-top:0"><span class="n">${C.s}</span><div class="bar" style="height:9px"><div style="width:${Math.round(r*100)}%;background:${C.c}"></div></div><span style="min-width:84px;text-align:right;font-size:12px;color:${need?'var(--t2)':C.fg};font-weight:${need?400:700}">${fmtN(cur)}/${fmtN(goal)}${UNITS[u]}</span></div>
-  <div style="margin-left:52px;font-size:12px;${need?'color:var(--t2)':'color:'+C.fg+';font-weight:600'}">${need?`<b style="color:#A32D2D">${fu(need,u)} 부족</b>`:'주간 목표 달성!'}</div></div>`}).join('');
+  return `<div style="margin-top:6px"><div class="cbar" style="margin-top:0"><span class="n">${C.s}</span><div class="bar" style="height:9px"><div style="width:${Math.round(r*100)}%;background:${C.c}"></div></div><span style="min-width:84px;text-align:right;font-size:12px;color:${need?'var(--t2)':C.fg};font-weight:${need?400:700}">${fmtN(cur)}/${fmtN(goal)}${UNITS[u]}</span></div>`}).join('');
  h+=`</div>`;
  h+=quick();
  const rd=vals(S.entries).filter(e=>e.pid===P.id&&e.status==='reading'&&item(e.itemId)).map(e=>({e,last:(e.logs||[]).reduce((m,l)=>l.date>m?l.date:m,'')})).sort((a,b)=>b.last.localeCompare(a.last)).slice(0,4);
