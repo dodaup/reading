@@ -142,7 +142,7 @@ th.hard{background:#ffe9a8;color:#7a5200}td.hard{background:#fff6d6}
 </head>
 <body>
 <header>
-  <div class="top"><h1>📐 수학 학습 관리</h1><div id="kids"></div></div>
+  <div class="top"><h1>📐 수학 학습 관리 <span id="sdot" class="dot" style="background:transparent;width:8px;height:8px;margin:0 0 0 2px"></span></h1><div id="kids"></div></div>
   <nav id="tabs"></nav>
 </header>
 <main id="view"></main>
@@ -173,8 +173,80 @@ function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.kids)r
   return {v:1,kids:[{id:'k1',name:'첫째',goal:60},{id:'k2',name:'둘째',goal:60}],cur:'k1',books:[],logs:[],plans:[],roadmap:[]}}
 function migrate(s){s.books=s.books||[];s.logs=s.logs||[];s.plans=s.plans||[];s.roadmap=s.roadmap||[];if(!s.kids.find(k=>k.id===s.cur))s.cur=s.kids[0].id;return s}
 let S=load();
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('저장하지 못했어요 (저장공간 확인)')}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('저장하지 못했어요 (저장공간 확인)')}schedDiff()}
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2200)}
+/* ================= 동기화 (Firebase) ================= */
+const FBV='10.12.2',CONF_KEY='rd2_fbconf',META_KEY=KEY+'_meta',Q_KEY=KEY+'_q',LSY_KEY=KEY+'_lastsync';
+const SC=['kids','books','logs','plans','roadmap'],ORDERED=['kids','books'];
+const FB={st:'off',msg:'',ready:false};
+let META={};try{META=JSON.parse(localStorage.getItem(META_KEY))||{}}catch(e){META={}}
+let SQ={};try{SQ=JSON.parse(localStorage.getItem(Q_KEY))||{}}catch(e){SQ={}}
+const saveMeta=()=>{try{localStorage.setItem(META_KEY,JSON.stringify(META))}catch(e){}};
+const saveSQ=()=>{try{localStorage.setItem(Q_KEY,JSON.stringify(SQ))}catch(e){}};
+function h32(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function shardOf(c,id){if(c==='books')return 'books_'+(h32(id)%4);if(c==='logs')return 'logs_'+(h32(id)%16);return 'meta'}
+function enq(c,id,o){const sh=shardOf(c,id);(SQ[sh]=SQ[sh]||{})[c+'~'+id]=o}
+let diffT=null;
+function schedDiff(){clearTimeout(diffT);diffT=setTimeout(runDiff,700)}
+function runDiff(){if(!FB.ready)return;const t=Date.now();let n=0;
+ for(const c of SC){const M=META[c]=META[c]||{},ord=ORDERED.includes(c),seen=new Set();
+  (S[c]||[]).forEach((o,i)=>{if(!o||!o.id)return;seen.add(o.id);const h=h32(JSON.stringify(o)),m=M[o.id];
+   if(!m||m.h!==h||(ord&&m.i!==i)){M[o.id]={h,i:ord?i:undefined,u:t};const x=JSON.parse(JSON.stringify(o));x._u=t;if(ord)x._i=i;enq(c,o.id,x);n++}});
+  for(const id in M)if(!seen.has(id)&&M[id].h!=='del'){M[id]={h:'del',u:t};enq(c,id,{id,_del:1,_u:t});n++}}
+ if(n){saveMeta();saveSQ();flushS()}}
+function applyRemote(items){let ch=false;const re={};
+ for(const[k,r]of items){const p=k.indexOf('~'),c=k.slice(0,p),id=k.slice(p+1);if(!SC.includes(c)||!r)continue;
+  const M=META[c]=META[c]||{},m=M[id];if(m&&(m.u||0)>=(r._u||0))continue;
+  const arr=S[c]=S[c]||[],at=arr.findIndex(o=>o&&o.id===id);
+  if(r._del){if(at>=0)arr.splice(at,1);M[id]={h:'del',u:r._u}}
+  else{const o=JSON.parse(JSON.stringify(r));delete o._i;delete o._u;if(at>=0)arr[at]=o;else arr.push(o);M[id]={h:h32(JSON.stringify(o)),i:r._i,u:r._u};if(ORDERED.includes(c))re[c]=1}
+  ch=true}
+ for(const c in re){const M=META[c];S[c].sort((a,b)=>(((M[a.id]||{}).i)??1e9)-(((M[b.id]||{}).i)??1e9));S[c].forEach((o,i)=>{if(M[o.id])M[o.id].i=i})}
+ return ch}
+function loadConf(){try{return JSON.parse(localStorage.getItem(CONF_KEY))}catch(e){return null}}
+function parseConf(t){const m=t.match(/\{[\s\S]*\}/);if(!m)throw new Error('중괄호 { } 부분을 찾지 못했어요');const s=m[0].replace(/\/\/.*$/gm,'').replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g,'$1"$2":').replace(/'/g,'"').replace(/,\s*}/g,'}');const o=JSON.parse(s);if(!o.apiKey||!o.projectId)throw new Error('apiKey와 projectId가 필요해요');return o}
+const SCOL={on:'#16a34a',syncing:'#d97706',error:'#dc2626',login:'#9ca3af',off:'transparent'};
+function setS(st,msg){FB.st=st;FB.msg=msg||'';const d=$('#sdot');if(d)d.style.background=SCOL[st];const e=$('#syncst');if(e)e.innerHTML=syncStatusH()}
+function syncStatusH(){return `<span class="dot" style="background:${SCOL[FB.st]==='transparent'?'#ccc':SCOL[FB.st]}"></span>${{on:'동기화 중 · 최신 상태',syncing:'동기화하는 중…',error:'문제가 생겼어요',login:'로그인이 필요해요',off:'연결 안 됨'}[FB.st]}${FB.user?` <span class="muted">(${esc(FB.user.email)} · 대기 ${Object.values(SQ).reduce((s,x)=>s+Object.keys(x).length,0)}건)</span>`:''}${FB.msg?`<div style="color:var(--bad);font-size:13px">${esc(FB.msg)}</div>`:''}`}
+async function fbStart(){const conf=loadConf();if(!conf){setS('off');return}
+ try{setS('syncing');const base=`https://www.gstatic.com/firebasejs/${FBV}/`;
+  const[A,Au,F]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
+  Object.assign(FB,{A,Au,F});FB.app=A.getApps().length?A.getApp():A.initializeApp(conf);FB.auth=Au.getAuth(FB.app);FB.db=F.getFirestore(FB.app);
+  Au.onAuthStateChanged(FB.auth,u=>{FB.user=u;if(u)sListen();else{if(FB.unsub){FB.unsub();FB.unsub=null}FB.ready=false;setS('login')}if(U.tab==='set')keepRender()});
+ }catch(e){console.error(e);setS('error','Firebase를 불러오지 못했어요')}}
+function sListen(){if(FB.unsub)FB.unsub();FB.ready=false;setS('syncing');const F=FB.F;
+ const last=+localStorage.getItem(LSY_KEY)||0,first=!last;let init=true;
+ const q=F.query(F.collection(FB.db,'fam','math','d'),F.where('u','>',Math.max(0,last-600000)));
+ FB.unsub=F.onSnapshot(q,snap=>{if(snap.metadata.fromCache)return;let mx=+localStorage.getItem(LSY_KEY)||0;const items=[];
+  snap.docChanges().forEach(ch=>{const d=ch.doc.data();if((d.u||0)>mx)mx=d.u;for(const k in d.it||{})items.push([k,d.it[k]])});
+  if(init&&first){const pristine=!S.books.length&&!S.logs.length&&!S.plans.length&&!S.roadmap.length;if(pristine&&items.some(([k,r])=>k.startsWith('kids~')&&!r._del)){for(const c of SC)S[c]=[];META={}}}
+  const changed=applyRemote(items);
+  if(!S.kids.length)S.kids=[{id:'k1',name:'첫째',goal:60}];
+  if(init){init=false;FB.ready=true}
+  localStorage.setItem(LSY_KEY,mx);saveMeta();
+  if(changed){S=migrate(S);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}keepRender()}
+  runDiff();setS(Object.keys(SQ).length?'syncing':'on');flushS();
+ },err=>{console.error(err);setS('error',err.code==='permission-denied'?'권한이 없어요. 보안 규칙의 UID를 확인해 주세요.':(err.message||err.code))})}
+let flS=false;
+async function flushS(){if(flS||!FB.user||!navigator.onLine||!Object.keys(SQ).length)return;flS=true;let fail=false;
+ try{for(const sh of Object.keys(SQ)){const it=SQ[sh];if(!it)continue;const ref=FB.F.doc(FB.db,'fam','math','d',sh);const args=[];
+   for(const k in it)args.push(new FB.F.FieldPath('it',k),it[k]);args.push('u',Date.now());
+   try{await FB.F.updateDoc(ref,...args)}catch(e){if(e.code==='not-found')await FB.F.setDoc(ref,{it,u:Date.now()},{merge:true});else throw e}
+   for(const k in it)if(SQ[sh]&&SQ[sh][k]===it[k])delete SQ[sh][k];if(SQ[sh]&&!Object.keys(SQ[sh]).length)delete SQ[sh];saveSQ()}
+  setS('on')}catch(e){console.error(e);fail=true;setS('error',e.code==='permission-denied'?'권한이 없어요. 보안 규칙의 UID를 확인해 주세요.':(e.message||e.code))}
+ flS=false;if(Object.keys(SQ).length&&FB.user)setTimeout(flushS,fail?15000:500)}
+addEventListener('online',()=>flushS());
+function syncCard(){const conf=loadConf();
+ return `<div class="card"><h2>PC·휴대폰 동기화 (Firebase)</h2><div id="syncst">${syncStatusH()}</div>
+ ${!conf?`<p class="muted">독서 앱과 같은 firebaseConfig를 붙여넣어 주세요. 같은 주소(github.io)에서 독서 앱을 이미 연결했다면 이 칸이 없이 자동으로 연결돼요.</p><textarea id="sync_conf" rows="6" style="font-family:monospace;font-size:13px" placeholder="const firebaseConfig = { apiKey: ... }"></textarea><button class="btn full mt" onclick="sConfSave()">연결 설정 저장</button>`
+ :FB.user?`<div class="row mt"><button class="btn ghost sm" onclick="sSyncNow()">지금 동기화</button><button class="btn ghost sm" onclick="sLogout()">로그아웃</button><button class="btn red sm" onclick="sConfReset()">연결 설정 지우기</button></div>`
+ :`<div class="grid g2 mt"><div><label>가족 계정 이메일</label><input id="sync_em" type="email" autocomplete="username"></div><div><label>비밀번호</label><input id="sync_pw" type="password" autocomplete="current-password"></div></div><div class="row mt"><button class="btn" onclick="sLogin()" ${FB.auth?'':'disabled'}>로그인</button><button class="btn red sm" onclick="sConfReset()">연결 설정 지우기</button></div>`}
+ <p class="muted" style="margin:8px 0 0">독서 앱과 같은 가족 계정을 써요. 데이터는 수학 앱 전용 위치에 따로 저장돼요.</p></div>`}
+function sConfSave(){try{const c=parseConf($('#sync_conf').value);localStorage.setItem(CONF_KEY,JSON.stringify(c));fbStart().then(()=>render());toast('연결 설정을 저장했어요. 로그인해 주세요.')}catch(e){toast('설정을 읽지 못했어요: '+e.message)}}
+async function sLogin(){try{await FB.Au.signInWithEmailAndPassword(FB.auth,$('#sync_em').value.trim(),$('#sync_pw').value);toast('로그인했어요. 동기화를 시작해요.')}catch(e){toast(/invalid|wrong|user-not-found/.test(e.code||'')?'이메일이나 비밀번호가 맞지 않아요':'로그인 실패: '+(e.code||e.message))}}
+function sLogout(){ask('로그아웃할까요? 이 기기의 데이터는 그대로 남아요.',async()=>{await FB.Au.signOut(FB.auth);render()})}
+function sSyncNow(){localStorage.setItem(LSY_KEY,String(Math.max(0,(+localStorage.getItem(LSY_KEY)||0)-864e5)));if(FB.user)sListen();toast('동기화를 다시 시작했어요')}
+function sConfReset(){ask('이 기기의 연결 설정을 지울까요? 데이터는 지워지지 않아요. 같은 주소의 독서 앱 연결도 함께 지워져요.',()=>{if(FB.unsub){FB.unsub();FB.unsub=null}if(FB.auth)FB.Au.signOut(FB.auth).catch(()=>{});localStorage.removeItem(CONF_KEY);localStorage.removeItem(LSY_KEY);FB.user=null;FB.ready=false;setS('off');render()})}
 
 const now=new Date();
 const U={tab:'home',date:today(),cy:now.getFullYear(),cm:now.getMonth(),calSel:today(),calShow:'all',book:null,accBook:null,sy:now.getFullYear(),sm:now.getMonth()+1,edit:null,f:null,pf:{bookId:'',unitId:'',stageId:'',s:today(),e:today(),n:7}};
@@ -710,7 +782,7 @@ function addR(){const c=$('#nr_c').value.trim();if(!c)return toast('과정을 �
 function fillCourses(){let n=0;Object.entries(COURSES).forEach(([lv,cs])=>{cs.forEach(c=>{if(!S.roadmap.find(r=>r.kidId===S.cur&&r.course===c)){S.roadmap.push({id:uid(),kidId:S.cur,level:lv,course:c,bookId:'',title:'',ps:'',pe:''});n++}})});save();render();toast(`${n}개 과정을 추가했어요`)}
 
 /* ---------- 설정 ---------- */
-function vSet(){return `<div class="card"><h2>아이 설정</h2>${S.kids.map((k,i)=>`<div class="grid g2" style="grid-template-columns:auto auto minmax(0,1fr) auto auto auto;gap:6px;align-items:end;margin-bottom:8px"><div style="display:flex;flex-direction:column;gap:2px"><button class="mv" onclick="moveKid('${k.id}',-1)" ${i===0?'disabled':''}>▲</button><button class="mv" onclick="moveKid('${k.id}',1)" ${i===S.kids.length-1?'disabled':''}>▼</button></div><div><label>색깔</label><input type="color" value="${kidColor(k,i)}" onchange="setK('${k.id}','color',this.value)" style="width:46px"></div><div><label>이름</label><input value="${esc(k.name)}" onchange="setK('${k.id}','name',this.value)"></div><div><label>학년</label><select style="width:auto;padding:8px 4px" onchange="setGrade('${k.id}',this.value)"><option value="">-</option>${GRADES.map(g=>`<option ${kidGradeAt(k,new Date().getFullYear())===g?'selected':''}>${g}</option>`).join('')}</select></div><div><label>목표(m)</label><input type="number" inputmode="numeric" style="width:58px;padding:8px 4px;text-align:center" value="${k.goal||''}" onchange="setK('${k.id}','goal',+this.value)"></div><button class="btn red sm" onclick="delKid('${k.id}')">삭제</button></div>`).join('')}
+function vSet(){return syncCard()+`<div class="card"><h2>아이 설정</h2>${S.kids.map((k,i)=>`<div class="grid g2" style="grid-template-columns:auto auto minmax(0,1fr) auto auto auto;gap:6px;align-items:end;margin-bottom:8px"><div style="display:flex;flex-direction:column;gap:2px"><button class="mv" onclick="moveKid('${k.id}',-1)" ${i===0?'disabled':''}>▲</button><button class="mv" onclick="moveKid('${k.id}',1)" ${i===S.kids.length-1?'disabled':''}>▼</button></div><div><label>색깔</label><input type="color" value="${kidColor(k,i)}" onchange="setK('${k.id}','color',this.value)" style="width:46px"></div><div><label>이름</label><input value="${esc(k.name)}" onchange="setK('${k.id}','name',this.value)"></div><div><label>학년</label><select style="width:auto;padding:8px 4px" onchange="setGrade('${k.id}',this.value)"><option value="">-</option>${GRADES.map(g=>`<option ${kidGradeAt(k,new Date().getFullYear())===g?'selected':''}>${g}</option>`).join('')}</select></div><div><label>목표(m)</label><input type="number" inputmode="numeric" style="width:58px;padding:8px 4px;text-align:center" value="${k.goal||''}" onchange="setK('${k.id}','goal',+this.value)"></div><button class="btn red sm" onclick="delKid('${k.id}')">삭제</button></div>`).join('')}
   <button class="btn ghost sm" onclick="addKid()">+ 아이 추가</button></div>
   <div class="card"><h2>백업 · 옮기기</h2><p class="muted">데이터는 이 기기의 브라우저에만 저장돼요. 아이폰 ↔ PC로 옮기거나 혹시 모를 상황에 대비해 가끔 백업 파일을 저장해 두세요.</p>
   <div class="row"><button class="btn" onclick="exportData()">백업 파일 저장</button><label class="btn ghost" style="margin:0;color:var(--pri);font-size:15px">백업 불러오기<input type="file" accept=".json,application/json" style="display:none" onchange="importData(this)"></label></div></div>
@@ -728,9 +800,10 @@ function delKid(id){if(S.kids.length<=1)return toast('최소 한 명은 있어�
   const bids=S.books.filter(b=>b.kidId===id).map(b=>b.id);S.kids=S.kids.filter(x=>x.id!==id);S.books=S.books.filter(b=>b.kidId!==id);S.logs=S.logs.filter(l=>l.kidId!==id&&!bids.includes(l.bookId));S.plans=S.plans.filter(p=>p.kidId!==id);S.roadmap=S.roadmap.filter(r=>r.kidId!==id);if(S.cur===id)S.cur=S.kids[0].id;save();render()});}
 function exportData(){const blob=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`수학학습_백업_${today().replace(/-/g,'')}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 function importData(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.kids||!d.books)throw 0;ask('지금 데이터를 백업 파일 내용으로 바꿀까요?',()=>{S=migrate(d);save();render();toast('불러왔어요')});}catch(e){toast('백업 파일을 읽을 수 없어요')}el.value=''};r.readAsText(f)}
-function resetAll(){ask('정말 모든 데이터를 지울까요? 되돌릴 수 없어요.',()=>{localStorage.removeItem(KEY);S=load();U.book=null;save();render()});}
+function resetAll(){ask(FB.user?'정말 모든 데이터를 지울까요? 동기화 중이라 다른 기기와 Firebase의 데이터도 함께 지워져요. 되돌릴 수 없어요.':'정말 모든 데이터를 지울까요? 되돌릴 수 없어요.',()=>{localStorage.removeItem(KEY);S=load();U.book=null;save();render()});}
 
 render();
+fbStart();
 </script>
 </body>
 </html>
