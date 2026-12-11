@@ -286,7 +286,7 @@ function stageMan(st,k){return !k?num((st.w||[])[0]):k==='r0'?num(st.wd):num((st
 function stageAuto(b,u,st,k){if(!k){const L=S.logs.filter(l=>l.bookId===b.id&&l.stageId===st.id&&!l.kind&&num(l.wr)!=null);return L.length?L.reduce((t,l)=>t+num(l.wr),0):null}
   const L=S.logs.filter(l=>l.bookId===b.id&&l.unitId===u.id&&l.kind===k);return L.length?L.reduce((t,l)=>t+(num((l.rw||{})[st.id])||0),0):null}
 function stageWrong(b,u,st,k){const m=stageMan(st,k);return m!=null?m:stageAuto(b,u,st,k)}
-U.f=newForm();U.nf={b:'',u:'',st:'open',c:''};U.nsel=new Set();U.npo={per:2,sol:''};U.pn=null;U.pnOpen=false;
+U.f=newForm();U.nf={b:'',u:'',st:'open',c:'',n:'',so:''};U.nsel=new Set();U.npo={per:2,sol:''};U.pn=null;U.pnOpen=false;
 
 const bookLabel=b=>{const c=(b.course||'').trim();return c&&!(b.name||'').includes(c.replace(/^[초중고]/,''))?`${b.name} (${c})`:b.name};
 const kid=()=>S.kids.find(k=>k.id===S.cur)||S.kids[0];
@@ -774,9 +774,9 @@ function unitReview(b,u){const ks=KEYS(b),sts=uStages(u);const dates=ks.map(k=>k
   return {ks,cols,dates,li,total,remain,status,next,due}}
 function ddChip(due){if(!due)return '<span class="chip gray">날짜 없음</span>';const d=diff(today(),due);return d<0?`<span class="chip bad">${-d}일 지남</span>`:d===0?'<span class="chip warn">오늘</span>':`<span class="chip gray">D-${d}</span>`}
 function reviewCard(){const lim=fmt(addDays(D(today()),7));const all=[];kidBooks().forEach(b=>(b.units||[]).forEach(u=>{const r=unitReview(b,u);if(r.status!=='none')all.push({b,u,r})}));
-  const np=S.probs.filter(p=>p.kidId===S.cur&&!p.solved).length;if(!all.length&&!np)return '';
+  const NP=S.probs.filter(p=>p.kidId===S.cur&&!p.solved),np=NP.length,nd=NP.filter(p=>pst(p).next<=today()).length;if(!all.length&&!np)return '';
   const due=all.filter(x=>x.r.status==='due'&&x.r.due&&x.r.due<=lim).sort((a,c)=>a.r.due.localeCompare(c.r.due));const grad=all.filter(x=>x.r.status==='grad').length;
-  return `<div class="card"><div class="row between"><h2 style="margin:0">오답 복습 일정</h2><span class="muted">졸업 <b style="color:var(--ok)">${grad}</b>/${all.length} 단원${np?` · <a class="tlk" onclick="go('note')">오답노트 ${np}문제</a>`:''}</span></div>
+  return `<div class="card"><div class="row between"><h2 style="margin:0">오답 복습 일정</h2><span class="muted">졸업 <b style="color:var(--ok)">${grad}</b>/${all.length} 단원${np?` · <a class="tlk" onclick="U.nf.st='${nd?'today':'open'}';go('note')">오답노트 ${np}문제${nd?` (오늘 ${nd})`:''}</a>`:''}</span></div>
   ${due.length?due.map(({b,u,r})=>`<div class="logrow"><span class="dot" style="background:${b.color}"></span><div class="lr-main"><b>${esc(bookLabel(b))}</b> <span class="muted">${esc(u.name)}</span><div class="muted"><span class="chip rk">${KN(r.next)}</span>${ddChip(r.due)} ${md(r.due)} · 남은 오답 <b style="color:var(--bad)">${r.remain}개</b> · 누적 ${r.total}개</div></div><button class="btn ghost xs" onclick="reviewLog('${b.id}','${u.id}','${r.next}')">기록</button></div>`).join(''):'<p class="muted" style="margin:8px 0 0">7일 안에 복습할 단원이 없어요.</p>'}</div>`}
 function reviewLog(bid,uId,k){U.edit=null;U.logOpen=true;U.f=newForm();U.f.date=today();U.f.items=[newItem({bookId:bid,unitId:uId,kind:k,rw:{}})];go('log')}
 function reviewAccCard(b){const ks=KEYS(b);const rows=b.units.map((u,i)=>({u,i,r:unitReview(b,u)})).filter(x=>x.r.status!=='none');
@@ -823,7 +823,16 @@ function compress(file,max=1400,q=.72){return new Promise((res,rej)=>{const url=
   im.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('사진을 읽지 못했어요'))};im.src=url})}
 
 /* ---------- 오답노트 ---------- */
-function newNote(o={}){return {bookId:'',unitId:'',stageId:'',no:'',cause:'',memo:'',q:'',a:'',qId:'',aId:'',qRm:false,aRm:false,edit:null,...o}}
+/* 문제별 틀린 횟수: c0 = 처음 틀림 + 당일 결과(맞힘 1 · 또 틀림 2), h = 오답 회차 기록 [{d, r:'o'|'x'}] */
+const CNT_C=c=>c>=3?['#ffe3e3','#c92a2a']:c===2?['#ffe8cc','#d9480f']:['#fff3bf','#8a6d00'];
+function pst(p){const h=p.h||[];const c=(+p.c0||1)+h.filter(x=>x.r==='x').length;let s=0;for(let i=h.length-1;i>=0&&h[i].r==='o';i--)s++;const need=c>=2?2:1;
+  const kd=S.kids.find(k=>k.id===p.kidId)||{};const last=h.length?h[h.length-1].d:p.date;const next=fmt(addDays(D(last||today()),h.length?(+kd.iv2||30):(+kd.iv1||7)));
+  return {c,s,need,auto:h.length>0&&s>=need,weak:c>=3,next}}
+function cntChip(c){const [bg,fg]=CNT_C(c);return `<span class="chip" style="background:${bg};color:${fg};font-weight:800">${c>=3?'🔴':c===2?'🟠':'🟡'} 틀림 ${c}회</span>`}
+function attempt(id,r){const p=S.probs.find(x=>x.id===id);if(!p)return;p.h=[...(p.h||[]),{d:today(),r}];const st=pst(p);p.solved=st.auto;p.sdate=st.auto?today():'';save();const y=scrollY;render();scrollTo(0,y);
+  toast(r==='x'?`틀림 ${st.c}회가 됐어요${st.weak?' · 약점 문제예요. 한 달 뒤쯤 다시 풀어요':''}`:st.auto?(st.weak?'🎉 해결! (약점 문제 표시는 남아요)':'🎉 해결! 잘했어요'):`맞힘 ${st.s}/${st.need} · 다음 회차에 한 번 더 맞히면 해결`)}
+function undoAtt(id){const p=S.probs.find(x=>x.id===id);if(!p||!(p.h||[]).length)return;p.h=p.h.slice(0,-1);const st=pst(p);p.solved=st.auto;p.sdate=st.auto?p.h[p.h.length-1].d:'';save();const y=scrollY;render();scrollTo(0,y);toast('마지막 기록을 되돌렸어요')}
+function newNote(o={}){return {c0:1,quick:true,bookId:'',unitId:'',stageId:'',no:'',cause:'',memo:'',q:'',a:'',qId:'',aId:'',qRm:false,aRm:false,edit:null,...o}}
 function noteForm(){const f=U.pn;if(!U.pnOpen||!f)return '';const bs=kidBooks();const b=findBook(f.bookId);const u=b&&b.units.find(x=>x.id===f.unitId);
   const opt=(arr,sel,ph)=>`<option value="">${ph}</option>`+arr.map(o=>`<option value="${o.id}" ${o.id===sel?'selected':''}>${esc(o.name)}</option>`).join('');
   const ph=k=>{const cur=f[k]?`<img class="pv" src="${f[k]}" alt="">`:(f[k+'Id']&&!f[k+'Rm'])?`<img class="pv" data-img="${f[k+'Id']}" alt="">`:'';
@@ -833,8 +842,10 @@ function noteForm(){const f=U.pn;if(!U.pnOpen||!f)return '';const bs=kidBooks();
   <div><label>단원</label><select onchange="U.pn.unitId=this.value;U.pn.stageId='';render()" ${b?'':'disabled'}>${opt(b?b.units:[],f.unitId,'단원')}</select></div>
   <div><label>단계 (선택)</label><select onchange="U.pn.stageId=this.value" ${u?'':'disabled'}>${opt(u?uStages(u).map(s=>({id:s.id,name:stName(u,s)})):[],f.stageId,'단계')}</select></div>
   <div><label>문제 번호</label><input value="${esc(f.no)}" oninput="U.pn.no=this.value" placeholder="예: 52쪽 7번"></div>
-  <div><label>틀린 원인</label><select onchange="U.pn.cause=this.value"><option value="">선택</option>${CAUSE.map((n,k)=>`<option value="${k}" ${f.cause!==''&&String(f.cause)===String(k)?'selected':''}>${n}</option>`).join('')}</select></div>
+  <div><label>틀린 원인</label><select onchange="U.pn.cause=this.value;render()"><option value="">선택</option>${CAUSE.map((n,k)=>`<option value="${k}" ${f.cause!==''&&String(f.cause)===String(k)?'selected':''}>${n}</option>`).join('')}</select></div>
   <div><label>메모</label><input value="${esc(f.memo)}" oninput="U.pn.memo=this.value" placeholder="예: 분수 크기 비교에서 막힘"></div></div>
+  <div class="mt"><label>당일 다시 풀기 결과 (해답 없이)</label><div class="seg"><button class="${+f.c0===2?'':'on'}" onclick="U.pn.c0=1;render()">맞힘 → 🟡 1회</button><button class="${+f.c0===2?'on':''}" onclick="U.pn.c0=2;render()">또 틀림 → 🟠 2회</button></div></div>
+  ${!f.edit&&+f.c0!==2&&(f.cause==='0'||f.cause==='1')?`<label class="row" style="margin-top:8px;color:var(--ink);font-size:14px;gap:6px;flex-wrap:nowrap"><input type="checkbox" class="nck" style="margin:0" ${f.quick?'checked':''} onchange="U.pn.quick=this.checked">실수(계산·읽기)라서 당일에 맞혔으니 바로 해결로 보관</label>`:''}
   <div class="grid g2 mt">${ph('q')}${ph('a')}</div>
   <p class="muted" style="margin:6px 0 0">문제 부분만 화면에 꽉 차게 찍어 주세요. 사진은 휴대폰 안에서 작게 줄여서 저장돼요.</p>
   <button class="btn full mt" onclick="saveNote()">${f.edit?'수정 저장':'저장'}</button></div>`}
@@ -842,29 +853,38 @@ async function nPhoto(el,k){const file=el.files&&el.files[0];el.value='';if(!fil
 async function saveNote(){const f=U.pn;if(!f||!f.bookId)return toast('문제집을 골라 주세요');if(!String(f.no).trim()&&!f.q&&!(f.qId&&!f.qRm))return toast('문제 번호나 사진을 넣어 주세요');
   let p=f.edit&&S.probs.find(x=>x.id===f.edit);const isNew=!p;if(!p)p={id:uid(),kidId:S.cur,date:today(),solved:false,sdate:'',q:'',a:''};
   for(const k of ['q','a']){if(f[k]){const id=uid();if(!await iput(id,f[k]))return toast('사진을 저장하지 못했어요 (기기 저장공간 확인)');IQ[id]='put';if(p[k])await rmImg(p[k]);p[k]=id}else if(f[k+'Rm']&&p[k]){await rmImg(p[k]);p[k]=''}}
-  Object.assign(p,{bookId:f.bookId,unitId:f.unitId,stageId:f.stageId,no:String(f.no).trim(),cause:f.cause,memo:String(f.memo).trim()});if(isNew)S.probs.push(p);
+  Object.assign(p,{c0:+f.c0===2?2:1,bookId:f.bookId,unitId:f.unitId,stageId:f.stageId,no:String(f.no).trim(),cause:f.cause,memo:String(f.memo).trim()});if(isNew){if(f.quick&&p.c0===1&&(f.cause==='0'||f.cause==='1')){p.solved=true;p.sdate=today()}S.probs.push(p)}else if((p.h||[]).length){const t=pst(p);p.solved=t.auto;p.sdate=t.auto?p.h[p.h.length-1].d:''}
   saveIQ();save();flushImg();
   if(f.edit){U.pnOpen=false;U.pn=null}else U.pn=newNote({bookId:f.bookId,unitId:f.unitId,stageId:f.stageId});
   toast(f.edit?'수정했어요':'보관했어요. 다음 문제를 이어서 넣을 수 있어요');render()}
 function vNote(){const bs=kidBooks();if(!bs.length)return emptyBooks();const nf=U.nf;if(nf.b&&!bs.find(x=>x.id===nf.b)){nf.b='';nf.u=''}
   const P=S.probs.filter(p=>p.kidId===S.cur);const fb=findBook(nf.b);
   const bi=id=>bs.findIndex(x=>x.id===id),ui=p=>{const b=findBook(p.bookId);return b?b.units.findIndex(x=>x.id===p.unitId):0};
-  const list=P.filter(p=>(!nf.b||p.bookId===nf.b)&&(!nf.u||p.unitId===nf.u)&&(nf.st==='all'||(nf.st==='open')===!p.solved)&&(nf.c===''||String(p.cause)===nf.c)).sort((a,c)=>bi(a.bookId)-bi(c.bookId)||ui(a)-ui(c)||(num(a.no)||0)-(num(c.no)||0)||a.date.localeCompare(c.date));
+  const T=today(),ps=new Map(P.map(p=>[p.id,pst(p)]));
+  const stOK=p=>{const t=ps.get(p.id);return nf.st==='all'||(nf.st==='done'?!!p.solved:nf.st==='weak'?t.weak:!p.solved&&(nf.st!=='today'||t.next<=T))};
+  const nOK=p=>{const c=ps.get(p.id).c;return !nf.n||(nf.n==='3'?c>=3:c===+nf.n)};
+  const list=P.filter(p=>(!nf.b||p.bookId===nf.b)&&(!nf.u||p.unitId===nf.u)&&stOK(p)&&nOK(p)&&(nf.c===''||String(p.cause)===nf.c)).sort((a,c)=>(nf.so==='cnt'?ps.get(c.id).c-ps.get(a.id).c:0)||(nf.so==='next'?ps.get(a.id).next.localeCompare(ps.get(c.id).next):0)||bi(a.bookId)-bi(c.bookId)||ui(a)-ui(c)||(num(a.no)||0)-(num(c.no)||0)||a.date.localeCompare(c.date));
   U.nlist=list.map(p=>p.id);const ns=list.filter(p=>U.nsel.has(p.id)).length;
   const opt=(arr,sel,ph)=>`<option value="">${ph}</option>`+arr.map(o=>`<option value="${o.id}" ${o.id===sel?'selected':''}>${esc(o.name)}</option>`).join('');
-  const item=p=>{const b=findBook(p.bookId);const u=b&&b.units.find(x=>x.id===p.unitId);const s=u&&uStages(u).find(x=>x.id===p.stageId);const hc=p.cause!==''&&p.cause!=null&&CAUSE[+p.cause];
-    return `<div class="nitem ${p.solved?'done':''}"><input type="checkbox" class="nck" ${U.nsel.has(p.id)?'checked':''} onchange="nSel('${p.id}',this.checked)"><div class="nimgs">${p.q?`<img data-img="${p.q}" onclick="zoomImg('${p.q}')" alt="">`:'<div class="noimg">사진 없음</div>'}${p.a?`<img class="sol" data-img="${p.a}" onclick="zoomImg('${p.a}')" alt="">`:''}</div>
+  const item=p=>{const b=findBook(p.bookId);const u=b&&b.units.find(x=>x.id===p.unitId);const s=u&&uStages(u).find(x=>x.id===p.stageId);const hc=p.cause!==''&&p.cause!=null&&CAUSE[+p.cause];const t=ps.get(p.id);
+    const hist=[`당일 ${(+p.c0||1)>=2?'✗':'○'}`,...(p.h||[]).map(x=>`${md(x.d)} ${x.r==='o'?'○':'✗'}`)].join(' → ');
+    return `<div class="nitem ${p.solved?'done':''}" style="border-left:4px solid ${CNT_C(t.c)[1]};padding-left:8px"><input type="checkbox" class="nck" ${U.nsel.has(p.id)?'checked':''} onchange="nSel('${p.id}',this.checked)"><div class="nimgs">${p.q?`<img data-img="${p.q}" onclick="zoomImg('${p.q}')" alt="">`:'<div class="noimg">사진 없음</div>'}${p.a?`<img class="sol" data-img="${p.a}" onclick="zoomImg('${p.a}')" alt="">`:''}</div>
     <div class="lr-main"><div><span class="dot" style="background:${b?b.color:'#bbb'}"></span><b>${esc(b?b.name:'삭제된 문제집')}</b> <span class="muted">${[u&&u.name,s&&stName(u,s)].filter(Boolean).map(esc).join(' · ')}</span></div>
-    <div style="margin-top:2px">${p.no?`<b>${esc(p.no)}</b> `:''}${hc?`<span class="chip" style="background:${CAUSE_C[+p.cause]}22;color:${darken(CAUSE_C[+p.cause],.35)}">${CAUSE[+p.cause]}</span>`:''}${p.solved?`<span class="chip ok">✓ 해결 ${md(p.sdate)}</span>`:''}</div>
-    ${p.memo?`<div class="muted">${esc(p.memo)}</div>`:''}<div class="muted" style="font-size:12px">보관 ${md(p.date)}${p.a?' · 풀이 사진 있음':''}</div>
-    <div class="row" style="gap:6px;margin-top:6px"><button class="btn ${p.solved?'ghost':''} xs" onclick="togSolved('${p.id}')">${p.solved?'해결 취소':'✓ 해결'}</button><button class="btn ghost xs" onclick="editNote('${p.id}')">수정</button><button class="btn red xs" onclick="delNote('${p.id}')">삭제</button></div></div></div>`};
+    <div style="margin-top:2px">${p.no?`<b>${esc(p.no)}</b> `:''}${cntChip(t.c)}${t.weak?'<span class="chip bad">약점</span>':''}${hc?`<span class="chip" style="background:${CAUSE_C[+p.cause]}22;color:${darken(CAUSE_C[+p.cause],.35)}">${CAUSE[+p.cause]}</span>`:''}</div>
+    <div class="muted" style="font-size:13px">${p.solved?`<b style="color:var(--ok)">✓ 해결 ${md(p.sdate)}</b>`:`해결까지 맞힘 <b style="color:var(--ink)">${t.s}/${t.need}</b> · 다음 ${md(t.next)} ${ddChip(t.next)}`}</div>
+    <div class="muted" style="font-size:12px">${hist}${p.memo?` · ${esc(p.memo)}`:''}</div>
+    <div class="row" style="gap:6px;margin-top:6px"><button class="btn xs" style="background:var(--ok)" onclick="attempt('${p.id}','o')">○ 맞힘</button><button class="btn red xs" onclick="attempt('${p.id}','x')">✗ 또 틀림 +1</button>${(p.h||[]).length?`<button class="btn ghost xs" onclick="undoAtt('${p.id}')">되돌리기</button>`:''}</div>
+    <div class="row" style="gap:6px;margin-top:4px"><button class="btn ghost xs" onclick="togSolved('${p.id}')">${p.solved?'해결 취소':'바로 해결'}</button><button class="btn ghost xs" onclick="editNote('${p.id}')">수정</button><button class="btn red xs" onclick="delNote('${p.id}')">삭제</button></div></div></div>`};
   const nOpen=P.filter(p=>!p.solved).length;
   return `${noteForm()}<div class="card"><div class="row between"><h2 style="margin:0">📒 오답노트 <span class="muted" style="font-weight:400">끝까지 남는 문제</span></h2>${U.pnOpen?'':`<button class="btn sm" onclick="U.pn=newNote({bookId:U.nf.b,unitId:U.nf.u});U.pnOpen=true;render()">+ 문제</button>`}</div>
-  <div class="muted mt">남은 <b style="color:var(--bad)">${nOpen}</b>문제 · 해결 <b style="color:var(--ok)">${P.length-nOpen}</b>문제</div>
-  <div class="grid g4 mt"><div><label>문제집</label><select onchange="U.nf.b=this.value;U.nf.u='';render()">${opt(bs.map(x=>({id:x.id,name:bookLabel(x)})),nf.b,'전체')}</select></div>
+  <div class="muted mt">남은 <b style="color:var(--bad)">${nOpen}</b>문제 · 오늘까지 풀 문제 <b style="color:var(--ink)">${P.filter(p=>!p.solved&&ps.get(p.id).next<=T).length}</b> · 약점 <b style="color:#c92a2a">${P.filter(p=>ps.get(p.id).weak).length}</b> · 해결 <b style="color:var(--ok)">${P.length-nOpen}</b></div>
+  <div class="grid g3 mt"><div><label>문제집</label><select onchange="U.nf.b=this.value;U.nf.u='';render()">${opt(bs.map(x=>({id:x.id,name:bookLabel(x)})),nf.b,'전체')}</select></div>
   <div><label>단원</label><select onchange="U.nf.u=this.value;render()" ${fb?'':'disabled'}>${opt(fb?fb.units:[],nf.u,'전체')}</select></div>
-  <div><label>상태</label><select onchange="U.nf.st=this.value;render()">${[['open','남은 문제'],['done','해결한 문제'],['all','전체']].map(([k,n])=>`<option value="${k}" ${nf.st===k?'selected':''}>${n}</option>`).join('')}</select></div>
-  <div><label>원인</label><select onchange="U.nf.c=this.value;render()"><option value="">전체</option>${CAUSE.map((n,k)=>`<option value="${k}" ${nf.c===String(k)?'selected':''}>${n}</option>`).join('')}</select></div></div>
+  <div><label>상태</label><select onchange="U.nf.st=this.value;render()">${[['open','남은 문제'],['today','오늘까지 풀 문제'],['weak','약점 문제 (3회+)'],['done','해결한 문제'],['all','전체']].map(([k,n])=>`<option value="${k}" ${nf.st===k?'selected':''}>${n}</option>`).join('')}</select></div>
+  <div><label>원인</label><select onchange="U.nf.c=this.value;render()"><option value="">전체</option>${CAUSE.map((n,k)=>`<option value="${k}" ${nf.c===String(k)?'selected':''}>${n}</option>`).join('')}</select></div>
+  <div><label>틀린 횟수</label><select onchange="U.nf.n=this.value;render()">${[['','전체'],['1','🟡 1회'],['2','🟠 2회'],['3','🔴 3회 이상']].map(([k,n])=>`<option value="${k}" ${(nf.n||'')===k?'selected':''}>${n}</option>`).join('')}</select></div>
+  <div><label>정렬</label><select onchange="U.nf.so=this.value;render()">${[['','문제집·단원순'],['cnt','틀린 횟수 많은 순'],['next','다음 풀 날짜순']].map(([k,n])=>`<option value="${k}" ${(nf.so||'')===k?'selected':''}>${n}</option>`).join('')}</select></div></div>
+  <p class="muted" style="margin:6px 0 0">해결 규칙: 🟡 1회는 오답 회차에서 1번 맞히면, 🟠 2회 이상은 2번 연속 맞히면 해결돼요. 🔴 3회 이상은 약점 문제로 따로 표시돼요. 계산 실수·문제 잘못 읽음은 ‘바로 해결’을 눌러도 돼요.</p>
   ${list.length?`<div class="itembox"><div class="row between"><b style="font-size:14px">🖨 프린트 <span class="muted" style="font-weight:400">${ns}/${list.length}문제 선택</span></b><div class="row" style="gap:6px"><button class="btn ghost xs" onclick="nSelAll(1)">전체 선택</button><button class="btn ghost xs" onclick="nSelAll(0)">해제</button></div></div>
   <div class="row mt"><span class="muted">한 장에</span><div class="seg">${[1,2,4].map(n=>`<button class="${+U.npo.per===n?'on':''}" onclick="U.npo.per=${n};render()">${n}문제</button>`).join('')}</div>
   <select style="width:auto" onchange="U.npo.sol=this.value"><option value="" ${U.npo.sol?'':'selected'}>풀이 빼고</option><option value="end" ${U.npo.sol?'selected':''}>풀이는 뒤쪽에 따로</option></select>
@@ -875,7 +895,7 @@ function vNote(){const bs=kidBooks();if(!bs.length)return emptyBooks();const nf=
 function nSel(id,on){on?U.nsel.add(id):U.nsel.delete(id);keepRender()}
 function nSelAll(on){(U.nlist||[]).forEach(id=>on?U.nsel.add(id):U.nsel.delete(id));render()}
 function togSolved(id){const p=S.probs.find(x=>x.id===id);if(!p)return;p.solved=!p.solved;p.sdate=p.solved?today():'';save();const y=scrollY;render();scrollTo(0,y)}
-function editNote(id){const p=S.probs.find(x=>x.id===id);if(!p)return;U.pn=newNote({bookId:p.bookId,unitId:p.unitId||'',stageId:p.stageId||'',no:p.no||'',cause:p.cause??'',memo:p.memo||'',qId:p.q||'',aId:p.a||'',edit:id});U.pnOpen=true;render();scrollTo(0,0)}
+function editNote(id){const p=S.probs.find(x=>x.id===id);if(!p)return;U.pn=newNote({c0:+p.c0===2?2:1,bookId:p.bookId,unitId:p.unitId||'',stageId:p.stageId||'',no:p.no||'',cause:p.cause??'',memo:p.memo||'',qId:p.q||'',aId:p.a||'',edit:id});U.pnOpen=true;render();scrollTo(0,0)}
 function delNote(id){ask('이 문제와 사진을 삭제할까요?',()=>{rmProbs(S.probs.filter(p=>p.id===id));U.nsel.delete(id);save();render();toast('삭제했어요')})}
 function rmProbs(list){list.forEach(p=>{[p.q,p.a].forEach(x=>{if(x)rmImg(x)})});S.probs=S.probs.filter(p=>!list.includes(p));setTimeout(flushImg,300)}
 function cleanSolved(){const L=S.probs.filter(p=>p.kidId===S.cur&&p.solved&&(p.q||p.a));ask(`해결한 ${L.length}문제의 사진을 지울까요? 문제 기록(번호·원인·메모)은 남아요.`,async()=>{for(const p of L){await rmImg(p.q);await rmImg(p.a);p.q='';p.a=''}save();flushImg();render();toast('사진을 지웠어요')})}
@@ -883,7 +903,7 @@ function zoomImg(id){const w=document.createElement('div');w.className='modal zo
 async function printProbs(){const ps=(U.nlist||[]).filter(id=>U.nsel.has(id)).map(id=>S.probs.find(p=>p.id===id)).filter(Boolean);
   if(!ps.length)return toast('프린트할 문제를 체크해 주세요');toast('프린트 준비 중…');
   const per=+U.npo.per||2,sol=!!U.npo.sol;const im={};for(const p of ps){if(p.q)im[p.q]=await getImg(p.q);if(sol&&p.a)im[p.a]=await getImg(p.a)}
-  const lab=p=>{const b=findBook(p.bookId);const u=b&&b.units.find(x=>x.id===p.unitId);return [b&&b.name,u&&u.name,p.no].filter(Boolean).map(esc).join(' · ')};
+  const lab=p=>{const b=findBook(p.bookId);const u=b&&b.units.find(x=>x.id===p.unitId);return [b&&b.name,u&&u.name,p.no].filter(Boolean).map(esc).join(' · ')+` (틀림 ${pst(p).c}회)`};
   const mh={1:'150mm',2:'80mm',4:'70mm'}[per];const head=t=>`<div class="ph">${t} · ${esc(kid().name)} · ${today()}</div>`;
   let h='';for(let i=0;i<ps.length;i+=per){h+=`<div class="pp ${per===4?'p4':''}">${head('오답노트')}<div class="pb">${ps.slice(i,i+per).map((p,j)=>`<div class="pq"><h4>${i+j+1}. ${lab(p)}</h4>${im[p.q]?`<img src="${im[p.q]}" style="max-height:${mh}" alt="">`:'<div class="pn">(사진 없음)</div>'}</div>`).join('')}</div></div>`}
   if(sol){const sp=ps.map((p,i)=>({p,i})).filter(x=>im[x.p.a]);for(let i=0;i<sp.length;i+=3)h+=`<div class="pp">${head('풀이')}<div class="pb">${sp.slice(i,i+3).map(x=>`<div class="pq"><h4>${x.i+1}. ${lab(x.p)}</h4><img src="${im[x.p.a]}" style="max-height:75mm" alt=""></div>`).join('')}</div></div>`}
