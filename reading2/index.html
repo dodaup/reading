@@ -1028,7 +1028,11 @@ const isJB=b=>!!b&&/^jN\d+$/.test(b.id);
 const ownOf=b=>isRec(b)||isJB(b)?(ownMatch().own[recKey(b.title)]||[])[0]:null;
 const ownHere=b=>b.hold==='own'&&U.sh.tab!=='own';
 const recOf=b=>b&&!isRec(b)&&b.hold==='own'?(ownMatch().rec[recKey(b.title)]||[]).slice().sort((x,y)=>(x.grade||0)-(y.grade||0))[0]:null;
-function badge(b){if(ownOf(b)||ownHere(b))return '<span class="hb">우리집</span>';if(b.hold==='lib'){const n=b.due?dayDiff(today(),b.due):null;return `<span class="hb ${n!=null&&n<0?'late':'ln'}">${n==null?'대출':n<0?'연체':'대출 D-'+n}</span>`}{const r=recOf(b);if(r)return `<span class="hb r3">${GN[r.grade]||''} 추천</span>`}if(b.nolib)return '<span class="hb nl">도서관에 없음</span>';return ''}
+function badge(b){const L=[],own=ownOf(b)||ownHere(b);if(own)L.push(['','우리집']);
+ if(b.hold==='lib'){const n=b.due?dayDiff(today(),b.due):null;L.push([n!=null&&n<0?'late':'ln',n==null?'대출':n<0?'연체':'대출 D-'+n])}
+ {const r=recOf(b);if(r)L.push(['r3',(GN[r.grade]||'')+' 추천'])}
+ if(b.nolib&&!own&&b.hold!=='lib')L.push(['nl','도서관에 없음']);
+ const top=U.sh.sel?24:3;return L.map(([c,t],i)=>`<span class="hb ${c}" style="top:${top+i*17}px">${t}</span>`).join('')}
 function badgeTag(b){let h=b.warn?`<span class="tag" style="background:#FCEBEB;color:#791F1F">${esc(b.warn)}</span>`:'';if(ownOf(b)||ownHere(b))h+='<span class="tag" style="background:#E1F5EE;color:#085041">우리집 책장에 있음</span>';if(b.hold==='lib'){const n=b.due?dayDiff(today(),b.due):null;h+=`<span class="tag" style="background:${n!=null&&n<0?'#FCEBEB;color:#791F1F':'#E6F1FB;color:#0C447C'}">${n==null?'대출 중':n<0?'연체 '+(-n)+'일':'대출 중 · 반납 '+fmtD(b.due)}</span>`}{const r=recOf(b);if(r)h+=`<span class="tag" style="background:#FAEEDA;color:#633806">${GN[r.grade]||''} 추천</span>`}return h}
 let LN=null;
 function startLoan(ids){if(!ids.length)return;const one=ids.length===1&&item(ids[0]);LN={ids,due:one&&one.hold==='lib'&&one.due?one.due:addD(today(),+S.settings.loanDays||14)};openSheet(sLoan)}
