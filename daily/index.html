@@ -15,7 +15,8 @@
 <style>
 :root{--bg:#FFF7FA;--card:#FFFFFF;--line:#F3DCE5;--pink:#F7B6CB;--pinkd:#8A3A57;--pinkm:#B8577A;--tx:#4A3A44;--tx2:#6B5A63;--tx3:#7A6871;--j:'Jua',sans-serif;--b:'Gowun Dodum',sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--b);font-size:16px;line-height:1.45}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{margin:0;word-break:keep-all;overflow-wrap:anywhere;background:var(--bg);color:var(--tx);font-family:var(--b);font-size:16px;line-height:1.45}
 button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 button{cursor:pointer}
 .j{font-family:var(--j);font-weight:400}
@@ -40,7 +41,11 @@ textarea{padding:10px 12px}
 label.lb{display:block;font-size:13px;color:var(--tx2);margin:10px 0 4px}
 /* header */
 .hdr{display:flex;align-items:center;gap:10px;padding:14px 16px 0;max-width:1180px;margin:0 auto}
-.hdr .who{flex:1;min-width:0}
+.hdr .who{flex:1 1 auto;min-width:100px}
+.hdr .who>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr .who .mut{white-space:normal}
+.hdr>.chip{flex:0 0 auto;white-space:nowrap}
+@media (max-width:400px){.hdr{gap:6px;padding:12px 12px 0}.hdr>.chip{padding:0 10px;font-size:13px}.hdr>.ib:first-child{width:48px!important;height:48px!important}}
 .ib{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
 /* summary */
