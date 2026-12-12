@@ -62,6 +62,7 @@ label.lb{display:block;font-size:13px;color:var(--tx2);margin:10px 0 4px}
 .lg{width:12px;height:12px;border-radius:4px;display:inline-block}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
 .run{animation:pulse 1.6s infinite}
+@keyframes gemdrop{0%{transform:translateY(-70px);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}@keyframes gembob{0%,100%{transform:translateY(-3px)}50%{transform:translateY(-9px)}}@media (prefers-reduced-motion:reduce){[style*=gemdrop],[style*=gembob]{animation:none!important}}
 .hatch{background:repeating-linear-gradient(135deg,#F4EEF1 0 6px,#FFFFFF 6px 12px)}
 .nowmark{height:0}
 /* tasks */
@@ -70,7 +71,7 @@ label.lb{display:block;font-size:13px;color:var(--tx2);margin:10px 0 4px}
 .task .n{font-family:var(--j);font-size:16px;display:block}
 .task .s{font-size:12px;color:var(--tx3)}
 /* nav */
-.nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1.5px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 0 calc(8px + env(safe-area-inset-bottom));z-index:20}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1.5px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 0 calc(8px + env(safe-area-inset-bottom));z-index:20}
 .nav button{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--tx3);min-height:48px}
 .nav button.on{color:var(--pinkm)}
 /* sheet */
@@ -405,7 +406,7 @@ function award(k,type,key,date){const id=k.id+'|'+type+'|'+key;if(S.stk[id]&&!S.
 /* ============ UI 상태 ============ */
 const U=Object.assign({kid:'k1',tab:'today',view:null,wk:0,pm:'s',pw:new Date().getDay(),foldSchool:true},lsGet(LSU,{}));
 U.view=null;U.wk=0;
-const saveU=()=>lsSet(LSU,{ptSel:U.ptSel,pv:U.pv,pt:U.pt,kid:U.kid,tab:U.tab,foldSchool:U.foldSchool,todayV:U.todayV,cs:U.cs,tv:U.tv});
+const saveU=()=>lsSet(LSU,{gv:U.gv,ptSel:U.ptSel,pv:U.pv,pt:U.pt,kid:U.kid,tab:U.tab,foldSchool:U.foldSchool,todayV:U.todayV,cs:U.cs,tv:U.tv});
 let P=null; // 기록 중인 세션
 let SH=null; // 열린 시트
 
@@ -413,7 +414,7 @@ let SH=null; // 열린 시트
 function render(){const k=kid();if(!k){$('#app').innerHTML='';return}U.kid=k.id;
  let h='';
  if(U.view==='timer')h=vTimer(k);else if(U.view==='dress')h=vDress(k);else if(U.view==='settings')h=vSettings(k);
- else{h=header(k);h+=U.tab==='today'?vToday(k):U.tab==='plan'?vPlan(k):U.tab==='review'?vReview(k):vStickers(k);h+=nav()}
+ else{h=header(k);h+=U.tab==='today'?vToday(k):U.tab==='plan'?vPlan(k):U.tab==='review'?vReview(k):U.tab==='shelf'?vShelf(k):vStickers(k);h+=nav()}
  $('#app').innerHTML=h;setSync(FB.st,FB.msg);
  if(U.scrollNow&&!U.view&&U.tab==='today'){U.scrollNow=false;requestAnimationFrame(()=>{const n=$('.nowmark')||$('.nowl');if(n)scrollTo({top:Math.max(0,n.getBoundingClientRect().top+scrollY-innerHeight*0.4)})})}}
 function header(k){const T=today(),d=parseD(T);return `<div class="hdr"><button class="ib" style="width:58px;height:58px;border:0;background:transparent" data-a="kidPick" aria-label="아이 바꾸기">${char({look:k.look,size:56})}</button>
@@ -424,6 +425,7 @@ function nav(){const t=U.tab,b=(id,n,ic)=>`<button class="${t===id?'on':''}" dat
  return `<nav class="nav">${b('today','오늘',o=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="${o?'#FBD3E0':'none'}" stroke="${o?'#B8577A':'#7A6871'}" stroke-width="1.8"/><path d="M12 8v4l3 2" stroke="${o?'#B8577A':'#7A6871'}" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`)}
  ${b('plan','계획',o=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3" fill="${o?'#FBD3E0':'none'}" stroke="${o?'#B8577A':'#7A6871'}" stroke-width="1.8"/><path d="M4 10h16M9 3v4M15 3v4" stroke="${o?'#B8577A':'#7A6871'}" stroke-width="1.8" stroke-linecap="round"/></svg>`)}
  ${b('review','돌아보기',o=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 19V11M12 19V6M19 19v-5" stroke="${o?'#B8577A':'#7A6871'}" stroke-width="2.4" stroke-linecap="round"/></svg>`)}
+ ${b('shelf','책장',o=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="4" y="5" width="4" height="15" rx="1.2" fill="${o?'#FBD3E0':'none'}" stroke="${o?'#B8577A':'#7A6871'}" stroke-width="1.8"/><rect x="10" y="7" width="4" height="13" rx="1.2" fill="${o?'#D9CCF5':'none'}" stroke="${o?'#B8577A':'#7A6871'}" stroke-width="1.8"/><path d="M16.2 8.6l3.4-1 3 11.6-3.4 1z" fill="${o?'#CDE6FA':'none'}" stroke="${o?'#B8577A':'#7A6871'}" stroke-width="1.8" stroke-linejoin="round" transform="translate(-1.2 0)"/></svg>`)}
  ${b('stk','스티커북',o=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 4l2.3 4.9 5.2.6-3.9 3.6 1.1 5.2L12 15.7l-4.7 2.6 1.1-5.2-3.9-3.6 5.2-.6z" fill="${o?'#FBD3E0':'none'}" stroke="${o?'#B8577A':'#7A6871'}" stroke-width="1.8" stroke-linejoin="round"/></svg>`)}</nav>`}
 const ringSvg=(pct,c,done,running)=>`<svg viewBox="0 0 36 36" width="38" height="38" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="${c.soft}" stroke-width="5"/>${pct>0?`<circle cx="18" cy="18" r="15" fill="none" stroke="${c.ring}" stroke-width="5" stroke-dasharray="${Math.min(94.2,pct*94.2).toFixed(1)} 95" transform="rotate(-90 18 18)" stroke-linecap="round"/>`:''}${done?`<path d="M12 18l4 4 8-8" fill="none" stroke="${c.fg}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`:running?`<rect x="13" y="12" width="3.5" height="12" rx="1.2" fill="#B8577A"/><rect x="19.5" y="12" width="3.5" height="12" rx="1.2" fill="#B8577A"/>`:`<path d="M15 12l9 6-9 6z" fill="#B8577A"/>`}</svg>`;
 function vToday(k){const T=today(),c=compute(k,T);const stToday=stkOf(k).filter(s=>s.date===T).length;
@@ -499,8 +501,40 @@ function timeline(k,date,c){const PX=1.25;const plan=c.plan,ss=c.ss,run=c.run;
  return h}
 
 /* ----- 오늘: 카드 목록 보기 ----- */
-function goalBars(k,c){const its=c.tasks.filter(it=>c.goals[it.id]);if(!its.length)return '';const run=c.run;
- return `<div class="card mt8" style="padding:10px 12px"><div class="j" style="font-size:15px;margin-bottom:4px">오늘 목표 <span class="mut" style="font-family:var(--b)">목표 대비 한 시간</span></div>${its.map(it=>{const g=c.goals[it.id],m=(c.per[it.id]||0)+(run&&run.it===it.id?netMin(run):0),cc=C(it),done=m>=g-0.01;
+/* ----- 오늘 목표: 보석 블록 쌓기 (블록 1개 = 10분) ----- */
+const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mixC=(a,b,p)=>{const A=hx(a),B=hx(b);return '#'+A.map((x,i)=>Math.round(x+(B[i]-x)*p).toString(16).padStart(2,'0')).join('')};
+const GEMC={i_heul:['#BDF0D2','#86D2A8'],i_jip:['#5CC08F','#3B9E6E'],i_eng:['#2A8558','#1B6343'],i_kor:['#B7A5EC','#8E77D6'],i_math:['#7FB3EA','#4F8BD0']};
+const gemC=it=>GEMC[it.id]||(()=>{const cc=C(it);return[cc.bg,cc.ring]})();
+function gemBlockSvg(col,dark,h){const id='gb'+col.slice(1),top=mixC(col,'#ffffff',.35),left=mixC(col,'#ffffff',.1),right=mixC(col,dark,.55),bot=mixC(dark,'#000000',.12),ol=mixC(dark,'#000000',.2);
+ return `<svg viewBox="0 0 50 24" preserveAspectRatio="none" width="100%" height="${h}" style="display:block;overflow:visible" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="${mixC(mixC(col,'#ffffff',.6),'#ffc9ec',.35)}"/><stop offset=".65" stop-color="${mixC(col,'#ffffff',.3)}"/><stop offset="1" stop-color="${mixC(col,'#8fb8ff',.35)}"/></linearGradient></defs><g opacity=".93"><path d="M4 0H46L41 5H9Z" fill="${top}"/><path d="M9 19H41L46 24H4Z" fill="${bot}"/><path d="M0 4L4 0L9 5L9 19L4 24L0 20Z" fill="${left}"/><path d="M50 4L46 0L41 5L41 19L46 24L50 20Z" fill="${right}"/><rect x="9" y="5" width="32" height="14" fill="url(#${id})"/></g><path d="M9 5L4 0M41 5L46 0M9 19L4 24M41 19L46 24M9 5L17 12L9 19M41 5L33 12L41 19M17 12H33" stroke="#fff" stroke-opacity=".6" stroke-width=".7" fill="none" vector-effect="non-scaling-stroke"/><path d="M4 .5H46L49.5 4V20L46 23.5H4L.5 20V4Z" fill="none" stroke="${ol}" stroke-width="1.2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path d="M11 7.5L20 7.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".9"/></svg>`}
+const CROWN_SVG='<svg viewBox="0 0 32 22" width="28" height="19" aria-hidden="true"><path d="M3 18 L5 6 L11 12 L16 3 L21 12 L27 6 L29 18 Z" fill="#FFD84D" stroke="#E0A93A" stroke-width="1.5" stroke-linejoin="round"/><circle cx="16" cy="3" r="2" fill="#F08AAE"/><circle cx="5" cy="6" r="1.6" fill="#7FB3EA"/><circle cx="27" cy="6" r="1.6" fill="#7FB3EA"/></svg>';
+const LB={};
+function goalBlocks(k,c,its){const run=c.run;const D=its.map(it=>{const g=c.goals[it.id],m=(c.per[it.id]||0)+(run&&run.it===it.id?netMin(run):0);return{it,g,m,slots:Math.ceil(g/10),full:Math.floor(m/10+1e-6),frac:(m%10)/10,live:!!(run&&run.it===it.id)}});
+ const rows=Math.max(...D.map(d=>Math.max(d.slots,d.full+(d.frac>0.01?1:0))));const bh=rows>10?Math.max(12,Math.floor(270/rows)-3):24,gp=rows>10?2:3;
+ const lbKey=k.id+'|'+today();const prev=LB[lbKey];const now={};let over=0,overTxt=[];
+ const cols=D.map(d=>{const[col,dark]=gemC(d.it);const n=Math.max(d.slots,d.full+(d.frac>0.01?1:0));const old=prev?(prev[d.it.id]||0):d.full;now[d.it.id]=d.full;let cells='',drop=0;
+  for(let i=n-1;i>=0;i--){let x;
+   if(i<d.full){const isGem=i>=d.slots;const anim=i>=old?`animation:gemdrop .5s cubic-bezier(.3,1.4,.6,1) ${(drop++)*.12}s both;`:'';
+    x=isGem?`<div style="position:relative;${anim}filter:drop-shadow(0 0 4px rgba(247,201,72,.85))">${gemBlockSvg('#FFD23F','#C98A0B',bh)}<span style="position:absolute;right:2px;top:-4px;color:#fff;font-size:10px;text-shadow:0 0 3px #E0A93A">✦</span></div>`:`<div style="${anim}filter:drop-shadow(0 2px 1.5px ${dark}55)">${gemBlockSvg(col,dark,bh)}</div>`}
+   else if(i===d.full&&d.frac>0.01)x=`<div style="height:${bh}px;border-radius:5px;border:1.5px dashed ${dark};box-sizing:border-box;position:relative;overflow:hidden;background:#fff"><div style="position:absolute;left:-1.5px;right:-1.5px;bottom:-1.5px;height:${Math.round(d.frac*100)}%;overflow:hidden"><div style="position:absolute;bottom:0;left:0;right:0">${gemBlockSvg(col,dark,bh)}</div></div></div>`;
+   else x=`<div style="height:${bh}px;border-radius:5px;border:1.5px dashed #E2D6DC;box-sizing:border-box;background:rgba(255,255,255,.6)"></div>`;
+   cells+=x}
+  const ov=Math.max(0,d.full-d.slots);if(ov){over+=ov;overTxt.push(esc(d.it.name)+' '+ov+'개')}
+  const pc=Math.round(d.m/d.g*100);
+  const top=d.m>=d.g-0.01?`<div style="height:22px;display:flex;align-items:flex-end;justify-content:center">${CROWN_SVG}</div>`:d.live?`<div style="height:22px;display:flex;align-items:flex-end;justify-content:center"><div style="width:100%;animation:gembob 1.4s ease-in-out infinite;opacity:.9">${gemBlockSvg(col,dark,Math.min(bh,18))}</div></div>`:'<div style="height:22px"></div>';
+  return `<button style="flex:1;min-width:0;max-width:62px;border:0;background:transparent;padding:0 3px;display:flex;flex-direction:column;justify-content:flex-end;gap:${gp}px;font-family:inherit" data-a="task" data-id="${d.it.id}" aria-label="${esc(d.it.name)} ${Math.floor(d.m)}분, 목표 ${d.g}분">${top}${cells}<div style="height:4px;border-radius:2px;background:#E8DDE3;margin-top:2px"></div><div style="display:flex;flex-direction:column;align-items:center;margin-top:3px;line-height:1.25">${itIcon(d.it,18)}<span class="j" style="font-size:13px;color:var(--tx)">${esc(d.it.name)}</span><span style="font-size:10px;color:#6B5A63">${Math.floor(d.m)}/${d.g}분</span><span class="j" style="font-size:12px;color:${pc>100?'#1F8A5B':pc===100?'#2F6FD0':'#D2455A'}">${pc}%</span></div></button>`}).join('');
+ LB[lbKey]=now;
+ const lv=D.find(d=>d.live);
+ return `<div style="display:flex;gap:6px;align-items:center;font-size:11px;color:#6B5A63;flex-wrap:wrap;margin-top:2px"><span style="display:inline-flex;align-items:center;gap:3px"><span style="width:22px;display:inline-block">${gemBlockSvg('#5CC08F','#3B9E6E',11)}</span>= 10분</span><span style="display:inline-flex;align-items:center;gap:3px"><span style="width:14px;height:10px;border:1.5px dashed #E2D6DC;border-radius:3px"></span>남은 목표</span><span style="display:inline-flex;align-items:center;gap:3px"><span style="width:14px;height:10px;border-radius:3px;background:#F7C948"></span>더 한 보석</span></div>
+ <div style="display:flex;justify-content:space-around;align-items:flex-end;margin-top:8px;background:linear-gradient(#FFF9FB,#fff);border-radius:14px;padding:8px 2px 4px">${cols}</div>
+ ${lv?`<div class="row mt8" style="gap:8px;background:#F6F1FC;border-radius:12px;padding:7px 10px;font-size:13px;color:#3E2F78">${itIcon(lv.it,18)}<span class="sp"><b>${esc(lv.it.name)}</b> 하는 중 · 다음 블록까지 <b class="j" style="font-size:15px">${Math.max(1,Math.ceil(10-(lv.m%10)))}분</b></span></div>`:''}
+ ${over?`<div class="row mt8" style="gap:8px;background:linear-gradient(90deg,#FFF6D6,#FFEFB0);border-radius:12px;padding:7px 10px;font-size:13px;color:#7A5B00"><span style="width:22px">${gemBlockSvg('#FFD23F','#C98A0B',11)}</span><span class="sp">목표보다 더 한 <b>보석 블록 ${over}개</b>! ${overTxt.join(' · ')}</span></div>`:''}`}
+function goalBars(k,c){const its=c.tasks.filter(it=>c.goals[it.id]);if(!its.length)return '';const run=c.run;const gv=U.gv||'blk';
+ const blocks=its.reduce((t,it)=>t+Math.floor(((c.per[it.id]||0)+(run&&run.it===it.id?netMin(run):0))/10+1e-6),0);
+ const head=`<div class="row" style="margin-bottom:4px"><span class="j sp" style="font-size:15px">오늘 목표 <span class="mut" style="font-family:var(--b)">${gv==='blk'?'블록 '+blocks+'개':'목표 대비 한 시간'}</span></span><span style="display:inline-flex;background:#FBE3EC;border-radius:10px;padding:2px;gap:2px">${[['blk','블록'],['bar','막대']].map(([v,n])=>`<button style="border:0;border-radius:8px;padding:4px 10px;font-size:12px;font-family:inherit;color:var(--pinkd);background:${gv===v?'#fff':'transparent'}" data-a="gv" data-id="${v}">${n}</button>`).join('')}</span></div>`;
+ if(gv==='blk')return `<div class="card mt8" style="padding:10px 12px">${head}${goalBlocks(k,c,its)}</div>`;
+ return `<div class="card mt8" style="padding:10px 12px">${head}${its.map(it=>{const g=c.goals[it.id],m=(c.per[it.id]||0)+(run&&run.it===it.id?netMin(run):0),cc=C(it),done=m>=g-0.01;
   const pc=Math.round(m/g*100);return `<div style="display:grid;grid-template-columns:66px minmax(0,1fr) 38px 70px;align-items:center;gap:6px;min-height:28px"><span class="row" style="gap:4px;font-size:13px">${itIcon(it,18)}${esc(it.name)}</span><div style="height:10px;background:${cc.soft};border-radius:999px;overflow:hidden"><div style="width:${Math.min(100,pc)}%;height:100%;background:${cc.ring};border-radius:999px"></div></div><span class="j" style="font-size:13px;text-align:right;color:${pc>100?'#1F8A5B':pc===100?'#2F6FD0':'#D2455A'}">${pc}%</span><span style="font-size:12px;text-align:right;color:${done?'#1F6B53':'var(--tx2)'}">${Math.floor(m)} / ${g}분${done?' ✓':''}</span></div>`}).join('')}</div>`}
 function listView(k,date,c){const ss=c.ss,run=c.run,nowM=c.nowM,isT=date===today(),plan=c.plan;
  const pill=(bg,fg,t)=>`<span style="background:${bg};color:${fg};border-radius:999px;padding:2px 9px;font-size:11px;white-space:nowrap">${t}</span>`;
@@ -672,7 +706,8 @@ function planTotals(k){const ws=[1,2,3,4,5,6,0];const study=items().filter(x=>x.
  ws.forEach((w,j)=>{const vs=cols.map(it=>tot[j][it.id]||0);vs.forEach((v,i)=>sumCol[i]+=v);const s=vs.reduce((a,b)=>a+b,0);all+=s;
   h+=`<div style="${g};min-height:32px;border-bottom:1px dashed #F3E3EA"><span class="j" style="font-size:14px;color:${w===0||w===6?'#B8577A':'var(--tx2)'}">${WD[w]}</span>${vs.map((v,i)=>{const cc=C(cols[i]);return `<span style="text-align:center;font-size:13px;${v?`background:${cc.soft};color:${cc.fg};border-radius:8px;padding:3px 0`:'color:#C9B8C1'}">${f(v)}</span>`}).join('')}<span class="j" style="text-align:center;font-size:15px;color:${s?'#4A3A44':'#C9B8C1'}">${f(s)}</span></div>`});
  h+=`<div style="${g};min-height:34px;margin-top:2px"><span class="j" style="font-size:12px;color:var(--pinkd)">일주일</span>${sumCol.map(v=>`<span class="j" style="text-align:center;font-size:13px">${f(v)}</span>`).join('')}<span class="j" style="text-align:center;font-size:15px;color:var(--pinkd)">${f(all)}</span></div>`;
- return h+`<div class="mut" style="margin-top:4px">시간은 시:분 · 하루 평균 ${f(Math.round(all/7))}</div></div>`}
+ h+=`<div style="${g};min-height:34px;background:#FFF3F6;border-radius:10px"><span class="j" style="font-size:12px;color:var(--pinkd);padding-left:2px">하루<br>평균</span>${sumCol.map(v=>`<span class="j" style="text-align:center;font-size:13px;color:#8A3A57">${f(Math.round(v/7))}</span>`).join('')}<span class="j" style="text-align:center;font-size:15px;color:var(--pinkd)">${f(Math.round(all/7))}</span></div>`;
+ return h+`<div class="mut" style="margin-top:4px">시간은 시:분 · 하루 평균은 일주일 합계 ÷ 7</div></div>`}
 const SCOPES=[['one','이 요일만'],['wk','평일'],['we','주말'],['all','매일'],['pick','직접 고르기']];
 const scopeDays=()=>SH.scope==='wk'?[1,2,3,4,5]:SH.scope==='we'?[6,0]:SH.scope==='all'?[1,2,3,4,5,6,0]:SH.scope==='pick'?SH.days.slice():[U.pw];
 function weekGrid(k){const ws=[1,2,3,4,5,6,0];const P2=ws.map(w=>{const p=S.plans[k.id+'|'+U.pm+'|'+w];return((p&&!p.del&&p.blocks)||[]).map((b,i)=>({...b,i})).filter(b=>item(b.it))});
@@ -758,10 +793,11 @@ function rvMonth(k){const T=today(),base=parseD(T);base.setDate(1);base.setMonth
 /* ----- 스티커북 ----- */
 const charName=k=>{const f=(k.look||{}).friend||'bunny';return f==='bunny'?'토토':FRIENDS[f][0]};
 const unl=()=>Object.assign({dress:20,pajama:30,cape:40,cat:15,bear:50,puppy:70},cfg().unlock||{});
-function vStickers(k){const sub=U.sb||'stk';
- let h=`<div class="wrap"><div class="row"><div class="j sp" style="font-size:24px;color:var(--pinkd)">${sub==='tower'?'내 책 탑':sub==='gems'?'보석함':'스티커북'}</div><span class="mut">${esc(k.name)}</span></div>
- <div class="grid3 mt8" style="background:#FBE3EC;border-radius:16px;padding:4px;gap:4px">${[['stk','스티커'],['gems','보석함'],['tower','책 탑']].map(([m,n])=>`<button class="j" style="min-height:42px;border:0;border-radius:12px;font-size:16px;color:var(--pinkd);background:${sub===m?'#fff':'transparent'}" data-a="sb" data-id="${m}">${n}</button>`).join('')}</div>`;
- return h+(sub==='tower'?vTower(k):sub==='gems'?vGems(k):vStk(k))+`<div style="height:12px"></div></div>`}
+function vShelf(k){return `<div class="wrap"><div class="row"><div class="j sp" style="font-size:24px;color:var(--pinkd)">책장</div><span class="mut">${esc(k.name)}</span></div>`+vTower(k)+`<div style="height:12px"></div></div>`}
+function vStickers(k){const sub=U.sb==='gems'?'gems':'stk';
+ let h=`<div class="wrap"><div class="row"><div class="j sp" style="font-size:24px;color:var(--pinkd)">${sub==='gems'?'보석함':'스티커북'}</div><span class="mut">${esc(k.name)}</span></div>
+ <div class="grid2 mt8" style="background:#FBE3EC;border-radius:16px;padding:4px;gap:4px">${[['stk','스티커'],['gems','보석함']].map(([m,n])=>`<button class="j" style="min-height:42px;border:0;border-radius:12px;font-size:16px;color:var(--pinkd);background:${sub===m?'#fff':'transparent'}" data-a="sb" data-id="${m}">${n}</button>`).join('')}</div>`;
+ return h+(sub==='gems'?vGems(k):vStk(k))+`<div style="height:12px"></div></div>`}
 function vStk(k){const all=stkOf(k),tot=all.length,avail=tot-(+k.spent||0),R=cfg().reward||{n:30,label:''};const lv=Math.floor(tot/10)+1;
  const U2=unl(),nexts=Object.entries(U2).filter(([x,n])=>n>tot).sort((a,b)=>a[1]-b[1]);const nm={dress:'원피스',pajama:'잠옷',cape:'망토',cat:'고양이 친구',bear:'곰 친구',puppy:'강아지 친구'};
  const T=today(),mon=addD(T,-((parseD(T).getDay()+6)%7));const types=['task','goal','ontime','less'];
@@ -1036,6 +1072,7 @@ const A={
  kidPick:()=>openSheet('kids'),kidSet:d=>{U.kid=d.id;saveU();closeSheet();render()},
  fold:()=>{U.foldSchool=!U.foldSchool;saveU();render()},
  openTimer:()=>{U.view='timer';render();scrollTo(0,0)},closeTimer:()=>{U.view=null;render()},
+ gv:d=>{U.gv=d.id;saveU();render()},
  task:d=>{const k=kid(),run=S.run[k.id]&&!S.run[k.id].del?S.run[k.id]:null;
   if(run&&run.it===d.id){U.view='timer';render();scrollTo(0,0);return}
   openSheet('taskGo',{it:d.id})},
