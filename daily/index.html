@@ -739,5 +739,6 @@ $('#fileIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)retur
 /* ============ 시작 ============ */
 load();render();fbStart();
 </script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{})</script>
 </body>
 </html>
