@@ -115,6 +115,32 @@ label.lb{display:block;font-size:13px;color:var(--tx2);margin:10px 0 4px}
 .opt{position:relative;border-radius:16px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;min-height:44px;background:#fff;border:1.5px solid var(--line)}
 .opt.on{border:2px solid #F08AAE}
 .opt.lk{background:#F8F4F6}
+/* 인쇄: 명함 시간표 카드 · A4 일과표 */
+#printArea{display:none}
+.pa4{position:relative;width:210mm;height:296mm;background:#fff;overflow:hidden;font-family:var(--j);color:#4A3A44;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pa4 *{box-sizing:border-box}
+.pc{position:relative;width:90mm;height:50mm;background:#FFF6F9;display:flex;font-family:var(--j);color:#4A3A44;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pc .in{position:absolute;inset:1.2mm;border:.35mm solid #F3C6D5;border-radius:3mm;pointer-events:none}
+.pcL{width:18mm;flex-shrink:0;display:flex;flex-direction:column;align-items:center;padding-top:3.2mm}
+.pcL svg{width:16mm;height:16mm}
+.pcT{font-size:3.6mm;color:#8A3A57;margin-top:3mm;line-height:1}
+.pcN{font-size:3mm;margin-top:1.3mm;line-height:1}
+.pcW{font-size:2.2mm;color:#8B5A6E;margin-top:1.3mm;line-height:1}
+.pcG{flex:1;min-width:0;display:grid;grid-template-columns:8mm repeat(5,minmax(0,1fr));gap:.7mm;padding:3mm 2.8mm 3mm 0}
+.pcG .d{font-size:3mm;color:#B03A5B;text-align:center;align-self:center;line-height:1}
+.pcG .pl{text-align:center;align-self:center;line-height:1;white-space:nowrap}
+.pcG .pl b{display:block;font-weight:400;font-size:2.3mm;color:#8A3A57}
+.pcG .pl i{display:block;font-style:normal;font-size:1.7mm;color:#9A7A88;margin-top:.3mm}
+.pcG .c{border-radius:1.3mm;display:flex;align-items:center;justify-content:center;line-height:1;white-space:nowrap;overflow:hidden;min-height:0}
+.pcG .ln{grid-column:2/7;background:#FDF3D6;color:#7A6210;border-radius:1mm;font-size:2mm;display:flex;align-items:center;justify-content:center;line-height:1}
+.prv{background:#F6EEF2;border-radius:14px;padding:10px;display:flex;justify-content:center;overflow:hidden}
+.prv>[data-fit]{box-shadow:0 2px 10px rgba(74,58,68,.18)}
+@media print{
+ @page{size:A4 portrait;margin:0}
+ html,body{background:#fff!important;margin:0;padding:0}
+ body>*:not(#printArea){display:none!important}
+ #printArea{display:block}
+}
 @media (min-width:900px){
  .today{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;max-width:1180px;padding:14px 20px 0}
  .today{margin:0 auto}
@@ -128,6 +154,7 @@ label.lb{display:block;font-size:13px;color:var(--tx2);margin:10px 0 4px}
 <div id="app"></div>
 <div id="sheet"><div class="shbg" data-a="closeSheet"></div><div class="sh" id="shc"></div></div>
 <div id="toast"></div>
+<div id="printArea"></div>
 <input type="file" id="fileIn" accept=".json,application/json" style="display:none">
 <input type="file" id="phIn" accept="image/*" style="display:none">
 <script>
@@ -748,7 +775,8 @@ function vPlan(k){const ex=(dayRec(k.id,today())||{}).ex||[];const id=k.id+'|'+U
  h+=`
  <div class="grid2 mt8" style="background:#FBE3EC;border-radius:16px;padding:4px;gap:4px">${[['s','학기중'],['v','방학']].map(([m,n])=>`<button class="j" style="min-height:44px;border:0;border-radius:12px;font-size:16px;color:var(--pinkd);background:${U.pm===m?'#fff':'transparent'}" data-a="pm" data-id="${m}">${n}</button>`).join('')}</div>
  <div class="mut mt8">${c.vacFrom&&c.vacTo?`방학 기간 ${c.vacFrom.slice(5).replace('-','/')} – ${c.vacTo.slice(5).replace('-','/')}에는 방학 일과표로 저절로 바뀌어요`:'설정에서 방학 기간을 넣으면 그 기간에는 방학 일과표로 저절로 바뀌어요'}</div>
- <div class="grid2 mt8" style="gap:6px">${[['week','일주일 한눈에'],['day','하루씩 보기']].map(([v,n])=>`<button class="chip${(U.pv||'week')===v?' on':''}" data-a="pv" data-id="${v}">${n}</button>`).join('')}</div>`;
+ <div class="grid2 mt8" style="gap:6px">${[['week','일주일 한눈에'],['day','하루씩 보기']].map(([v,n])=>`<button class="chip${(U.pv||'week')===v?' on':''}" data-a="pv" data-id="${v}">${n}</button>`).join('')}</div>
+ <button class="btn full mt8" style="border-color:#F7B6CB;color:var(--pinkd)" data-a="dayPrintOpen">일과표 A4 인쇄</button>`;
  if((U.pv||'week')==='week'){h+=weekGrid(k)+`<div class="mut mt8">일과를 누르면 고치고, 요일 아래 +를 누르면 그 요일에 넣어요</div><button class="btn dash full mt8" data-a="blEdit" data-id="-1">+ 일과 추가 (요일 골라서)</button>`+planTotals(k)+`</div>`;return h}
  h+=`<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px">${[1,2,3,4,5,6,0].map(w=>`<button class="j" style="min-height:44px;border-radius:14px;font-size:15px;${U.pw===w?'border:0;background:#F7B6CB;color:#7A2A48':'border:1.5px solid var(--line);background:#fff;color:#6B5A63'}" data-a="pw" data-id="${w}">${WD[w]}</button>`).join('')}</div>
  <div class="card mt" style="padding:12px 14px 12px"><div class="grid2"><label class="row" style="gap:6px">${icoSun(26)}<span class="sp"><span class="mut" style="display:block">기상</span><input type="time" value="${p.wake||''}" data-ch="plWake" data-id="${id}" style="min-height:40px"></span></label><label class="row" style="gap:6px">${icoMoon(26)}<span class="sp"><span class="mut" style="display:block">취침</span><input type="time" value="${p.sleep||''}" data-ch="plSleep" data-id="${id}" style="min-height:40px"></span></label></div>`;
@@ -1050,7 +1078,7 @@ function renderSheet(){if(!SH)return;const t=SH.t;let h='';
   <div class="mut mt8">인터넷 서점에서 표지 사진을 길게 눌러 '이미지 주소 복사' 후 붙여넣어도 돼요</div>${SH.cur?`<button class="btn sm mt8" style="color:#A32D2D" data-a="covDel">표지 지우기</button>`:''}`}
  else if(t==='pin')h=`<div class="shh"><span class="t">부모님 확인</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div><input type="password" inputmode="numeric" maxlength="4" id="pinIn" placeholder="숫자 4자리"><button class="btn pri full mt" data-a="pinOk">열기</button>`;
  else if(t==='kids')h=`<div class="shh"><span class="t">누가 쓸까요?</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div><div class="grid2">${kids().map(x=>`<button class="card" style="display:flex;flex-direction:column;align-items:center;gap:6px;${x.id===U.kid?'border-color:#F08AAE;background:#FFF0F5':''}" data-a="kidSet" data-id="${x.id}">${char({look:x.look,size:80})}<span class="j" style="font-size:18px">${esc(x.name)}</span></button>`).join('')}</div>`;
- $('#shc').innerHTML=h}
+ $('#shc').innerHTML=h;requestAnimationFrame(fitZ)}
 
 /* ============ 학교 시간표 · 중요한 일 ============ */
 const SUBJ_COL={'국어':['#FDE2EA','#9A3F5E'],'수학':['#D8EBFB','#285A87'],'사회':['#FFE6D1','#8A4E1E'],'과학':['#DDF4EA','#1F6B53'],'영어':['#E7DFF8','#4E3D86'],'체육':['#FFF1C9','#7A5B00'],'음악':['#FBE1F3','#8C3577'],'미술':['#FCE7DA','#8A4B2E'],'도덕':['#E9F1DA','#4E6B23'],'창체':['#EEEAF0','#5E4E57']};
@@ -1103,7 +1131,7 @@ function vSchool(k){const T=today(),off=U.swo||0,wk=addD(monOf(T),7*off),sch=sch
    const s=base?baseAt(k,w,i):subjAt(k,wk,w,i),c=subjC(s),key=w+'-'+i,o=S.swk[k.id+'|'+wk],chg=!base&&o&&!o.del&&o.cells&&key in o.cells&&o.cells[key]!==baseAt(k,w,i),ev=!base&&evAt[key];
    h+=`<button class="j" style="position:relative;border:0;border-radius:8px;background:${s?c[0]:'#fff'};color:${s?c[1]:'#C9B8C1'};min-height:40px;font-size:14px;padding:${ev?'3px 0 14px':'0'};font-family:var(--j);${s?'':'border:1.5px dashed #EADFE5;'}${w===curW?'outline:2px solid #F08AAE;outline-offset:-2px;':''}" data-a="cellTap" data-id="${key}">${s?esc(s):'+'}${chg?'<span style="position:absolute;right:3px;top:3px;width:7px;height:7px;border-radius:50%;background:#F08AAE"></span>':''}${ev?`<span style="position:absolute;left:2px;right:2px;bottom:2px;font-size:9px;background:#fff;color:${EVT[ev][1]};border-radius:6px;line-height:13px;font-family:var(--b)">${ev}</span>`:''}</button>`}}
  h+=`</div><div class="row mt8" style="flex-wrap:wrap;gap:8px;font-size:11px;color:#6B5A63">${base?'<span>칸을 눌러 과목을 넣어요</span>':'<span class="row" style="gap:4px"><span style="width:7px;height:7px;border-radius:50%;background:#F08AAE"></span>이번 주에 바뀐 칸</span><span>칸을 누르면 이번 주만 바꿔요</span>'}</div>
- <div class="row mt8" style="gap:6px;flex-wrap:wrap">${base?'':`<button class="chip" style="min-height:32px;font-size:12px" data-a="sbase">기본 시간표 고치기</button>`}<button class="chip" style="min-height:32px;font-size:12px" data-a="schSet">교시 시간 · 요일별 교시</button></div></div>`;
+ <div class="row mt8" style="gap:6px;flex-wrap:wrap">${base?'':`<button class="chip" style="min-height:32px;font-size:12px" data-a="sbase">기본 시간표 고치기</button>`}<button class="chip" style="min-height:32px;font-size:12px" data-a="schSet">교시 시간 · 요일별 교시</button></div>${base?'':`<button class="btn full mt8" style="border-color:#F7B6CB;color:var(--pinkd)" data-a="cardOpen">시간표 카드 인쇄 (명함 크기)</button>`}</div>`;
  if(!base){h+=`<div class="row mt"><span class="j sp" style="font-size:18px">${off===0?'이번 주':tag} 중요한 일</span><button class="btn sm" style="background:#F7B6CB;border:0;color:#7A2A48" data-a="evAdd" data-id="${off===0?(parseD(T).getDay()%6===0?wk:T):wk}">+ 일정 넣기</button></div>`;
   h+=wevs.length?`<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${wevs.map(evRow).join('')}</div>`:`<div class="mut mt8">아직 없어요. 단원평가, 수행평가, 숙제, 준비물, 행사를 넣어 두면 오늘 화면에서 D-day로 알려줘요.</div>`;
   const later=evsOf(k).filter(e=>e.date>addD(wk,6)&&!e.done);if(later.length)h+=`<div class="mut mt8">그 뒤로도 ${later.length}개 있어요 · 다음 주로 넘겨 보세요</div>`}
@@ -1121,8 +1149,59 @@ function prepCard(k,T){const dr=dayRec(k.id,T)||{};const ev=evsOf(k).find(e=>!e.
  const n=dDiff(ev.date,T),what=(ev.subj?ev.subj+' ':'')+(ev.txt||'')+' '+(ev.type==='단원평가'?'복습':'준비');
  return `<div class="row mt8" style="gap:10px;background:#EEF4FD;border:1.5px solid #C9DCF6;border-radius:16px;padding:10px 12px">${itIcon(item('i_subj')||{ic:'book'},24)}<div class="sp" style="font-size:13px;color:#1E4C78"><b>${n===1?'내일':'모레'} ${esc(ev.subj||'')} ${ev.type}!</b><br>"${esc(what.trim())}"을(를) 오늘 할 일에 넣을까요?</div><div style="display:flex;flex-direction:column;gap:4px"><button class="j" style="background:#6FAEE3;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-size:14px" data-a="prepAdd" data-id="${ev.id}">넣기</button><button style="background:transparent;border:0;font-size:11px;color:#4F6E96" data-a="prepNo" data-id="${ev.id}">괜찮아요</button></div></div>`}
 
+/* ============ 인쇄 ============ */
+/* 명함 크기(9×5cm) 학교 시간표 카드 */
+function cardHtml(k,wk){const sch=schOf(k),nOf=w=>+(sch.days[w]||0),maxN=Math.max(0,...[1,2,3,4,5].map(nOf));
+ const rows=[];let ci=0;for(const p of sch.per){if(p.n==='L'){if(ci<maxN&&ci>0)rows.push({L:p});continue}const i=ci++;if(i<maxN)rows.push({p,i})}
+ if(rows.length&&rows[rows.length-1].L)rows.pop();
+ const tpl='4.6mm '+rows.map(r=>r.L?'2.8mm':'minmax(0,1fr)').join(' ');
+ let g=`<div></div>${[1,2,3,4,5].map(w=>`<div class="d">${WD[w]}</div>`).join('')}`;
+ for(const r of rows){if(r.L){g+=`<div></div><div class="ln">점심 ${r.L.s.replace(/^0/,'')}</div>`;continue}
+  g+=`<div class="pl"><b>${r.p.n}교시</b><i>${r.p.s.replace(/^0/,'')}</i></div>`;
+  for(const w of[1,2,3,4,5]){if(r.i>=nOf(w)){g+='<div></div>';continue}const s=subjAt(k,wk,w,r.i),c=subjC(s),L=[...s].length;
+   g+=s?`<div class="c" style="background:${c[0]};color:${c[1]};font-size:${L<=2?3.3:L===3?2.8:2.2}mm">${esc(s)}</div>`:'<div class="c" style="background:#FAF3F5"></div>'}}
+ return `<div class="pc"><div class="pcL">${char({look:k.look,size:60})}<div class="pcT">시간표</div><div class="pcN">${esc(k.name)}</div><div class="pcW">${md(wk)} ~ ${md(addD(wk,4))}</div></div><div class="pcG" style="grid-template-rows:${tpl}">${g}</div><span class="in"></span></div>`}
+function cardsA4(k,wk,n){let h=`<div class="pa4"><div style="position:absolute;left:0;right:0;top:9mm;text-align:center;font-size:3.2mm;color:#B9A0AA">점선을 따라 잘라 주세요 · 배율 100%(실제 크기)로 인쇄</div>`;
+ for(let i=0;i<n;i++)h+=`<div style="position:absolute;left:${15+90*(i%2)}mm;top:${20+50*Math.floor(i/2)}mm;outline:.25mm dashed #9A9A9A">${cardHtml(k,wk)}</div>`;
+ return h+'</div>'}
+/* A4 일과표 (일주일) */
+function dayA4(k,m,dsel){const ws=dsel==='wk'?[1,2,3,4,5]:[1,2,3,4,5,6,0];
+ const PL=ws.map(w=>{const p=S.plans[k.id+'|'+m+'|'+w];const ok=p&&!p.del;return{w,wake:ok&&p.wake||'',sleep:ok&&p.sleep||'',bl:((ok&&p.blocks)||[]).filter(b=>item(b.it)).slice().sort((a,b)=>toM(a.s)-toM(b.s))}});
+ let s0=1e9,e0=0;PL.forEach(d=>{d.bl.forEach(b=>{s0=Math.min(s0,toM(b.s));e0=Math.max(e0,toM(b.e))});if(d.wake)s0=Math.min(s0,toM(d.wake));if(d.sleep&&toM(d.sleep)>12*60)e0=Math.max(e0,toM(d.sleep))});
+ if(s0>e0){s0=7*60;e0=21*60}s0=Math.floor(s0/60)*60;e0=Math.ceil(e0/60)*60;
+ const X0=21,XW=189-X0+10,cw=XW/ws.length,TY=50,TH=226,mm=TH/(e0-s0),Y=t=>TY+(t-s0)*mm;
+ let h=`<div class="pa4"><div style="position:absolute;left:10mm;top:8mm;width:20mm;height:20mm">${char({look:k.look,size:60}).replace(/width="60" height="60"/,'width="100%" height="100%"')}</div>
+ <div style="position:absolute;left:34mm;top:11mm;font-size:8mm;color:#8A3A57;line-height:1">${esc(k.name)}의 일과표</div>
+ <div style="position:absolute;left:34mm;top:21mm;font-size:3.6mm;color:#8B5A6E;font-family:var(--b)">${m==='v'?'방학':'학기중'} · ${dsel==='wk'?'월 ~ 금':'월 ~ 일'}</div>`;
+ ws.forEach((w,j)=>{const x=X0+cw*j;h+=`<div style="position:absolute;left:${x}mm;width:${cw}mm;top:33mm;text-align:center;font-size:4.6mm;color:${w===0||w===6?'#B8577A':'#6B5A63'}">${WD[w]}</div>`;
+  if(PL[j].wake)h+=`<div style="position:absolute;left:${x+1}mm;width:${cw-2}mm;top:40.5mm;height:6mm;border-radius:3mm;background:#FFF4C9;color:#7A5B00;font-size:2.8mm;display:flex;align-items:center;justify-content:center">기상 ${PL[j].wake.replace(/^0/,'')}</div>`;
+  if(PL[j].sleep)h+=`<div style="position:absolute;left:${x+1}mm;width:${cw-2}mm;top:${TY+TH+2}mm;height:6mm;border-radius:3mm;background:#EEE8FB;color:#4E3D86;font-size:2.8mm;display:flex;align-items:center;justify-content:center">취침 ${PL[j].sleep.replace(/^0/,'')}</div>`});
+ for(let t=s0;t<=e0;t+=60){h+=`<div style="position:absolute;left:10mm;width:10mm;top:${Y(t)-1.6}mm;font-size:2.8mm;color:#8C7280;text-align:right;padding-right:1.5mm;line-height:1">${(t/60)%12||12}시</div><div style="position:absolute;left:${X0}mm;right:10mm;top:${Y(t)}mm;border-top:.2mm ${t===s0||t===e0?'solid':'dashed'} #EBD9E1"></div>`}
+ ws.forEach((w,j)=>{const x=X0+cw*j;if(j)h+=`<div style="position:absolute;left:${x}mm;top:${TY}mm;height:${TH}mm;border-left:.2mm dashed #F1D9E2"></div>`;
+  for(const b of PL[j].bl){const it=item(b.it),cc=C(it),y=Y(toM(b.s)),hh=(toM(b.e)-toM(b.s))*mm;
+   const sty=b.it==='i_school'&&m==='s'?'background:repeating-linear-gradient(135deg,#E6DCE2 0 1.6mm,#F7F2F5 1.6mm 3.2mm);border:.25mm solid #DCCFD6;color:#5E4E57':it.kind==='life'?'background:#fff;border:.3mm solid #E5DCE1;color:#7A6871':it.kind==='free'?`background:#FFF7DA;border:.3mm dashed ${COL.yel.ln};color:${COL.yel.fg}`:`background:${cc.bg};color:${cc.fg}`;
+   const nm=esc(bName(b,it)),tm=b.s.replace(/^0/,'')+'–'+b.e.replace(/^0/,'');
+   h+=`<div style="position:absolute;left:${x+.7}mm;width:${cw-1.4}mm;top:${y+.3}mm;height:${Math.max(hh-.6,1.5)}mm;border-radius:1.6mm;${sty};overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.1;padding:0 .8mm">${hh>=4?`<div style="font-size:${hh>=7?3.6:2.7}mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${nm}</div>`:''}${hh>=9?`<div style="font-size:2.4mm;font-family:var(--b);margin-top:.6mm">${tm}</div>`:''}</div>`}});
+ return h+`<div style="position:absolute;left:0;right:0;bottom:4mm;text-align:center;font-size:2.6mm;color:#C2AEB8;font-family:var(--b)">우리집 하루 · ${today()} 인쇄</div></div>`}
+function doPrint(html){$('#printArea').innerHTML=html;closeSheet();setTimeout(()=>{try{window.print()}catch(e){toast('인쇄 창을 열지 못했어요')}},400)}
+addEventListener('afterprint',()=>{$('#printArea').innerHTML=''});
+function fitZ(){document.querySelectorAll('[data-fit]').forEach(el=>{el.style.zoom=1;const w=el.offsetWidth,p=el.parentNode.clientWidth-20;if(w&&p>0)el.style.zoom=Math.min(1,p/w)})}
+
 /* 시트 */
 const SCH_SH={
+ card(){const k=kid(),wk=SH.wk,off=dDiff(wk,monOf(today()))/7;const tag=off===0?'이번 주':off===1?'다음 주':off===-1?'지난주':off>0?off+'주 뒤':(-off)+'주 전';
+  return `<div class="shh"><span class="t">시간표 카드 인쇄</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div><div class="mut">명함 크기(9×5cm) · 필통에 쏙 들어가요</div>
+  <div class="row mt8" style="gap:8px"><button class="ib" data-a="pcWk" data-id="-1" aria-label="지난주">‹</button><div class="sp" style="text-align:center"><div class="j" style="font-size:16px">${tag}</div><div class="mut">${md(wk)} – ${md(addD(wk,4))}</div></div><button class="ib" data-a="pcWk" data-id="1" aria-label="다음 주">›</button></div>
+  <div class="prv mt8"><div data-fit>${cardHtml(k,wk)}</div></div>
+  <div class="card mt row"><span class="j sp" style="font-size:17px">몇 장 뽑을까요?</span><button class="ib" data-a="pcN" data-id="-1" aria-label="한 장 줄이기">−</button><span class="j" style="min-width:52px;text-align:center;font-size:22px;color:var(--pinkd)">${SH.n}장</span><button class="ib" data-a="pcN" data-id="1" aria-label="한 장 늘리기">+</button></div>
+  <div class="mut mt8">A4 한 장에 최대 10장까지 들어가요. 토토는 ${esc(k.name)}의 옷장 모습 그대로 나와요.</div>
+  <button class="btn pri full mt" data-a="pcPrint">인쇄하기</button><div class="mut mt8">인쇄 창에서 용지 A4, 배율 100%(실제 크기)로 맞춰 주세요.</div>`},
+ dayPrint(){const k=kid();
+  return `<div class="shh"><span class="t">일과표 A4 인쇄</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div>
+  <div class="grid2" style="background:#FBE3EC;border-radius:14px;padding:3px;gap:3px">${[['s','학기중'],['v','방학']].map(([v,n])=>`<button class="j" style="min-height:40px;border:0;border-radius:11px;font-size:15px;color:var(--pinkd);background:${SH.m===v?'#fff':'transparent'}" data-a="dpM" data-id="${v}">${n}</button>`).join('')}</div>
+  <div class="grid2 mt8" style="gap:6px">${[['wk','월 ~ 금'],['all','월 ~ 일']].map(([v,n])=>`<button class="chip${SH.d===v?' on':''}" data-a="dpD" data-id="${v}">${n}</button>`).join('')}</div>
+  <div class="prv mt8"><div data-fit>${dayA4(k,SH.m,SH.d)}</div></div>
+  <button class="btn pri full mt" data-a="dpPrint">인쇄하기</button><div class="mut mt8">인쇄 창에서 용지 A4로 맞춰 주세요.</div>`},
  cell(){const k=kid(),[w,i]=SH.key.split('-').map(Number),base=!!U.sbase,wk=SH.wk,cur=base?baseAt(k,w,i):subjAt(k,wk,w,i),o=S.swk[k.id+'|'+wk],chg=!base&&o&&!o.del&&o.cells&&SH.key in o.cells;
   return `<div class="shh"><span class="t">${WD[w]}요일 ${i+1}교시</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div><div class="mut">${base?'기본 시간표 · 모든 주에 들어가요':md(addD(wk,w-1))+' 이번 주에만 바뀌어요'}${!base?' · 기본: '+(baseAt(k,w,i)||'없음'):''}</div>
   <div class="row mt" style="flex-wrap:wrap;gap:6px">${SUBJS.map(s=>{const c=subjC(s);return `<button class="j" style="font-size:15px;border-radius:999px;padding:7px 14px;border:${s===cur?'2px solid '+c[1]:'0'};background:${c[0]};color:${c[1]}" data-a="cellSet" data-id="${s}">${s}</button>`}).join('')}</div>
@@ -1138,11 +1217,14 @@ const SCH_SH={
   <label class="lb" for="ev_txt">내용</label><input type="text" id="ev_txt" value="${esc(e.txt||'')}" placeholder="${{'단원평가':'예: 3단원 분수','수행평가':'예: 말하기 – 자기소개','숙제':'예: 주제 글쓰기 – 나의 꿈','준비물':'예: 물감, 붓, 팔레트','행사':'예: 학예회 리허설'}[e.type]}" data-ch="evTxt">
   ${e.type==='단원평가'||e.type==='수행평가'?`<button class="row mt" style="width:100%;gap:10px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;text-align:left;font-family:inherit" data-a="evP"><span class="sp"><span style="font-size:14px;display:block">미리 ${e.type==='단원평가'?'복습':'준비'} 할 일 제안하기</span><span class="mut">2일 전부터 오늘 화면에서 추천해요</span></span><span style="width:44px;height:26px;border-radius:13px;background:${e.prep?'#F08AAE':'#E5D2DA'};position:relative;flex-shrink:0"><span style="position:absolute;${e.prep?'right':'left'}:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff"></span></span></button>`:''}
   <div class="grid2 mt" style="grid-template-columns:1fr 2fr">${SH.isNew?`<button class="btn" data-a="closeSheet">취소</button>`:`<button class="btn" style="color:#9A3F36" data-a="evDel">지우기</button>`}<button class="btn pri" data-a="evSave">저장</button></div>`},
- schSet(){const k=kid(),s=SH.sch;return `<div class="shh"><span class="t">교시 시간 · 요일별 교시</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div>
+ schSet(){const k=kid(),s=SH.sch,N=schCls(s).length;const lastJ=s.per.map(p=>p.n).lastIndexOf(s.per.filter(p=>p.n!=='L').map(p=>p.n).pop());
+  const opts=[];for(let n=Math.max(1,N-3);n<=N;n++)opts.push(n);
+  return `<div class="shh"><span class="t">교시 시간 · 요일별 교시</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div>
   <label class="lb" for="ss_go" style="margin-top:0">등교 시간</label><input type="time" id="ss_go" value="${s.go}">
-  <div class="lb">교시 시간</div><div style="display:flex;flex-direction:column;gap:6px">${s.per.map((p,j)=>`<div class="row" style="gap:6px"><span class="j" style="width:46px;font-size:14px;color:#8A3A57">${p.n==='L'?'점심':p.n+'교시'}</span><input type="time" id="ss_s${j}" value="${p.s}" style="flex:1;min-width:0"><span class="mut">–</span><input type="time" id="ss_e${j}" value="${p.e}" style="flex:1;min-width:0"></div>`).join('')}</div>
-  <div class="lb">요일별 몇 교시까지?</div><div style="display:flex;flex-direction:column;gap:6px">${[1,2,3,4,5].map(w=>`<div class="row" style="gap:6px"><span class="j" style="width:46px;font-size:15px">${WD[w]}</span>${[4,5,6].map(n=>`<button class="chip${+(s.days[w]||0)===n?' on':''}" style="min-height:34px" data-a="ssDay" data-id="${w}-${n}">${n}교시</button>`).join('')}</div>`).join('')}</div>
-  <div class="mut mt">저장하면 학기중 일과표의 '학교' 시간도 등교 – 하교 시간으로 맞춰져요.</div>
+  <div class="lb">교시 시간 <span class="mut">· 학년이 바뀌면 여기서 교시를 늘리거나 줄여요</span></div><div style="display:flex;flex-direction:column;gap:6px">${s.per.map((p,j)=>`<div class="row" style="gap:6px"><span class="j" style="width:46px;font-size:14px;color:#8A3A57">${p.n==='L'?'점심':p.n+'교시'}</span><input type="time" id="ss_s${j}" value="${p.s}" style="flex:1;min-width:0"><span class="mut">–</span><input type="time" id="ss_e${j}" value="${p.e}" style="flex:1;min-width:0">${j===lastJ&&N>1?`<button class="ib" style="width:38px;height:38px" data-a="ssDelP" aria-label="${p.n}교시 빼기">${IC.x}</button>`:'<span style="width:38px;flex-shrink:0"></span>'}</div>`).join('')}</div>
+  <button class="btn dash full mt8" data-a="ssAddP">+ ${N+1}교시 추가</button>
+  <div class="lb">요일별 몇 교시까지?</div><div style="display:flex;flex-direction:column;gap:6px">${[1,2,3,4,5].map(w=>`<div class="row" style="gap:6px;flex-wrap:wrap"><span class="j" style="width:46px;font-size:15px">${WD[w]}</span>${opts.map(n=>`<button class="chip${+(s.days[w]||0)===n?' on':''}" style="min-height:34px" data-a="ssDay" data-id="${w}-${n}">${n}교시</button>`).join('')}</div>`).join('')}</div>
+  <div class="mut mt">교시 시간을 바꾸면 순서는 시작 시간 순으로 저절로 맞춰져요. 저장하면 학기중 일과표의 '학교' 시간도 등교 – 하교 시간으로 맞춰져요.</div>
   <button class="btn pri full mt" data-a="ssSave">저장</button>`},
  photo(){const v=PHC[SH.key];return `<div class="shh"><span class="t">주간학습안내</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div>${v?`<div style="max-height:62vh;overflow:auto;border-radius:12px;border:1px solid var(--line);background:#fff"><img src="${v}" alt="주간학습안내 사진" style="width:${SH.z?'220%':'100%'};display:block" data-a="phZoom"></div><div class="mut mt8">사진을 누르면 ${SH.z?'원래 크기로':'크게'} 볼 수 있어요</div>`:`<div class="mut">아직 사진이 없어요.</div>`}
   <div class="grid2 mt"><button class="btn" data-a="phPick" data-id="${SH.key}">${v?'사진 바꾸기':'사진 넣기'}</button>${v?`<button class="btn" style="color:#9A3F36" data-a="phDel">사진 지우기</button>`:'<span></span>'}</div>`}
@@ -1178,7 +1260,16 @@ const SCH_A={
  schSet:()=>openSheet('schSet',{sch:JSON.parse(JSON.stringify(schOf(kid())))}),
  ssDay:d=>{const[w,n]=d.id.split('-').map(Number);SH.sch.days[w]=n;SCH_A.ssRead();renderSheet()},
  ssRead:()=>{const s=SH.sch;const g=$('#ss_go');if(g&&g.value)s.go=g.value;s.per.forEach((p,j)=>{const a=$('#ss_s'+j),b=$('#ss_e'+j);if(a&&a.value)p.s=a.value;if(b&&b.value)p.e=b.value})},
- ssSave:()=>{SCH_A.ssRead();const k=kid();put('sch',SH.sch);const n=syncSchoolPlan(k);closeSheet();render();toast(n?'저장했어요 · 일과표의 학교 시간도 맞췄어요':'저장했어요')},
+ ssAddP:()=>{SCH_A.ssRead();const s=SH.sch,N=schCls(s).length;const ends=s.per.map(p=>toM(p.e));const st=Math.max(...ends)+10;s.per.push({n:String(N+1),s:hm2(st),e:hm2(st+40)});renderSheet()},
+ ssDelP:()=>{SCH_A.ssRead();const s=SH.sch;for(let j=s.per.length-1;j>=0;j--)if(s.per[j].n!=='L'){s.per.splice(j,1);break}const N=schCls(s).length;for(const w in s.days)if(+s.days[w]>N)s.days[w]=N;renderSheet()},
+ ssSave:()=>{SCH_A.ssRead();const k=kid();{const s=SH.sch;s.per.sort((a,b)=>toM(a.s)-toM(b.s));let n=1;s.per.forEach(p=>{if(p.n!=='L')p.n=String(n++)});const N=n-1;for(const w in s.days)if(+s.days[w]>N)s.days[w]=N}put('sch',SH.sch);const n=syncSchoolPlan(k);closeSheet();render();toast(n?'저장했어요 · 일과표의 학교 시간도 맞췄어요':'저장했어요')},
+ cardOpen:()=>{const T=today(),w=parseD(T).getDay();let wk=addD(monOf(T),7*(U.swo||0));if(!(U.swo||0)&&(w===0||w===6))wk=addD(wk,7);openSheet('card',{wk,n:+(lsGet('dl_pcn',2))||2})},
+ pcWk:d=>{SH.wk=addD(SH.wk,7*(+d.id));renderSheet()},
+ pcN:d=>{SH.n=Math.max(1,Math.min(10,SH.n+(+d.id)));lsSet('dl_pcn',SH.n);renderSheet()},
+ pcPrint:()=>doPrint(cardsA4(kid(),SH.wk,SH.n)),
+ dayPrintOpen:()=>openSheet('dayPrint',{m:U.pm||'s',d:'all'}),
+ dpM:d=>{SH.m=d.id;renderSheet()},dpD:d=>{SH.d=d.id;renderSheet()},
+ dpPrint:()=>doPrint(dayA4(kid(),SH.m,SH.d)),
  phPick:d=>{PHK=d.id;$('#phIn').click()},
  phView:d=>{if(!PHC[d.id])return SCH_A.phPick(d);openSheet('photo',{key:d.id})},
  phZoom:()=>{SH.z=!SH.z;renderSheet()},
