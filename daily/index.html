@@ -517,6 +517,7 @@ function vToday(k){const T=today(),c=compute(k,T);const stToday=stkOf(k).filter(
  ${schoolToday(k,T)}
  ${prepCard(k,T)}
  ${goalBars(k,c)}
+ ${jarCard(k)}
  ${gemBanner(k)}
  ${run?`<button class="btn full mt8" style="border-color:#F08AAE;background:#FFF0F5;color:var(--pinkd)" data-a="openTimer">⏱ ${esc((item(run.it)||{}).name||'')} 하는 중 · 눌러서 타이머 보기</button>`:''}
  <div class="grid2 mt" style="background:#FBE3EC;border-radius:14px;padding:3px;gap:3px">${[['list','목록으로 보기'],['grid','시간표로 보기']].map(([v,n])=>`<button class="j" style="min-height:40px;border:0;border-radius:11px;font-size:15px;color:var(--pinkd);background:${(U.todayV||'list')===v?'#fff':'transparent'}" data-a="todayV" data-id="${v}">${n}</button>`).join('')}</div>
@@ -614,6 +615,89 @@ function goalBars(k,c){const its=c.tasks.filter(it=>c.goals[it.id]);if(!its.leng
  if(gv==='blk')return `<div class="card mt8" style="padding:10px 12px">${head}${goalBlocks(k,c,its)}</div>`;
  return `<div class="card mt8" style="padding:10px 12px">${head}${its.map(it=>{const g=c.goals[it.id],m=(c.per[it.id]||0)+(run&&run.it===it.id?netMin(run):0),cc=C(it),done=m>=g-0.01;
   const pc=Math.round(m/g*100);return `<div style="display:grid;grid-template-columns:66px minmax(0,1fr) 38px 70px;align-items:center;gap:6px;min-height:28px"><span class="row" style="gap:4px;font-size:13px">${itIcon(it,18)}${esc(it.name)}</span><div style="height:10px;background:${cc.soft};border-radius:999px;overflow:hidden"><div style="width:${Math.min(100,pc)}%;height:100%;background:${cc.ring};border-radius:999px"></div></div><span class="j" style="font-size:13px;text-align:right;color:${pc>100?'#1F8A5B':pc===100?'#2F6FD0':'#D2455A'}">${pc}%</span><span style="font-size:12px;text-align:right;color:${done?'#1F6B53':'var(--tx2)'}">${Math.floor(m)} / ${g}m${done?' ✓':''}</span></div>`}).join('')}</div>`}
+/* ----- 보석 유리병: 지난 날의 블록을 모두 모아 담아요 ----- */
+/* 따로 저장하지 않고 기록(세션)에서 날마다 다시 세요. 기록을 고치거나 지우면 병 안의 블록도 같이 맞춰지고, 가족 동기화도 그대로 돼요 */
+const GOLD=['#FFD23F','#C98A0B'];
+const jarCap=()=>Math.max(20,+cfg().jarCap||100);
+function jarData(k){const M={};const add=(d,id,m)=>{const key=d+'|'+id;M[key]=(M[key]||0)+m};
+ for(const s of vals(S.sess))if(s.kid===k.id&&s.date)add(s.date,s.it,netMin(s));
+ const run=S.run[k.id]&&!S.run[k.id].del?S.run[k.id]:null;if(run)add(dateOf(run.st),run.it,netMin(run));
+ const ord={};items().forEach((x,i)=>ord[x.id]=i);
+ const keys=Object.keys(M).filter(key=>{const it=item(key.split('|')[1]);return it&&['daily','extra'].includes(it.kind)}).sort((a,b)=>{const[da,ia]=a.split('|'),[db,ib]=b.split('|');return da<db?-1:da>db?1:(ord[ia]||0)-(ord[ib]||0)});
+ const T=today(),list=[],by={};let gold=0,tod=0;
+ for(const key of keys){const[d,id]=key.split('|'),it=item(id),n=Math.floor(M[key]/10+1e-6);if(!n)continue;const g=goalOf(k,it),slots=g>0?Math.ceil(g/10):Infinity;const[c,dk]=gemC(it);
+  for(let i=0;i<n;i++){const gd=i>=slots;list.push({d,id,c:gd?GOLD[0]:c,dk:gd?GOLD[1]:dk,gd});if(gd)gold++;if(d===T)tod++}
+  by[id]=(by[id]||0)+n}
+ const cap=jarCap(),full=Math.floor(list.length/cap);
+ return{list,by,gold,tod,cap,full,cur:list.slice(full*cap),fullAt:[...Array(full)].map((_,i)=>list[(i+1)*cap-1].d)}}
+const f1=v=>v.toFixed(1);
+/* 병 안 보석: 오늘 목표 블록과 같은 모양 · 조금 투명하게 */
+const GPAL={};
+const gemPal=(c,dk)=>GPAL[c+dk]||(GPAL[c+dk]={top:mixC(c,'#ffffff',.45),left:mixC(c,'#ffffff',.15),right:mixC(c,dk,.5),bot:mixC(dk,'#000000',.06),ol:mixC(dk,'#000000',.15),g1:mixC(mixC(c,'#ffffff',.6),'#ffc9ec',.3),g2:mixC(c,'#ffffff',.28),g3:mixC(c,'#8fb8ff',.3)});
+const gemShape=(p,gid,sp)=>`<g opacity=".86"><path d="M4 0H46L41 5H9Z" fill="${p.top}"/><path d="M9 19H41L46 24H4Z" fill="${p.bot}"/><path d="M0 4L4 0L9 5L9 19L4 24L0 20Z" fill="${p.left}"/><path d="M50 4L46 0L41 5L41 19L46 24L50 20Z" fill="${p.right}"/><rect x="9" y="5" width="32" height="14" fill="url(#${gid})"/></g><path d="M9 5L4 0M41 5L46 0M9 19L4 24M41 19L46 24M9 5L17 12L9 19M41 5L33 12L41 19M17 12H33" stroke="#fff" stroke-opacity=".7" stroke-width="1" fill="none"/><path d="M4 .6H46L49.4 4V20L46 23.4H4L.6 20V4Z" fill="none" stroke="${p.ol}" stroke-opacity=".8" stroke-width="1.4" stroke-linejoin="round"/><path d="M11 7.6L21 7.6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".95"/>${sp?'<path d="M41 2l1.4 3.6 3.6 1.4-3.6 1.4L41 12l-1.4-3.6L36 7l3.6-1.4z" fill="#fff"/>':''}`;
+const spark=(x,y,r,o=1)=>`<path d="M${x} ${y-r}Q${x+r*.18} ${y-r*.18} ${x+r} ${y}Q${x+r*.18} ${y+r*.18} ${x} ${y+r}Q${x-r*.18} ${y+r*.18} ${x-r} ${y}Q${x-r*.18} ${y-r*.18} ${x} ${y-r}Z" fill="#fff" opacity="${o}"/>`;
+function jarSvg(tok,cap,o={}){const W=o.w||120,cid='jc'+(o.id||'')+Math.random().toString(36).slice(2,6);
+ const body='M72 64 C72 76 30 78 30 104 L30 230 Q30 252 54 252 L146 252 Q170 252 170 230 L170 104 C170 78 128 76 128 64 Z';
+ const X0=36,BW=128,YB=247,BH=164;const cols=Math.max(4,Math.round(Math.sqrt(cap*BW/(BH*2.1)))),rows=Math.ceil(cap/cols),cw=BW/cols,ch=BH/rows;
+ const pals={},defs=[];let pi=0;const gidOf=t=>{const key=t.c+t.dk;if(!pals[key]){const p=gemPal(t.c,t.dk),id=cid+'g'+(pi++);pals[key]={p,id};defs.push(`<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="${p.g1}"/><stop offset=".65" stop-color="${p.g2}"/><stop offset="1" stop-color="${p.g3}"/></linearGradient>`)}return pals[key]};
+ let g='';tok.forEach((t,i)=>{const r=Math.floor(i/cols),c=i%cols,hs=h32(t.d+t.id+i);const jx=((hs%100)/100-.5)*cw*.3,jy=(((hs>>>7)%100)/100-.5)*ch*.3,rot=((hs>>>14)%44)-22,sz=.92+((hs>>>20)%20)/100;
+  const x=X0+(c+.5+(r%2?.25:-.1))*cw+jx,y=YB-(r+.5)*ch+jy,s=cw*1.12*sz/50;const P=gidOf(t);
+  const an=o.from!=null&&i>=o.from?` style="animation:gemdrop .6s cubic-bezier(.3,1.4,.6,1) ${Math.min(2.4,(i-o.from)*.08).toFixed(2)}s both"`:'';
+  g+=`<g${an}><g transform="translate(${f1(x)} ${f1(y)}) rotate(${rot}) scale(${s.toFixed(3)}) translate(-25 -12)">${gemShape(P.p,P.id,t.gd||hs%9===0)}</g></g>`});
+ const lab=(o.no||o.lab)&&W>=90;
+ return `<svg viewBox="0 0 200 262" width="${W}" height="${Math.round(W*1.31)}" aria-hidden="true" style="display:block;overflow:visible;flex-shrink:0"><defs>${defs.join('')}
+ <clipPath id="${cid}c"><path d="${body}"/></clipPath>
+ <linearGradient id="${cid}gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".1" stop-color="#fff" stop-opacity=".18"/><stop offset=".45" stop-color="#fff" stop-opacity=".03"/><stop offset=".86" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".7"/></linearGradient>
+ <linearGradient id="${cid}hl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".7" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+ <linearGradient id="${cid}st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C7DAF2"/><stop offset=".5" stop-color="#EEF5FF"/><stop offset="1" stop-color="#C9BEEA"/></linearGradient>
+ <linearGradient id="${cid}lb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBE7A6"/><stop offset="1" stop-color="#E5BD55"/></linearGradient>
+ <radialGradient id="${cid}sh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#B9A4D6" stop-opacity=".45"/><stop offset="1" stop-color="#B9A4D6" stop-opacity="0"/></radialGradient></defs>
+ <ellipse cx="100" cy="255" rx="80" ry="8" fill="url(#${cid}sh)"/>
+ <path d="${body}" fill="#EEF6FF" fill-opacity=".45"/>
+ <g clip-path="url(#${cid}c)">${g}</g>
+ <path d="${body}" fill="url(#${cid}gl)"/>
+ <path d="M36 234 Q36 247 55 247 L145 247 Q164 247 164 234" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="5" stroke-linecap="round"/>
+ <path d="${body}" fill="none" stroke="url(#${cid}st)" stroke-width="2.6" stroke-linejoin="round"/>
+ <path d="M42 108 Q38 120 38 140 L38 222 Q38 230 44 232 L48 232 L48 140 Q48 118 52 106 Z" fill="url(#${cid}hl)" opacity=".85"/>
+ <path d="M76 82 Q60 88 52 98" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+ <path d="M161 120 L161 214" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>
+ ${lab?`<ellipse cx="100" cy="188" rx="${o.lab?52:44}" ry="${o.lab?20:17}" fill="url(#${cid}lb)" stroke="#C99A1E" stroke-width="1"/><path d="M64 180 Q84 173 104 173" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".6"/><text x="100" y="${o.lab?195:194}" text-anchor="middle" font-family="Jua,sans-serif" font-size="${o.lab?([...o.lab].length>4?17:21):16}" fill="#5A4200">${esc(o.lab||o.no+'번 병')}</text>`:''}
+ <rect x="80" y="34" width="40" height="20" rx="4" fill="#DCEAFB" fill-opacity=".6" stroke="#B8CFEC" stroke-width="1.2"/>
+ <path d="M72 50 L72 64 M128 50 L128 64" stroke="url(#${cid}st)" stroke-width="2.6"/><rect x="72" y="52" width="56" height="12" fill="#fff" fill-opacity=".25"/>
+ <rect x="64" y="42" width="72" height="11" rx="5.5" fill="#F4F9FF" fill-opacity=".7" stroke="url(#${cid}st)" stroke-width="2.2"/><path d="M70 45.5 H92" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+ <g transform="translate(0 10)" stroke="#fff" stroke-width=".9" stroke-linejoin="round">
+  <polygon points="80,12 90,6 110,6 120,12" fill="#F4F9FF"/><polygon points="82,-4 118,-4 110,6 90,6" fill="#FFFFFF"/>
+  <polygon points="64,12 82,-4 90,6 80,12" fill="#D8E8FC"/><polygon points="136,12 118,-4 110,6 120,12" fill="#EADFFC"/>
+  <polygon points="64,12 80,12 88,26 76,26" fill="#BFD5F3"/><polygon points="80,12 120,12 112,26 88,26" fill="#DCE9FB"/><polygon points="120,12 136,12 124,26 112,26" fill="#D3C5F1"/>
+  <polygon points="82,-4 118,-4 136,12 124,26 76,26 64,12" fill="none" stroke="#9FB9DF" stroke-width="1.6"/>
+  <path d="M86 -1 L98 -1" stroke-width="2.2" stroke-linecap="round"/></g>
+ ${spark(124,8,6)}${spark(58,120,4,.9)}${spark(150,150,3.5,.8)}${W>=100?spark(70,214,3,.8)+spark(141,96,3,.75):''}
+ </svg>`}
+const JARP={};
+const jarOf=(list,cap)=>{const full=Math.floor(list.length/cap);return{n:list.length,full,cur:list.slice(full*cap),fullAt:[...Array(full)].map((_,i)=>list[(i+1)*cap-1].d)}};
+/* 지난번 화면보다 늘어난 보석만 떨어지는 모습으로 보여줘요 */
+function jarFrom(key,J,cap,first,name){const prev=JARP[key];JARP[key]=J.n;if(prev==null)return first==null||first<0?null:first;if(prev>=J.n)return null;
+ if(name&&Math.floor(prev/cap)<J.full)setTimeout(()=>toast(`${name} 병이 가득 찼어! 새 병에 담아요 🎉`),300);return Math.max(0,prev-J.full*cap)}
+/* 영역(할 일 항목)마다 병 하나 */
+function jarAreas(k,D){const ids=items().filter(it=>['daily','extra'].includes(it.kind)&&(D.by[it.id]||(it.kind==='daily'&&goalOf(k,it)>0))).map(it=>it.id);
+ return ids.map(id=>{const it=item(id),L=D.list.filter(t=>t.id===id);return{id,it,L,J:jarOf(L,D.cap),tod:L.filter(t=>t.d===today()).length,gold:L.filter(t=>t.gd).length}})}
+function jarCard(k){const D=jarData(k),A2=jarAreas(k,D);
+ const cells=A2.map(a=>{const from=jarFrom(k.id+'|t|'+a.id,a.J,D.cap,null,a.it.name);return `<span style="display:flex;flex-direction:column;align-items:center;min-width:0">${jarSvg(a.J.cur,D.cap,{w:40,from,id:'t'+a.id})}<span style="font-size:10px;color:var(--tx2);white-space:nowrap;margin-top:2px">${esc(a.it.name)}</span><span class="j" style="font-size:12px;color:${gemC(a.it)[1]}">${a.J.n}${a.tod?`<span style="font-size:10px;color:#C99A1E"> +${a.tod}</span>`:''}</span></span>`}).join('');
+ return `<button class="mt8" style="display:block;width:100%;text-align:left;background:linear-gradient(135deg,#F2F8FE,#FFF6FA);border:1.5px solid #C9DCF6;border-radius:18px;padding:10px 12px;font-family:inherit;color:inherit" data-a="goJar"><span class="row"><span class="j sp" style="font-size:16px;color:#285A87">보석 유리병</span><span style="font-size:12px;color:#4F6E96">모두 <b class="j" style="font-size:17px;color:#1E4C78">${D.list.length}</b>개${D.tod?` · 오늘 +${D.tod}`:''} ›</span></span><span style="display:grid;grid-template-columns:repeat(${Math.max(4,A2.length)},minmax(0,1fr));gap:2px;margin-top:6px;align-items:end">${cells||'<span class="mut">10m마다 보석 1개가 병에 담겨요</span>'}</span></button>`}
+function chart7(T,L){const days=[...Array(7)].map((_,i)=>addD(T,i-6)),per=days.map(d=>L.filter(t=>t.d===d).length),mx=Math.max(1,...per);
+ return `<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;height:124px">${per.map((v,i)=>`<div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><span style="font-size:11px;color:var(--tx2)">${v||''}</span><div style="width:70%;height:${Math.round(v/mx*88)}px;min-height:${v?4:2}px;background:${v?'#8DC0EC':'#F1EDF0'};border-radius:6px 6px 2px 2px"></div><span style="font-size:11px;color:${days[i]===T?'#B8577A':'var(--tx3)'};margin-top:3px">${WD[parseD(days[i]).getDay()]}</span></div>`).join('')}</div>`}
+function vJar(k){const D=jarData(k),T=today(),A2=jarAreas(k,D);const sel=A2.find(a=>a.id===U.jarSel);
+ if(sel){const a=sel,J=a.J,dk=gemC(a.it)[1];const from=jarFrom(k.id+'|j|'+a.id,J,D.cap,J.cur.findIndex(t=>t.d===T),a.it.name);
+  let h=`<button class="btn sm mt" data-a="jarSel" data-id="">‹ 모든 병</button><div class="card mt8" style="background:linear-gradient(#F2F8FE,#fff);display:flex;flex-direction:column;align-items:center;padding:16px 14px">${jarSvg(J.cur,D.cap,{w:210,lab:a.it.name,from,id:'s'})}
+  <div class="row" style="gap:6px;margin-top:8px">${itIcon(a.it,24)}<span class="j" style="font-size:30px;color:${dk}">${J.n}개</span></div><div class="mut">${esc(a.it.name)} 보석 · ${fmtMin(J.n*10)} 넘게 했어${a.gold?` · 금색 보석 ${a.gold}개`:''}</div>
+  <div style="width:100%;margin-top:10px"><div class="row" style="font-size:13px;color:#285A87"><span class="sp">${J.full+1}번째 병</span><span class="j">${J.cur.length} / ${D.cap}</span></div><div style="height:12px;background:#F1EDF0;border-radius:999px;overflow:hidden;margin-top:3px"><div style="width:${(J.cur.length/D.cap*100).toFixed(0)}%;height:100%;background:${dk};border-radius:999px"></div></div><div class="mut" style="margin-top:3px">${D.cap-J.cur.length}개 더 모으면 병이 가득 차요${a.tod?` · 오늘 +${a.tod}개`:''}</div></div></div>`;
+  if(J.full){const show=Math.min(J.full,8),st=J.full-show;h+=`<div class="card mt"><div class="h2">가득 찬 ${esc(a.it.name)} 병 ${J.full}개</div><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;justify-items:center">${[...Array(show)].map((_,j)=>{const i=st+j;return `<div style="text-align:center">${jarSvg(a.L.slice(i*D.cap,(i+1)*D.cap),D.cap,{w:62,id:'f'+i})}<div class="j" style="font-size:12px;color:#285A87;margin-top:3px">${i+1}번 병</div><div style="font-size:10px;color:var(--tx3)">${md(J.fullAt[i])} 가득</div></div>`}).join('')}</div>${st?`<div class="mut mt8">그 전 병 ${st}개는 줄여서 안 보여요</div>`:''}</div>`}
+  return h+`<div class="card mt"><div class="h2">최근 7일 ${esc(a.it.name)} 보석</div>${chart7(T,a.L)}</div>`}
+ let h=`<div class="card mt" style="background:linear-gradient(#F2F8FE,#fff)"><div class="row"><span class="sp"><span class="j" style="font-size:26px;color:#1E4C78">${D.list.length}개</span> <span class="mut">모두 모은 보석</span></span>${D.tod?`<span style="background:#FFF1C9;color:#7A5B00;border-radius:999px;padding:3px 10px;font-size:12px">오늘 +${D.tod}</span>`:''}</div><div class="mut">${fmtMin(D.list.length*10)} 넘게 공부했어 · 병을 누르면 크게 봐요</div>
+ <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 6px;margin-top:14px;padding-bottom:4px">${A2.map(a=>{const from=jarFrom(k.id+'|j|'+a.id,a.J,D.cap,a.J.cur.findIndex(t=>t.d===T),a.it.name);return `<button style="border:0;background:transparent;padding:0;font-family:inherit;color:inherit;display:flex;flex-direction:column;align-items:center" data-a="jarSel" data-id="${a.id}">${jarSvg(a.J.cur,D.cap,{w:96,lab:a.it.name,from,id:'a'+a.id})}<span style="display:block;width:100%;height:7px;margin-top:-4px;border-radius:4px;background:linear-gradient(#F3E4D6,#DCC3AE);box-shadow:0 2px 3px rgba(150,110,80,.18)"></span><span class="j" style="font-size:16px;color:${gemC(a.it)[1]};margin-top:4px">${a.J.n}개</span><span style="font-size:11px;color:var(--tx3)">${a.J.cur.length}/${D.cap}${a.J.full?` · 가득 ${a.J.full}병`:''}</span></button>`}).join('')}</div></div>`;
+ if(D.gold)h+=`<div class="row mt8" style="gap:8px;background:#FFF6D6;border-radius:12px;padding:8px 12px;font-size:13px;color:#7A5B00"><span style="width:22px">${gemBlockSvg(GOLD[0],GOLD[1],11)}</span><span class="sp">목표보다 더 해서 금색이 된 보석 <b>${D.gold}개</b> · 그 영역 병에 같이 담겨요</span></div>`;
+ h+=`<div class="card mt"><div class="h2">최근 7일 병에 담은 보석</div>${chart7(T,D.list)}</div>`;
+ return h+`<div class="mut mt8">보석 1개 = 한 항목을 그날 10m 한 것 (오늘 목표 블록과 같은 계산) · 기록을 고치거나 지우면 병 안의 보석도 같이 바뀌어요.</div>`}
 function listView(k,date,c){const ss=c.ss,run=c.run,nowM=c.nowM,isT=date===today(),plan=c.plan;
  const pill=(bg,fg,t)=>`<span style="background:${bg};color:${fg};border-radius:999px;padding:2px 9px;font-size:11px;white-space:nowrap">${t}</span>`;
  const ev=[];const pm=planMeta(k.id,date),dr=dayRec(k.id,date)||{};
@@ -938,10 +1022,10 @@ function rvMonth(k){const T=today(),base=parseD(T);base.setDate(1);base.setMonth
 const charName=k=>{const f=(k.look||{}).friend||'bunny';return f==='bunny'?'토토':FRIENDS[f][0]};
 const unl=()=>Object.assign({dress:20,pajama:30,cape:40,cat:15,bear:50,puppy:70},cfg().unlock||{});
 function vShelf(k){return `<div class="wrap"><div class="row"><div class="j sp" style="font-size:24px;color:var(--pinkd)">책장</div><span class="mut">${esc(k.name)}</span></div>`+vTower(k)+`<div style="height:12px"></div></div>`}
-function vStickers(k){const sub=U.sb==='gems'?'gems':'stk';
- let h=`<div class="wrap"><div class="row"><div class="j sp" style="font-size:24px;color:var(--pinkd)">${sub==='gems'?'보물 · 보석함':'보물 · 스티커'}</div><span class="mut">${esc(k.name)}</span></div>
- <div class="grid2 mt8" style="background:#FBE3EC;border-radius:16px;padding:4px;gap:4px">${[['stk','스티커'],['gems','보석함']].map(([m,n])=>`<button class="j" style="min-height:42px;border:0;border-radius:12px;font-size:16px;color:var(--pinkd);background:${sub===m?'#fff':'transparent'}" data-a="sb" data-id="${m}">${n}</button>`).join('')}</div>`;
- return h+(sub==='gems'?vGems(k):vStk(k))+`<div style="height:12px"></div></div>`}
+function vStickers(k){const sub=U.sb==='gems'||U.sb==='jar'?U.sb:'stk';
+ let h=`<div class="wrap"><div class="row"><div class="j sp" style="font-size:24px;color:var(--pinkd)">보물 · ${{stk:'스티커',gems:'보석함',jar:'유리병'}[sub]}</div><span class="mut">${esc(k.name)}</span></div>
+ <div class="grid3 mt8" style="background:#FBE3EC;border-radius:16px;padding:4px;gap:4px">${[['stk','스티커'],['gems','보석함'],['jar','유리병']].map(([m,n])=>`<button class="j" style="min-height:42px;border:0;border-radius:12px;font-size:16px;color:var(--pinkd);background:${sub===m?'#fff':'transparent'}" data-a="sb" data-id="${m}">${n}</button>`).join('')}</div>`;
+ return h+(sub==='gems'?vGems(k):sub==='jar'?vJar(k):vStk(k))+`<div style="height:12px"></div></div>`}
 function vStk(k){const all=stkOf(k),tot=all.length,avail=tot-(+k.spent||0),R=cfg().reward||{n:30,label:''};const lv=Math.floor(tot/10)+1;
  const U2=unl(),nexts=Object.entries(U2).filter(([x,n])=>n>tot).sort((a,b)=>a[1]-b[1]);const nm={dress:'원피스',pajama:'잠옷',cape:'망토',cat:'고양이 친구',bear:'곰 친구',puppy:'강아지 친구'};
  const T=today(),mon=addD(T,-((parseD(T).getDay()+6)%7));const types=['task','goal','ontime','less'];
@@ -1012,6 +1096,7 @@ function vSettings(k){const c=cfg();const rdOpt=p=>`<option value="">연결 안 
  h+=`<button class="btn dash full mt" data-a="itAdd">+ 항목 추가</button></div>
  <div class="card mt"><div class="h2">방학 기간</div><div class="grid2"><div><label class="lb">시작</label><input type="date" value="${c.vacFrom||''}" data-ch="vacFrom"></div><div><label class="lb">끝</label><input type="date" value="${c.vacTo||''}" data-ch="vacTo"></div></div></div>
  <div class="card mt"><div class="h2">스티커 선물</div><div class="grid2"><div><label class="lb">스티커 개수</label><input type="number" value="${(c.reward||{}).n||30}" data-ch="rwN"></div><div><label class="lb">선물</label><input type="text" value="${esc((c.reward||{}).label||'')}" data-ch="rwL"></div></div>
+ <label class="lb">보석 유리병 하나에 담기는 보석 수 <span class="mut">(영역마다 병 하나 · 가득 차면 새 병 · 기본 100개)</span></label><input type="number" min="20" value="${jarCap()}" data-ch="jarCap">
  <label class="lb">옷장이 열리는 스티커 개수</label><div class="grid3">${Object.entries({dress:'원피스',pajama:'잠옷',cape:'망토',cat:'고양이',bear:'곰',puppy:'강아지'}).map(([u,n])=>`<label style="font-size:12px;color:var(--tx2)">${n}<input type="number" value="${unl()[u]}" data-ch="unl" data-id="${u}"></label>`).join('')}</div></div>
  <div class="card mt"><div class="h2">설정 잠금</div><div class="mut">숫자 4자리를 넣으면 설정을 열 때 물어봐요. 비우면 잠그지 않아요.</div><input type="password" inputmode="numeric" maxlength="4" value="${esc(c.pin||'')}" data-ch="pin" class="mt8"></div>
  <div class="card mt"><div class="h2">PC·휴대폰 동기화 (Firebase)</div><div class="row"><span class="dot" style="background:${syncColor()}"></span><span>${{on:'동기화 중이에요',syncing:'동기화하는 중…',error:'문제가 생겼어요',login:'로그인이 필요해요',off:'연결 안 됨'}[FB.st]}</span></div>${FB.msg?`<div style="color:#A32D2D;font-size:13px">${esc(FB.msg)}</div>`:''}`;
@@ -1421,7 +1506,7 @@ const A={
  todayV:d=>{U.todayV=d.id;saveU();U.scrollNow=true;render()},
  rv:d=>{U.rv=d.id;U.ro=0;render()},rvNav:d=>{U.ro=Math.min(0,(U.ro||0)+(+d.id));render()},
  rvGoDay:d=>{U.rdm='day';U.rcm=0;U.rv='day';U.ro=Math.round((parseD(d.id)-parseD(today()))/864e5);if(U.ro>0)U.ro=0;render();scrollTo(0,0)},
- sb:d=>{U.sb=d.id;render()},goGems:()=>{U.tab='stk';U.sb='gems';U.view=null;render();scrollTo(0,0)},tp:d=>{U.tp=d.id;render()},tu:d=>{U.tu=d.id;render()},
+ sb:d=>{U.sb=d.id;render()},goGems:()=>{U.tab='stk';U.sb='gems';U.view=null;render();scrollTo(0,0)},jarSel:d=>{U.jarSel=d.id;render();scrollTo(0,0)},goJar:()=>{U.tab='stk';U.sb='jar';U.jarSel='';U.view=null;render();scrollTo(0,0)},tp:d=>{U.tp=d.id;render()},tu:d=>{U.tu=d.id;render()},
  goalSet:()=>openSheet('goalSet'),goalSave:()=>{const k=kid(),lang=U.tl||'en';k.bookGoals=Object.assign({},k.bookGoals,{[lang]:{books:Math.max(1,+$('#gb').value||1000),pages:Math.max(1,+$('#gp').value||10000)}});put('kids',k);closeSheet();render()},
  scanOpen:()=>{SH={t:'scan'};renderSheet();scanStart()},scanBack:()=>{scanStop();SH={t:'finish'};renderSheet()},
  scLib:d=>{SH.lib=d.id==='1';renderSheet()},
@@ -1495,6 +1580,7 @@ const CH={
  itIc:(d,v)=>{const it=S.items[d.id];it.ic=v;put('items',it);render()},
  vacFrom:(d,v)=>{const c=cfg();c.vacFrom=v;put('cfg',c)},vacTo:(d,v)=>{const c=cfg();c.vacTo=v;put('cfg',c)},
  rwN:(d,v)=>{const c=cfg();c.reward=Object.assign({},c.reward,{n:Math.max(1,+v||30)});put('cfg',c)},rwL:(d,v)=>{const c=cfg();c.reward=Object.assign({},c.reward,{label:v});put('cfg',c)},
+ jarCap:(d,v)=>{const c=cfg();c.jarCap=Math.max(20,+v||100);put('cfg',c)},
  unl:(d,v)=>{const c=cfg();c.unlock=Object.assign({},unl(),{[d.id]:Math.max(0,+v||0)});put('cfg',c)},
  pin:(d,v)=>{const c=cfg();c.pin=/^\d{4}$/.test(v)?v:'';put('cfg',c);if(v&&!c.pin)toast('숫자 4자리로 넣어 주세요')}};
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const f=A[el.dataset.a];if(f){e.preventDefault();f(el.dataset)}});
