@@ -450,18 +450,24 @@ function recRange(){const r=U.rc,d=r.d;
 function wbIdx(pids){const W={};for(const e of vals(S.entries)){if(!WBC[e.cat]||!pids.includes(e.pid))continue;for(const l of e.logs||[]){if(!l.date)continue;const P=W[e.pid]=W[e.pid]||{},D=P[l.date]=P[l.date]||{};(D[e.cat]=D[e.cat]||[]).push([e,l])}}return W}
 function pgTxt(l){return l.p1&&l.p2?l.p1+'~'+l.p2+'쪽'+(l.pages&&l.pages!==l.p2-l.p1+1?' ('+l.pages+'쪽)':''):l.p1?l.p1+'쪽부터'+(l.pages?' '+l.pages+'쪽':''):l.pages?l.pages+'쪽':''}
 function recCatCard(k,p,d,L,tot,man){const C=ALLC[k],wb=!!WBC[k];
- const order=[],first={};for(const[e,l]of L.slice().sort((a,b)=>(a[1].t||'~').localeCompare(b[1].t||'~')))if(!order.includes(e.itemId)){order.push(e.itemId);first[e.itemId]=[e,l]}
- L=L.slice().sort((a,b)=>(order.indexOf(a[0].itemId)-order.indexOf(b[0].itemId))||(a[1].t||'~').localeCompare(b[1].t||'~'));
  const it=id=>item(id)||{title:'(삭제된 항목)',id:'x'+id};
+ /* 같은 책(같은 항목, 또는 제목이 같은 중복 항목)은 하나로 묶기 */
+ const gid=e=>{const x=item(e.itemId);return x?'t:'+String(x.title||'').trim().toLowerCase().replace(/\s+/g,' '):'i:'+e.itemId};
+ const byT=L.slice().sort((a,b)=>(a[1].t||'~').localeCompare(b[1].t||'~'));
+ const G=[],gi={};for(const[e,l]of byT){const g=gid(e);if(!(g in gi)){gi[g]=G.length;G.push({id:e.itemId,rows:[]})}G[gi[g]].rows.push([e,l])}
  const tm=`<b style="font-size:16px;color:${C.c}">${fmtMin(tot)}</b>`;
- let h=`<div class="rcat" style="border-color:${C.l}"><div class="rch" style="background:${C.bg};color:${C.fg}"><i class="ti ${C.ic}" style="font-size:20px;color:${C.c}"></i><b class="sp" style="font-size:15px">${wb?C.n:C.s}</b>${L.length?`<span style="font-size:12px;opacity:.8">${L.length}번</span>`:''}${wb?tm:`<span data-a="dayTime" data-pid="${p}" data-d="${d}" style="cursor:pointer;display:inline-flex;align-items:center;gap:3px">${tm}${man?'<i class="ti ti-pencil" style="font-size:12px"></i>':''}</span>`}</div>`;
+ let h=`<div class="rcat" style="border-color:${C.l}"><div class="rch" style="background:${C.bg};color:${C.fg}"><i class="ti ${C.ic}" style="font-size:20px;color:${C.c}"></i><b class="sp" style="font-size:15px">${wb?C.n:C.s}</b>${L.length?`<span style="font-size:12px;opacity:.8">${G.length<L.length?G.length+'권 · ':''}${L.length}번</span>`:''}${wb?tm:`<span data-a="dayTime" data-pid="${p}" data-d="${d}" style="cursor:pointer;display:inline-flex;align-items:center;gap:3px">${tm}${man?'<i class="ti ti-pencil" style="font-size:12px"></i>':''}</span>`}</div>`;
  if(!L.length)return h+`<div class="rcb mut" style="font-size:12px">책 기록 없이 시간만 넣었어요 · 시간을 누르면 고칠 수 있어요</div></div>`;
- const many=order.length>1;
- h+=`<div class="rcb"><div class="covrow">${order.map((id,i)=>{const[e,l]=first[id];return `<div class="cvw" data-a="editLog" data-e="${e.id}" data-l="${l.id}">${many?`<span class="no">${i+1}</span>`:''}${cover(it(id),40)}</div>`}).join('')}</div><div class="tl">`;
- for(const[e,l]of L){const x=it(e.itemId),n=order.indexOf(e.itemId)+1;
-  const mm=[l.t||'',l.min?fmtMin(l.min):'',wb?pgTxt(l):(l.pages?l.pages+'쪽':'')].filter(Boolean).join(' · ');
-  const done=!wb&&e.status==='done'&&e.doneAt===d&&l.date===d;
-  h+=`<div class="r" data-a="editLog" data-e="${e.id}" data-l="${l.id}">${many?`<span class="n" style="background:${C.bg};color:${C.fg}">${n}</span>`:''}<span class="tt">${esc(x.title)}${wb&&l.unit?` <span style="color:${C.fg};font-size:12px">· ${esc(l.unit)}</span>`:''}${done?` <b style="color:${C.fg};font-size:11px">완독</b>`:''}</span><span class="mm">${esc(mm)}</span></div>`}
+ const many=G.length>1;
+ h+=`<div class="rcb"><div class="covrow">${G.map((g,i)=>{const[e,l]=g.rows[0];return `<div class="cvw" data-a="editLog" data-e="${e.id}" data-l="${l.id}">${many?`<span class="no">${i+1}</span>`:''}${cover(it(g.id),40)}</div>`}).join('')}</div><div class="tl">`;
+ G.forEach((g,i)=>{const x=it(g.id),R_=g.rows,one=R_.length===1,[e0,l0]=R_[0];
+  const sm=R_.reduce((s,[,l])=>s+(+l.min||0),0),sp=R_.reduce((s,[,l])=>s+(+l.pages||0),0);
+  const done=!wb&&R_.some(([e,l])=>e.status==='done'&&e.doneAt===d&&l.date===d);
+  const units=wb?[...new Set(R_.map(([,l])=>l.unit).filter(Boolean))]:[];
+  let pr='';if(wb){const a=R_.map(([,l])=>+l.p1).filter(Boolean),z=R_.map(([,l])=>+l.p2).filter(Boolean);pr=one?pgTxt(l0):a.length&&z.length?Math.min(...a)+'~'+Math.max(...z)+'쪽':sp?sp+'쪽':''}
+  const mm=[one?l0.t||'':'',sm?fmtMin(sm):'',wb?pr:(sp?sp+'쪽':'')].filter(Boolean).join(' · ');
+  h+=`<div class="r" ${one?`data-a="editLog" data-e="${e0.id}" data-l="${l0.id}"`:'style="cursor:default"'}>${many?`<span class="n" style="background:${C.bg};color:${C.fg}">${i+1}</span>`:''}<span class="tt">${esc(x.title)}${units.length?` <span style="color:${C.fg};font-size:12px">· ${esc(units.join(', '))}</span>`:''}${done?` <b style="color:${C.fg};font-size:11px">완독</b>`:''}</span><span class="mm">${esc(mm)}</span></div>`;
+  if(!one)h+=`<div class="chips" style="margin:0 0 6px ${many?24:0}px;gap:4px">${R_.map(([e,l])=>`<button class="chip" style="font-size:11px;padding:2px 8px;border-color:${C.l}" data-a="editLog" data-e="${e.id}" data-l="${l.id}">${esc([l.t||'',l.min?fmtMin(l.min):'',wb?pgTxt(l):(l.pages?l.pages+'쪽':'')].filter(Boolean).join(' · ')||'기록')}</button>`).join('')}</div>`});
  return h+`</div></div></div>`}
 function vRec(){
  const pids=curPids().filter(Boolean);if(!pids.length)return empty('아이를 먼저 추가해 주세요.');
