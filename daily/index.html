@@ -1151,16 +1151,19 @@ function prepCard(k,T){const dr=dayRec(k.id,T)||{};const ev=evsOf(k).find(e=>!e.
 
 /* ============ 인쇄 ============ */
 /* 명함 크기(9×5cm) 학교 시간표 카드 */
-function cardHtml(k,wk){const sch=schOf(k),nOf=w=>+(sch.days[w]||0),maxN=Math.max(0,...[1,2,3,4,5].map(nOf));
+function cardHtml(k,wk){const sch=schOf(k),nOf=w=>+(sch.days[w]||0);
+ /* 그 주에 과목이 실제로 있는 마지막 교시까지만 보여줘요 (6교시가 없는 주엔 6교시 줄이 빠져요) */
+ let maxN=0;for(const w of[1,2,3,4,5])for(let i=nOf(w)-1;i>=0;i--)if(subjAt(k,wk,w,i)){maxN=Math.max(maxN,i+1);break}
+ if(!maxN)maxN=Math.max(0,...[1,2,3,4,5].map(nOf));
  const rows=[];let ci=0;for(const p of sch.per){if(p.n==='L'){if(ci<maxN&&ci>0)rows.push({L:p});continue}const i=ci++;if(i<maxN)rows.push({p,i})}
  if(rows.length&&rows[rows.length-1].L)rows.pop();
  const tpl='4.6mm '+rows.map(r=>r.L?'2.8mm':'minmax(0,1fr)').join(' ');
  let g=`<div></div>${[1,2,3,4,5].map(w=>`<div class="d">${WD[w]}</div>`).join('')}`;
  for(const r of rows){if(r.L){g+=`<div></div><div class="ln">점심 ${r.L.s.replace(/^0/,'')}</div>`;continue}
   g+=`<div class="pl"><b>${r.p.n}교시</b><i>${r.p.s.replace(/^0/,'')}</i></div>`;
-  for(const w of[1,2,3,4,5]){if(r.i>=nOf(w)){g+='<div></div>';continue}const s=subjAt(k,wk,w,r.i),c=subjC(s),L=[...s].length;
-   g+=s?`<div class="c" style="background:${c[0]};color:${c[1]};font-size:${L<=2?3.3:L===3?2.8:2.2}mm">${esc(s)}</div>`:'<div class="c" style="background:#FAF3F5"></div>'}}
- return `<div class="pc"><div class="pcL">${char({look:k.look,size:60})}<div class="pcT">시간표</div><div class="pcN">${esc(k.name)}</div><div class="pcW">${md(wk)} ~ ${md(addD(wk,4))}</div></div><div class="pcG" style="grid-template-rows:${tpl}">${g}</div><span class="in"></span></div>`}
+  for(const w of[1,2,3,4,5]){const s=r.i<nOf(w)?subjAt(k,wk,w,r.i):'';if(!s){g+='<div></div>';continue}const c=subjC(s),L=[...s].length;
+   g+=`<div class="c" style="background:${c[0]};color:${c[1]};font-size:${L<=2?3.3:L===3?2.8:2.2}mm">${esc(s)}</div>`}}
+ return `<div class="pc"><div class="pcL">${char({look:k.look,size:60})}<div class="pcT">시간표</div><div class="pcW" style="margin-top:2mm">${md(wk)} ~ ${md(addD(wk,4))}</div></div><div class="pcG" style="grid-template-rows:${tpl}">${g}</div><span class="in"></span></div>`}
 function cardsA4(k,wk,n){let h=`<div class="pa4"><div style="position:absolute;left:0;right:0;top:9mm;text-align:center;font-size:3.2mm;color:#B9A0AA">점선을 따라 잘라 주세요 · 배율 100%(실제 크기)로 인쇄</div>`;
  for(let i=0;i<n;i++)h+=`<div style="position:absolute;left:${15+90*(i%2)}mm;top:${20+50*Math.floor(i/2)}mm;outline:.25mm dashed #9A9A9A">${cardHtml(k,wk)}</div>`;
  return h+'</div>'}
