@@ -67,7 +67,7 @@ main{padding:0 12px}
 #nav button{flex:1;border:0;background:none;padding:8px 0 7px;font-size:11px;color:var(--t3);display:flex;flex-direction:column;align-items:center;gap:1px}
 #nav button i{font-size:23px}
 #nav button.on{color:var(--acc);font-weight:600}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:10px 7px;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:9px 6px;margin-top:10px}
 .gc{cursor:pointer;min-width:0;position:relative}
 .gc .cv{width:100%;aspect-ratio:3/4.1}
 .gc .t{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
@@ -129,7 +129,21 @@ table.tb th{font-weight:600;color:var(--t2);font-size:11px;line-height:1.3}
 table.tb td:first-child,table.tb th:first-child{text-align:left;position:sticky;left:0;background:#fff}
 table.tb tr.tot td{font-weight:700;background:var(--soft)}
 .yh{cursor:pointer;color:#185FA5!important;text-decoration:underline dotted}
-@media(min-width:600px){.grid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}}
+@media(min-width:600px){.grid{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}}
+.rcat{border:1.5px solid var(--line);border-radius:16px;overflow:hidden;margin-top:8px;background:#fff}
+.rch{display:flex;align-items:center;gap:8px;padding:8px 12px}
+.rcb{padding:8px 12px 8px}
+.covrow{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.covrow .cvw{position:relative;flex-shrink:0;cursor:pointer}
+.covrow .no{position:absolute;left:2px;top:2px;z-index:1;background:rgba(0,0,0,.55);color:#fff;font-size:9px;font-weight:700;border-radius:5px;padding:0 4px;line-height:1.5}
+.tl{margin-top:6px}
+.tl .r{display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px dashed var(--line);font-size:13px;cursor:pointer}
+.tl .r:first-child{border-top:0}
+.tl .n{width:18px;height:18px;border-radius:50%;font-size:10px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-weight:700}
+.tl .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl .mm{font-size:11px;color:var(--t2);white-space:nowrap}
+.cvpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:10px 8px;margin-top:8px}
+.ghd{display:flex;align-items:baseline;gap:6px;margin-top:16px;padding-bottom:3px;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -178,6 +192,15 @@ const CATS={
  eng:{n:'영어책',s:'영책',c:'#378ADD',bg:'#E6F1FB',fg:'#0C447C',l:'#B5D4F4',ic:'ti-book'},
  kor:{n:'한글책',s:'한책',c:'#D85A30',bg:'#FAECE7',fg:'#712B13',l:'#F5C4B3',ic:'ti-book-2'}};
 const CK=Object.keys(CATS);
+/* 문제집 기록 (독서 통계·보석에는 들어가지 않음) */
+const WBC={
+ math:{n:'수학',s:'수학',c:'#BA7517',bg:'#FAEEDA',fg:'#633806',l:'#F2C98A',ic:'ti-calculator'},
+ voca:{n:'영어 보카',s:'보카',c:'#C24F78',bg:'#FBE8EF',fg:'#6E2340',l:'#F0B7CA',ic:'ti-abc'}};
+const ALLC=Object.assign({},CATS,WBC),RK=CK.concat(Object.keys(WBC));
+const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const fmtMD=d=>(+d.slice(5,7))+'월 '+(+d.slice(8,10))+'일';
+const wishF=()=>vals(S.folders).filter(f=>f.k!=='lib');
+const libF=()=>vals(S.folders).filter(f=>f.k==='lib').sort((a,b)=>(a.ord||0)-(b.ord||0));
 const PCOL=[{c:'#D4537E',bg:'#FBEAF0',fg:'#72243E'},{c:'#1D9E75',bg:'#E1F5EE',fg:'#085041'},{c:'#EF9F27',bg:'#FAEEDA',fg:'#633806'},{c:'#7F77DD',bg:'#EEEDFE',fg:'#3C3489'},{c:'#378ADD',bg:'#E6F1FB',fg:'#0C447C'},{c:'#D85A30',bg:'#FAECE7',fg:'#712B13'}];
 const COVC=['#85B7EB','#5DCAA5','#AFA9EC','#EF9F27','#ED93B1','#97C459','#F0997B','#B4B2A9'];
 const AREAS=['창작','과학','과학-우주/지구','과학-몸/건강','수학','자연/동물','인물','사회/역사','철학/마음','예술/스포츠','기타'];
@@ -347,9 +370,9 @@ function weekGoal(P,c){return P.weekMode==='manual'?(+(P.weekGoals||{})[c]||0):(
 function goalPct(P,d){const gs=CK.filter(c=>P.goals[c]&&+P.goals[c].v>0);if(!gs.length)return null;const per=gs.map(c=>{const g=P.goals[c],cur=valOf(P.id,d,c,g.u);return{c,g,cur,r:Math.min(1,cur/g.v)}});const allMin=per.every(x=>x.g.u==='min');const pct=allMin?per.reduce((s,x)=>s+Math.min(x.cur,x.g.v),0)/per.reduce((s,x)=>s+ +x.g.v,0):per.reduce((s,x)=>s+x.r,0)/per.length;return{per,allMin,pct,cur:per.reduce((s,x)=>s+Math.min(x.cur,x.g.v),0),goal:per.reduce((s,x)=>s+ +x.g.v,0)}}
 
 /* ---------- UI 상태 ---------- */
-let U={tab:'today',pid:'',sh:{tab:'own',q:'',by:'all',lang:'',ar:'',kind:'',series:'',unread:false,missing:false,sort:'created',dir:-1,view:'grid',folder:'wish',sel:null},st:{per:'month',off:0,view:'period',y:'',ym:'tot',open:''},rc:{mode:'day',d:today(),from:'',to:'',cats:CK.slice(),cal:today().slice(0,7),pick:false},recN:20};
-try{const u=JSON.parse(localStorage.getItem(LSU));if(u){U.tab=u.tab||U.tab;U.pid=u.pid||'';Object.assign(U.sh,u.sh||{},{sel:null,q:''});Object.assign(U.st,u.st||{});if(u.rc){U.rc.mode=u.rc.mode||'day';U.rc.cats=Array.isArray(u.rc.cats)?u.rc.cats:CK.slice();U.rc.from=u.rc.from||'';U.rc.to=u.rc.to||''}}}catch(e){}
-const saveU=()=>localStorage.setItem(LSU,JSON.stringify({tab:U.tab,pid:U.pid,sh:Object.assign({},U.sh,{sel:null}),st:U.st,rc:{mode:U.rc.mode,cats:U.rc.cats,from:U.rc.from,to:U.rc.to}}));
+let U={tab:'today',pid:'',dueOpen:false,sh:{tab:'own',q:'',by:'all',lang:'',ar:'',kind:'',series:'',unread:false,missing:false,sort:'created',dir:-1,view:'grid',folder:'wish',lfolder:'__all',rp:'all',roff:0,rfrom:'',rto:'',rg:'month',sel:null},st:{per:'month',off:0,view:'period',y:'',ym:'tot',open:''},rc:{mode:'day',d:today(),from:'',to:'',cats:RK.slice(),cal:today().slice(0,7),pick:false},recN:20};
+try{const u=JSON.parse(localStorage.getItem(LSU));if(u){U.tab=u.tab||U.tab;U.pid=u.pid||'';Object.assign(U.sh,u.sh||{},{sel:null,q:''});Object.assign(U.st,u.st||{});U.dueOpen=!!u.dueOpen;if(u.rc){U.rc.mode=u.rc.mode||'day';U.rc.cats=Array.isArray(u.rc.cats)?u.rc.cats:RK.slice();if(!u.rcv)U.rc.cats=U.rc.cats.concat(Object.keys(WBC).filter(k=>!U.rc.cats.includes(k)));U.rc.from=u.rc.from||'';U.rc.to=u.rc.to||''}}}catch(e){}
+const saveU=()=>localStorage.setItem(LSU,JSON.stringify({tab:U.tab,pid:U.pid,dueOpen:U.dueOpen,rcv:2,sh:Object.assign({},U.sh,{sel:null}),st:U.st,rc:{mode:U.rc.mode,cats:U.rc.cats,from:U.rc.from,to:U.rc.to}}));
 const curPids=()=>U.pid==='all'?profs().map(p=>p.id):[U.pid];
 
 /* ---------- 공통 조각 ---------- */
@@ -376,7 +399,12 @@ function render(){if(!U.pid||(U.pid!=='all'&&!prof(U.pid))){const ps=profs();U.p
 
 /* ---------- 오늘 ---------- */
 function banners(){let h='';const t=today();
- for(const it of vals(S.items))if(it.hold==='lib'&&it.due){const n=dayDiff(t,it.due);if(n<=2)h+=`<div class="banner" style="background:${n<0?'#FCEBEB':'#FAEEDA'};color:${n<0?'#791F1F':'#633806'}" data-a="openItem" data-id="${it.id}"><i class="ti ti-bell" style="font-size:18px"></i><span class="sp"><b>${n<0?'연체 '+(-n)+'일':n===0?'오늘 반납':'반납 D-'+n}</b> · ${esc(it.title)}</span><i class="ti ti-chevron-right"></i></div>`}
+ const due=vals(S.items).filter(it=>it.hold==='lib'&&it.due&&dayDiff(t,it.due)<=2).sort((a,b)=>a.due.localeCompare(b.due)||String(a.title).localeCompare(String(b.title)));
+ if(due.length){const g={};for(const it of due)(g[it.due]=g[it.due]||[]).push(it);const ks=Object.keys(g).sort(),late=dayDiff(t,ks[0])<0;
+  const lab=dd=>{const n=dayDiff(t,dd);return n<0?'연체 '+(-n)+'일':n===0?'오늘 반납':'반납 D-'+n};
+  const bg=late?'#FCEBEB':'#FAEEDA',fg=late?'#791F1F':'#633806',op=U.dueOpen;
+  h+=`<div class="banner" style="background:${bg};color:${fg};cursor:pointer;${op?'border-radius:14px 14px 0 0':''}" data-a="dueTg"><i class="ti ti-bell" style="font-size:18px"></i><span class="sp" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${ks.map(k=>lab(k)+', '+g[k].length+'권').join(' · ')}</b></span><i class="ti ti-chevron-${op?'up':'down'}"></i></div>`;
+  if(op)h+=`<div style="background:#fff;border:1.5px solid ${bg};border-top:0;border-radius:0 0 14px 14px;padding:2px 12px 8px">${ks.map(k=>`<div class="row" style="margin-top:8px"><b class="sp" style="font-size:12px;color:${fg}">${lab(k)} · ${fmtD(k)} · ${g[k].length}권</b><button class="btn sm" data-a="dueRet" data-id="${k}"><i class="ti ti-arrow-back-up"></i>모두 반납</button></div>${g[k].map(it=>`<div class="item" style="padding:5px 0;cursor:pointer" data-a="openItem" data-id="${it.id}">${cover(it,22)}<span class="sp" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.title)}</span>${it.callno?`<span class="cn" style="font-size:11px">${esc(String(it.callno).replace(/^AR지수\S*\s*/,''))}</span>`:''}</div>`).join('')}`).join('')}</div>`}
  const lb=S.settings.lastBackup||0,days=Math.floor((now()-lb)/864e5),lim=FB.user?30:7;
  if(vals(S.items).length&&days>=lim)h+=`<div class="banner" style="background:#EEEDFE;color:#3C3489"><i class="ti ti-database-export" style="font-size:18px"></i><span class="sp">${lb?'마지막 백업 '+days+'일 전':'아직 백업한 적이 없어요'}</span><button class="btn sm" data-a="exportData">백업</button></div>`;
  return h}
@@ -410,7 +438,7 @@ function vToday(){
  const G=gemsOf(P.id),re=G.gm-G.e%G.gm,rk=G.gm-G.k%G.gm;
  h+=`<div class="card row" style="background:#E6F1FB;border-color:#B5D4F4;color:#0C447C" data-a="tab" data-id="gems">${gsvg('dia','#378ADD',26)}<div class="sp" style="font-size:13px">다음 사파이어까지 <b>${re}분</b> · 다음 루비까지 <b style="color:#993C1D">${rk}분</b><div style="font-size:11px;color:#185FA5">영책·한책 ${G.gm}분마다 보석 1개</div></div></div>`;
  return h}
-function quick(){return `<div class="lab" style="margin-top:14px">빠른 기록</div><div class="qgrid">${CK.map(k=>{const C=CATS[k];return `<button class="qb" style="background:${C.l};color:${C.fg}" data-a="rec" data-cat="${k}"><i class="ti ${C.ic}"></i>${C.s}</button>`}).join('')}</div>`}
+function quick(){return `<div class="lab" style="margin-top:14px">빠른 기록</div><div class="qgrid" style="grid-template-columns:repeat(3,1fr)">${RK.map(k=>{const C=ALLC[k];return `<button class="qb" style="background:${C.l};color:${C.fg}" data-a="rec" data-cat="${k}"><i class="ti ${C.ic}"></i>${C.s}</button>`}).join('')}</div>`}
 
 /* ---------- 기록 목록 ---------- */
 const R_MODES=[['day','일'],['week','주'],['month','월'],['range','기간']];
@@ -419,10 +447,28 @@ function recRange(){const r=U.rc,d=r.d;
  if(r.mode==='week'){const s=weekStart(d);return[s,addD(s,6)]}
  if(r.mode==='month'){const m=d.slice(0,8)+'01';const x=parseD(m);return[m,ds(new Date(x.getFullYear(),x.getMonth()+1,0))]}
  const a=r.from||today(),b=r.to||a;return a<=b?[a,b]:[b,a]}
+function wbIdx(pids){const W={};for(const e of vals(S.entries)){if(!WBC[e.cat]||!pids.includes(e.pid))continue;for(const l of e.logs||[]){if(!l.date)continue;const P=W[e.pid]=W[e.pid]||{},D=P[l.date]=P[l.date]||{};(D[e.cat]=D[e.cat]||[]).push([e,l])}}return W}
+function pgTxt(l){return l.p1&&l.p2?l.p1+'~'+l.p2+'쪽'+(l.pages&&l.pages!==l.p2-l.p1+1?' ('+l.pages+'쪽)':''):l.p1?l.p1+'쪽부터'+(l.pages?' '+l.pages+'쪽':''):l.pages?l.pages+'쪽':''}
+function recCatCard(k,p,d,L,tot,man){const C=ALLC[k],wb=!!WBC[k];
+ const order=[],first={};for(const[e,l]of L.slice().sort((a,b)=>(a[1].t||'~').localeCompare(b[1].t||'~')))if(!order.includes(e.itemId)){order.push(e.itemId);first[e.itemId]=[e,l]}
+ L=L.slice().sort((a,b)=>(order.indexOf(a[0].itemId)-order.indexOf(b[0].itemId))||(a[1].t||'~').localeCompare(b[1].t||'~'));
+ const it=id=>item(id)||{title:'(삭제된 항목)',id:'x'+id};
+ const tm=`<b style="font-size:16px;color:${C.c}">${fmtMin(tot)}</b>`;
+ let h=`<div class="rcat" style="border-color:${C.l}"><div class="rch" style="background:${C.bg};color:${C.fg}"><i class="ti ${C.ic}" style="font-size:20px;color:${C.c}"></i><b class="sp" style="font-size:15px">${wb?C.n:C.s}</b>${L.length?`<span style="font-size:12px;opacity:.8">${L.length}번</span>`:''}${wb?tm:`<span data-a="dayTime" data-pid="${p}" data-d="${d}" style="cursor:pointer;display:inline-flex;align-items:center;gap:3px">${tm}${man?'<i class="ti ti-pencil" style="font-size:12px"></i>':''}</span>`}</div>`;
+ if(!L.length)return h+`<div class="rcb mut" style="font-size:12px">책 기록 없이 시간만 넣었어요 · 시간을 누르면 고칠 수 있어요</div></div>`;
+ const many=order.length>1;
+ h+=`<div class="rcb"><div class="covrow">${order.map((id,i)=>{const[e,l]=first[id];return `<div class="cvw" data-a="editLog" data-e="${e.id}" data-l="${l.id}">${many?`<span class="no">${i+1}</span>`:''}${cover(it(id),40)}</div>`}).join('')}</div><div class="tl">`;
+ for(const[e,l]of L){const x=it(e.itemId),n=order.indexOf(e.itemId)+1;
+  const mm=[l.t||'',l.min?fmtMin(l.min):'',wb?pgTxt(l):(l.pages?l.pages+'쪽':'')].filter(Boolean).join(' · ');
+  const done=!wb&&e.status==='done'&&e.doneAt===d&&l.date===d;
+  h+=`<div class="r" data-a="editLog" data-e="${e.id}" data-l="${l.id}">${many?`<span class="n" style="background:${C.bg};color:${C.fg}">${n}</span>`:''}<span class="tt">${esc(x.title)}${wb&&l.unit?` <span style="color:${C.fg};font-size:12px">· ${esc(l.unit)}</span>`:''}${done?` <b style="color:${C.fg};font-size:11px">완독</b>`:''}</span><span class="mm">${esc(mm)}</span></div>`}
+ return h+`</div></div></div>`}
 function vRec(){
  const pids=curPids().filter(Boolean);if(!pids.length)return empty('아이를 먼저 추가해 주세요.');
- const r=U.rc,cats=r.cats,[from,to]=recRange(),td=today(),I=idx();
- const dayTot=d=>pids.reduce((s,p)=>s+cats.reduce((a,c)=>a+dc(p,d,c).min,0),0);
+ const r=U.rc,cats=RK.filter(k=>r.cats.includes(k)),[from,to]=recRange(),td=today(),I=idx(),W=wbIdx(pids);
+ const wl=(p,d,k)=>((W[p]||{})[d]||{})[k]||[];
+ const cmin=(p,d,k)=>WBC[k]?wl(p,d,k).reduce((s,x)=>s+(+x[1].min||0),0):dc(p,d,k).min;
+ const dayTot=d=>pids.reduce((s,p)=>s+cats.reduce((a,c)=>a+cmin(p,d,c),0),0);
  let h=`<div class="row" style="margin-top:6px"><div class="seg sp">${R_MODES.map(m=>`<button class="${r.mode===m[0]?'on':''}" data-a="rcMode" data-id="${m[0]}">${m[1]}</button>`).join('')}</div><button class="btn sm pri" data-a="rec"><i class="ti ti-plus"></i>기록</button></div>`;
  if(r.mode==='range')h+=`<div class="row" style="margin-top:8px"><input type="date" class="sp" value="${from}" data-ch="rcFrom"><span class="mut">~</span><input type="date" class="sp" value="${to}" data-ch="rcTo"></div><div class="mut" style="margin-top:3px">달력에서 시작일과 끝날을 차례로 눌러도 돼요${r.pick?' · <b style="color:var(--accfg)">끝날을 눌러 주세요</b>':''}</div>`;
  const cm=r.cal,x0=parseD(cm+'-01'),first=(x0.getDay()+6)%7,last=new Date(x0.getFullYear(),x0.getMonth()+1,0).getDate();
@@ -430,30 +476,32 @@ function vRec(){
  for(let i=1;i<=last;i++){const d=cm+'-'+pad(i),t=dayTot(d),inR=d>=from&&d<=to,sel=(r.mode==='day'&&d===r.d)||(r.mode==='range'&&(d===from||d===to)),lv=t>=120?3:t>=60?2:t>0?1:0;
   cal+=`<div class="cd${sel?' sel':inR&&r.mode!=='day'?' inr':''}${d===td?' td':''}${d>td?' fut':''}" data-a="rcDay" data-id="${d}">${i}${lv?`<i style="background:${sel?'#fff':['','#F4C0D1','#ED93B1','var(--acc)'][lv]}"></i>`:''}</div>`}
  h+=`<div class="card" style="padding:6px 10px 8px"><div class="row" style="justify-content:center"><button class="ib" data-a="rcCal" data-id="-1"><i class="ti ti-chevron-left"></i></button><b style="min-width:110px;text-align:center">${x0.getFullYear()}년 ${x0.getMonth()+1}월</b><button class="ib" data-a="rcCal" data-id="1"><i class="ti ti-chevron-right"></i></button><button class="chip" style="margin-left:4px" data-a="rcToday">오늘</button></div><div class="cal">${cal}</div></div>`;
- h+=`<div class="chips" style="margin-top:8px"><button class="chip ${cats.length===4?'on':''}" data-a="rcCatAll">전체</button>${CK.map(k=>{const on=cats.includes(k),C=CATS[k];return `<button class="chip" style="${on?`background:${C.bg};color:${C.fg};border-color:${C.c}`:''}" data-a="rcCat" data-id="${k}">${C.s}</button>`}).join('')}</div>`;
+ h+=`<div class="chips" style="margin-top:8px"><button class="chip ${cats.length===RK.length?'on':''}" data-a="rcCatAll">전체</button>${RK.map(k=>{const on=cats.includes(k),C=ALLC[k];return `<button class="chip" style="${on?`background:${C.bg};color:${C.fg};border-color:${C.c}`:''}" data-a="rcCat" data-id="${k}">${C.s}</button>`}).join('')}</div>`;
  if(!cats.length)return h+empty('활동을 하나 이상 골라 주세요.');
  const end=to>td?td:to,nd=end>=from?dayDiff(from,end)+1:0;
- const sums=Object.fromEntries(cats.map(k=>[k,sumR(pids,from,to,(x,c)=>c===k?x.min:0)])),T=Object.values(sums).reduce((a,b)=>a+b,0);
+ const wsum=k=>{let s=0;for(const p of pids)for(const d in W[p]||{})if(d>=from&&d<=to)s+=cmin(p,d,k);return s};
+ const sums=Object.fromEntries(cats.map(k=>[k,WBC[k]?wsum(k):sumR(pids,from,to,(x,c)=>c===k?x.min:0)])),T=Object.values(sums).reduce((a,b)=>a+b,0);
  const title=r.mode==='day'?fmtD(from):r.mode==='month'?`${from.slice(0,4)}년 ${+from.slice(5,7)}월`:`${fmtD(from)} ~ ${fmtD(to)}`;
- h+=`<div class="card" style="background:var(--accbg);border-color:var(--accbg);color:var(--accfg)"><div class="row" style="flex-wrap:wrap"><b class="sp">${title}${r.mode!=='day'&&nd?' · '+nd+'일':''}</b><span style="font-size:12px">총 ${fmtMin(T)}${r.mode!=='day'&&nd?' · 일평균 '+fmtMin(T/nd):''}</span></div><div class="chips" style="margin-top:6px">${cats.map(k=>`<span class="chip" style="background:${CATS[k].bg};color:${CATS[k].fg};border-color:${CATS[k].bg}">${CATS[k].s} ${fmtMin(sums[k])}${r.mode!=='day'&&nd?' · 하루 '+fmtMin(sums[k]/nd):''}</span>`).join('')}</div></div>`;
- const set=new Set();for(const p of pids)for(const d in I[p]||{})if(d>=from&&d<=to&&cats.some(c=>{const x=I[p][d][c];return x&&(x.logs.length||x.man!=null||x.done)}))set.add(d);
+ h+=`<div class="card" style="background:var(--accbg);border-color:var(--accbg);color:var(--accfg)"><div class="row" style="flex-wrap:wrap"><b class="sp">${title}${r.mode!=='day'&&nd?' · '+nd+'일':''}</b><span style="font-size:12px">총 ${fmtMin(T)}${r.mode!=='day'&&nd?' · 일평균 '+fmtMin(T/nd):''}</span></div><div class="chips" style="margin-top:6px">${cats.filter(k=>sums[k]||!WBC[k]).map(k=>`<span class="chip" style="background:${ALLC[k].bg};color:${ALLC[k].fg};border-color:${ALLC[k].bg}">${ALLC[k].s} ${fmtMin(sums[k])}${r.mode!=='day'&&nd?' · 하루 '+fmtMin(sums[k]/nd):''}</span>`).join('')}</div></div>`;
+ const set=new Set();for(const p of pids){for(const d in I[p]||{})if(d>=from&&d<=to&&cats.some(c=>{const x=I[p][d][c];return x&&(x.logs.length||x.man!=null||x.done)}))set.add(d);
+  for(const d in W[p]||{})if(d>=from&&d<=to&&cats.some(c=>wl(p,d,c).length))set.add(d)}
  if(r.mode==='day')set.add(from);
  const dates=[...set].sort().reverse();
  for(const d of dates.slice(0,U.recN)){let any=false;
-  h+=`<div class="card"><div class="row"><b class="sp">${fmtD(d)}${d===td?' · 오늘':''}</b><span class="mut">${fmtMin(dayTot(d))}</span></div>`;
-  for(const p of pids){const P=prof(p),D=(I[p]||{})[d]||{};
-   h+=`<div class="row" style="margin-top:6px;flex-wrap:wrap">${pids.length>1?av(P,22):''}${cats.map(k=>{const x=D[k]||Z,C=CATS[k];return `<button class="chip" style="background:${x.min?C.bg:'#fff'};color:${x.min?C.fg:'var(--t3)'};border-color:${x.min?C.l:'var(--line)'}" data-a="dayTime" data-pid="${p}" data-d="${d}">${C.s} ${fmtMin(x.min)}${x.man!=null?' <i class="ti ti-pencil" style="font-size:11px"></i>':''}</button>`}).join('')}</div>`;
-   for(const k of cats)for(const[e,l]of (D[k]||Z).logs){any=true;const it=item(e.itemId)||{title:'(삭제된 항목)',id:'x'},C=CATS[e.cat];h+=`<div class="item" data-a="editLog" data-e="${e.id}" data-l="${l.id}" style="cursor:pointer">${cover(it,26)}<div class="sp" style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.title)}</div><div class="mut"><span style="color:${C.c}">${C.s}</span>${l.min?' · '+fmtMin(l.min):''}${l.pages?' · '+l.pages+'쪽':''}${e.status==='done'&&e.doneAt===d?' · <b style="color:'+C.fg+'">완독</b>':''}</div></div><i class="ti ti-chevron-right mut"></i></div>`}}
-  if(!any)h+=`<div class="mut" style="padding:6px 0 2px">이 날은 책·영상 기록이 없어요</div>`;
+  h+=`<div class="card" style="padding:10px 10px 12px"><div class="row" style="padding:0 2px"><b class="sp">${fmtD(d)}${d===td?' · 오늘':''}</b><span class="mut">${fmtMin(dayTot(d))}</span></div>`;
+  for(const p of pids){const P=prof(p),D=(I[p]||{})[d]||{};let ph='';
+   for(const k of cats){const L=WBC[k]?wl(p,d,k):(D[k]||Z).logs,tot=cmin(p,d,k),man=!WBC[k]&&(D[k]||Z).man!=null;if(!L.length&&!tot)continue;ph+=recCatCard(k,p,d,L,tot,man)}
+   if(ph){any=true;h+=(pids.length>1?`<div class="row" style="margin-top:10px">${av(P,22)}<b style="font-size:13px">${esc(P.name)}</b></div>`:'')+ph}}
+  if(!any)h+=`<div class="row" style="padding:8px 2px 0"><span class="mut sp">이 날은 기록이 없어요</span>${pids.length===1?`<button class="chip" data-a="dayTime" data-pid="${pids[0]}" data-d="${d}">하루 시간 직접 넣기</button>`:''}</div>`;
   h+=`</div>`}
  if(!dates.length)h+=empty('이 기간에는 기록이 없어요.');
  if(dates.length>U.recN)h+=`<button class="btn full" style="margin-top:10px" data-a="moreRec">더 보기 (${dates.length-U.recN}일 더)</button>`;
- h+=`<div class="mut" style="margin-top:10px">시간 칩을 누르면 그날 하루 총 시간을 직접 고칠 수 있어요</div>`;
+ h+=`<div class="mut" style="margin-top:10px">표지나 제목을 누르면 기록과 책 정보를 고칠 수 있어요 · 시간을 누르면 그날 하루 총 시간을 직접 고쳐요</div>`;
  return h}
 
 /* ---------- 책장 ---------- */
 function vShelf(){
- const sh=U.sh,fo=f=>isRecF(f.id)?1000+ +f.id.slice(1):isJF(f.id)?2000+ +f.id.slice(1):(f.ord||0),F=vals(S.folders).sort((a,b)=>fo(a)-fo(b));
+ const sh=U.sh,fo=f=>isRecF(f.id)?1000+ +f.id.slice(1):isJF(f.id)?2000+ +f.id.slice(1):(f.ord||0),F=wishF().sort((a,b)=>fo(a)-fo(b));
  const tabs=[['own','우리집'],['lib','도서관'],['wish','위시'],['read','읽은 책'],['all','전체']];
  const books=vals(S.items).filter(x=>x.type==='book');
  const cnt={own:books.filter(b=>b.hold==='own').length,lib:books.filter(b=>b.hold==='lib').length,wish:books.filter(b=>b.hold==='wish').length,all:books.length};
@@ -461,6 +509,13 @@ function vShelf(){
  const kinds=S.settings.kinds||KINDS;
  let h=`<div class="seg" style="margin-top:6px">${tabs.map(t=>`<button class="${sh.tab===t[0]?'on':''}" data-a="shTab" data-id="${t[0]}">${t[1]}${cnt[t[0]]!=null?' '+cnt[t[0]]:''}</button>`).join('')}</div>`;
  if(sh.tab==='wish')h+=`<div class="row" style="margin-top:8px"><i class="ti ti-folder" style="font-size:20px;color:var(--acc)"></i><select class="sp" data-ch="shFolderSel">${F.map(f=>`<option value="${f.id}" ${sh.folder===f.id?'selected':''}>${esc(f.name)} (${isJF(f.id)?books.filter(b=>b.jl===+f.id.slice(1)).length:books.filter(b=>(b.hold==='wish'&&(b.folder||'wish')===f.id)||(b.rf===f.id&&b.hold==='lib')).length})</option>`).join('')}${(()=>{const n=books.filter(b=>isRec(b)&&(b.hold==='wish'||b.hold==='lib')).length;return n?`<option value="__allrec" ${sh.folder==='__allrec'?'selected':''}>★ 모든 학년 추천 (${n})</option>`:''})()}<option disabled>──────────</option><option value="__add">＋ 학년별 추천도서 넣기…</option><option value="__addJ">＋ 잠수네 J레벨 소설 넣기…</option><option value="__mng">폴더 관리…</option></select></div>`;
+ if(sh.tab==='lib'){const LF=libF(),lb=books.filter(b=>b.hold==='lib'),lfo=b=>b.lf&&S.folders[b.lf]&&!S.folders[b.lf].del;
+  h+=`<div class="row" style="margin-top:8px"><i class="ti ti-folder" style="font-size:20px;color:var(--acc)"></i><select class="sp" data-ch="shLibSel"><option value="__all" ${!sh.lfolder||sh.lfolder==='__all'?'selected':''}>전체 대출 책 (${lb.length})</option>${LF.map(f=>`<option value="${f.id}" ${sh.lfolder===f.id?'selected':''}>${esc(f.name)} (${lb.filter(b=>b.lf===f.id).length})</option>`).join('')}${LF.length?`<option value="__none" ${sh.lfolder==='__none'?'selected':''}>폴더 없는 책 (${lb.filter(b=>!lfo(b)).length})</option>`:''}<option disabled>──────────</option><option value="__mng">＋ 폴더 만들기·관리…</option></select></div>`}
+ if(sh.tab==='read'){const rp=sh.rp||'all',[ra,rb,rl]=readRange();
+  h+=`<div class="seg" style="margin-top:8px">${[['all','전체'],['day','일'],['week','주'],['month','월'],['year','년'],['range','기간']].map(x=>`<button class="${rp===x[0]?'on':''}" data-a="rdPer" data-id="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+  if(rp==='range')h+=`<div class="row" style="margin-top:6px"><input type="date" class="sp" value="${ra}" data-ch="rdFrom"><span class="mut">~</span><input type="date" class="sp" value="${rb}" data-ch="rdTo"></div>`;
+  else if(rp!=='all')h+=`<div class="row" style="justify-content:center;margin-top:4px"><button class="ib" data-a="rdOff" data-id="-1"><i class="ti ti-chevron-left"></i></button><b style="min-width:150px;text-align:center;font-size:13px">${rl}</b><button class="ib" data-a="rdOff" data-id="1" ${(sh.roff||0)>=0?'style="visibility:hidden"':''}><i class="ti ti-chevron-right"></i></button></div>`;
+  h+=`<div class="row" style="margin-top:6px;gap:6px"><span class="lab" style="white-space:nowrap">묶어 보기</span><div class="chips">${[['none','안 묶음'],['day','일'],['week','주'],['month','월'],['year','년']].map(x=>`<button class="chip ${(sh.rg||'month')===x[0]?'on':''}" data-a="rdGrp" data-id="${x[0]}">${x[1]}</button>`).join('')}</div></div>`}
  h+=`<div class="row" style="margin-top:8px"><select data-ch="shBy" style="width:auto">${[['all','전체'],['title','제목'],['author','작가'],['series','시리즈']].map(o=>`<option value="${o[0]}" ${sh.by===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select><input class="sp" id="shq" placeholder="검색" value="${esc(sh.q)}" data-in="shQ"><button class="ib" data-a="addBook" aria-label="책 추가"><i class="ti ti-plus"></i></button></div>
  <div class="chips scroll" style="margin-top:8px">
   <select data-ch="shLang" style="width:auto;font-size:12px;padding:4px 8px"><option value="">언어 전체</option><option value="en" ${sh.lang==='en'?'selected':''}>영어</option><option value="ko" ${sh.lang==='ko'?'selected':''}>한글</option></select>
@@ -474,15 +529,22 @@ function vShelf(){
   ${sh.tab==='wish'&&(isRecF(sh.folder)||sh.folder==='__allrec')?`<select data-ch="shHave" style="width:auto;font-size:12px;padding:4px 8px;${sh.have?'background:var(--accbg);color:var(--accfg);border-color:var(--acc)':''}"><option value="">도서관 소장 전체</option><option value="in" ${sh.have==='in'?'selected':''}>도서관에 있는 책</option><option value="out" ${sh.have==='out'?'selected':''}>도서관에 없는 책</option></select>`:''}
   <button class="chip ${sh.missing?'on':''}" data-a="shToggle" data-id="missing"><i class="ti ti-alert-circle"></i>정보 빠진 책</button>
  </div>
- <div class="row" style="margin-top:8px"><select data-ch="shSort" style="width:auto;font-size:12px;padding:4px 8px">${[['created','추가한 순'],['rank','추천 순위'],['area','분야별'],['callno','청구기호 (도서관 서가 순)'],['title','제목'],['author','작가'],['series','시리즈·권'],['ar','AR'],['rv','리뷰 많은 순'],['sc','스크랩 많은 순'],['jl','J레벨'],['read','읽은 횟수']].map(o=>`<option value="${o[0]}" ${sh.sort===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select><button class="chip" data-a="shDir"><i class="ti ti-sort-${sh.dir>0?'ascending':'descending'}"></i>${sh.dir>0?'오름차순':'내림차순'}</button><span class="sp"></span>
+ <div class="row" style="margin-top:8px"><select data-ch="shSort" style="width:auto;font-size:12px;padding:4px 8px">${(sh.tab==='read'?[['done','다 읽은 날']]:[]).concat([['created','추가한 순'],['rank','추천 순위'],['area','분야별'],['callno','청구기호 (도서관 서가 순)'],['title','제목'],['author','작가'],['series','시리즈·권'],['ar','AR'],['rv','리뷰 많은 순'],['sc','스크랩 많은 순'],['jl','J레벨'],['read','읽은 횟수']]).map(o=>`<option value="${o[0]}" ${sh.sort===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select><button class="chip" data-a="shDir"><i class="ti ti-sort-${sh.dir>0?'ascending':'descending'}"></i>${sh.dir>0?'오름차순':'내림차순'}</button><span class="sp"></span>
  <button class="ib" style="font-size:20px;color:${sh.view==='grid'?'var(--acc)':'var(--t3)'}" data-a="shView" data-id="grid"><i class="ti ti-layout-grid"></i></button><button class="ib" style="font-size:20px;color:${sh.view==='list'?'var(--acc)':'var(--t3)'}" data-a="shView" data-id="list"><i class="ti ti-list"></i></button><button class="ib" style="font-size:20px;color:${sh.sel?'var(--acc)':'var(--t3)'}" data-a="shSel" aria-label="여러 권 선택"><i class="ti ti-checkbox"></i></button></div>
  <div id="selbar"></div><div id="shelfList"></div>`;
  return h}
+function readRange(){const sh=U.sh,o=sh.roff||0,t=today();
+ switch(sh.rp){case 'day':{const d=addD(t,o);return[d,d,fmtD(d)]}
+  case 'week':{const s=addD(weekStart(t),7*o);return[s,addD(s,6),`${fmtMD(s)} ~ ${fmtMD(addD(s,6))}`]}
+  case 'month':{const d=parseD(t);d.setDate(1);d.setMonth(d.getMonth()+o);const e=new Date(d.getFullYear(),d.getMonth()+1,0);return[ds(d),ds(e),`${d.getFullYear()}년 ${d.getMonth()+1}월`]}
+  case 'year':{const y=parseD(t).getFullYear()+o;return[y+'-01-01',y+'-12-31',y+'년']}
+  case 'range':{let a=sh.rfrom||t.slice(0,8)+'01',b=sh.rto||t;if(a>b)[a,b]=[b,a];return[a,b,fmtD(a)+' ~ '+fmtD(b)]}}
+ return['0000-00-00','9999-12-31','전체 기간']}
 function shelfBooks(){
- const sh=U.sh,q=sh.q.trim().toLowerCase(),dm=doneByMap();
+ const sh=U.sh,q=sh.q.trim().toLowerCase(),dm=doneByMap(),rd={};
  const pids=curPids();let L=vals(S.items).filter(x=>x.type==='book');
- if(sh.tab==='own')L=L.filter(b=>b.hold==='own');else if(sh.tab==='lib')L=L.filter(b=>b.hold==='lib');else if(sh.tab==='wish')L=isJF(sh.folder)?L.filter(b=>b.jl===+sh.folder.slice(1)):sh.folder==='__allrec'?L.filter(b=>isRec(b)&&(b.hold==='wish'||b.hold==='lib')):L.filter(b=>(b.hold==='wish'&&(b.folder||'wish')===sh.folder)||(b.rf&&b.rf===sh.folder&&b.hold==='lib'));
- else if(sh.tab==='read')L=L.filter(b=>dm[b.id]&&pids.some(p=>dm[b.id].has(p)));
+ if(sh.tab==='own')L=L.filter(b=>b.hold==='own');else if(sh.tab==='lib'){L=L.filter(b=>b.hold==='lib');const lf=sh.lfolder;if(lf&&lf!=='__all'){if(lf==='__none')L=L.filter(b=>!(b.lf&&S.folders[b.lf]&&!S.folders[b.lf].del));else if(S.folders[lf]&&!S.folders[lf].del)L=L.filter(b=>b.lf===lf);else sh.lfolder='__all'}}else if(sh.tab==='wish')L=isJF(sh.folder)?L.filter(b=>b.jl===+sh.folder.slice(1)):sh.folder==='__allrec'?L.filter(b=>isRec(b)&&(b.hold==='wish'||b.hold==='lib')):L.filter(b=>(b.hold==='wish'&&(b.folder||'wish')===sh.folder)||(b.rf&&b.rf===sh.folder&&b.hold==='lib'));
+ else if(sh.tab==='read'){const[ra,rb]=readRange();for(const e of vals(S.entries))if(e.status==='done'&&e.doneAt&&pids.includes(e.pid)&&e.doneAt>=ra&&e.doneAt<=rb&&(!rd[e.itemId]||e.doneAt>rd[e.itemId]))rd[e.itemId]=e.doneAt;L=L.filter(b=>rd[b.id])}
  if(sh.lang)L=L.filter(b=>(b.lang||'en')===sh.lang);
  if(sh.ar!==''){const[a,z]=AR_BANDS[+sh.ar];L=L.filter(b=>b.ar!==''&&+b.ar>=a&&+b.ar<z)}
  if(sh.kind)L=L.filter(b=>b.kind===sh.kind);
@@ -497,20 +559,26 @@ function shelfBooks(){
  if(sh.missing)L=L.filter(b=>!b.pages||!b.kind||!b.area||((b.lang||'en')==='en'&&!b.ar));
  if(q)L=L.filter(b=>{const f={title:b.title,author:b.author,series:b.series}[sh.by];return (f!=null?String(f):[b.title,b.author,b.series,b.callno].join(' ')).toLowerCase().includes(q)});
  const rc=b=>vals(S.entries).filter(e=>e.itemId===b.id&&e.status==='done').length;
- const key={created:b=>b.created||0,title:b=>(b.title||'').toLowerCase(),author:b=>(b.author||'').toLowerCase(),series:b=>(b.series||' ').toLowerCase()+'|'+String(+b.seriesNo||0).padStart(5,'0'),ar:b=>b.ar===''?-1:+b.ar,rv:b=>b.rv==null?-1:+b.rv,sc:b=>b.sc==null?-1:+b.sc,jl:b=>b.jl?b.jl*1e6-(+b.rv||0):(sh.dir>0?9e9:-1),read:rc,area:b=>{const L=S.settings.areas||AREAS,i=L.indexOf(b.area);return String(i<0?99:i).padStart(2,'0')+(b.grade||9)+(b.rank?String(b.rank).padStart(4,'0'):'9999')+(b.title||'').toLowerCase()},rank:b=>b.rank?String(b.rank).padStart(4,'0')+(b.grade||9)+(KORD[b.kind]||9):(sh.dir>0?'\uffff':''),callno:b=>b.callno?String(b.callno).toLowerCase().replace(/\d+/g,n=>n.padStart(6,'0')):(sh.dir>0?'\uffff':'')}[sh.sort]||(b=>b.created);
+ const key={done:b=>rd[b.id]||'',created:b=>b.created||0,title:b=>(b.title||'').toLowerCase(),author:b=>(b.author||'').toLowerCase(),series:b=>(b.series||' ').toLowerCase()+'|'+String(+b.seriesNo||0).padStart(5,'0'),ar:b=>b.ar===''?-1:+b.ar,rv:b=>b.rv==null?-1:+b.rv,sc:b=>b.sc==null?-1:+b.sc,jl:b=>b.jl?b.jl*1e6-(+b.rv||0):(sh.dir>0?9e9:-1),read:rc,area:b=>{const L=S.settings.areas||AREAS,i=L.indexOf(b.area);return String(i<0?99:i).padStart(2,'0')+(b.grade||9)+(b.rank?String(b.rank).padStart(4,'0'):'9999')+(b.title||'').toLowerCase()},rank:b=>b.rank?String(b.rank).padStart(4,'0')+(b.grade||9)+(KORD[b.kind]||9):(sh.dir>0?'\uffff':''),callno:b=>b.callno?String(b.callno).toLowerCase().replace(/\d+/g,n=>n.padStart(6,'0')):(sh.dir>0?'\uffff':'')}[sh.sort]||(b=>b.created);
  L.sort((a,b)=>{const x=key(a),y=key(b);return (x<y?-1:x>y?1:0)*sh.dir});
- return{L,dm}}
+ return{L,dm,rd}}
 function renderShelfList(){
- const el=$('#shelfList');if(!el)return;const{L,dm}=shelfBooks();const sh=U.sh;const ps=profs();
- const sb=$('#selbar');if(sb)sb.innerHTML=sh.sel?`<div class="banner" style="background:var(--accbg);color:var(--accfg)"><b class="sp">${sh.sel.size}권 선택</b><button class="btn sm" data-a="selAll">모두</button><select style="width:auto;font-size:13px" data-ch="selAct" ${sh.sel.size?'':'disabled'}><option value="">할 일 선택 ▾</option><option value="loan">대출 체크</option>${[...sh.sel].some(id=>(item(id)||{}).hold==='lib')?'<option value="ret">반납 완료</option>':''}<option value="series">시리즈 지정</option><option value="move">이동</option></select></div>`:'';
- if(!L.length){el.innerHTML=empty(sh.q||sh.lang||sh.ar!==''||sh.kind||sh.area||sh.topic||sh.series||sh.unread||sh.have||sh.missing?'조건에 맞는 책이 없어요.':'아직 책이 없어요. + 버튼으로 추가해 보세요.');return}
+ const el=$('#shelfList');if(!el)return;const{L,dm,rd}=shelfBooks();const sh=U.sh;const ps=profs();
+ const sb=$('#selbar');if(sb)sb.innerHTML=sh.sel?`<div class="banner" style="background:var(--accbg);color:var(--accfg)"><b class="sp">${sh.sel.size}권 선택</b><button class="btn sm" data-a="selAll">모두</button><select style="width:auto;font-size:13px" data-ch="selAct" ${sh.sel.size?'':'disabled'}><option value="">할 일 선택 ▾</option><option value="loan">대출 체크</option>${[...sh.sel].some(id=>(item(id)||{}).hold==='lib')?'<option value="ret">반납 완료</option>':''}<option value="series">시리즈 지정</option><option value="move">이동</option>${sh.tab==='lib'?'<option value="lf">도서관 폴더로 이동</option>':''}</select></div>`:'';
+ if(!L.length){el.innerHTML=empty(sh.tab==='read'&&sh.rp&&sh.rp!=='all'?'이 기간에 다 읽은 책이 없어요.':sh.tab==='lib'&&sh.lfolder&&sh.lfolder!=='__all'?'이 폴더에 대출 중인 책이 없어요.':sh.q||sh.lang||sh.ar!==''||sh.kind||sh.area||sh.topic||sh.series||sh.unread||sh.have||sh.missing?'조건에 맞는 책이 없어요.':'아직 책이 없어요. + 버튼으로 추가해 보세요.');return}
  const dots=b=>{const s=dm[b.id];return s?`<div class="dots">${ps.filter(p=>s.has(p.id)).map(p=>`<i style="background:${pc(p).c}"></i>`).join('')}</div>`:''};
  const gtag=b=>sh.folder==='__allrec'&&b.grade?GN[b.grade]+' · ':'';
- const meta=b=>sh.sort==='rv'?(b.rv!=null?'리뷰 '+fmtN(b.rv):''):sh.sort==='sc'?(b.sc!=null?'스크랩 '+fmtN(b.sc):''):sh.sort==='jl'?(b.jstage||''):sh.sort==='area'?gtag(b)+(b.area||'분야 없음'):sh.sort==='rank'&&b.rank?`${gtag(b)}${b.rank}위 · ${b.kind||''}`:sh.folder==='__allrec'&&b.grade&&sh.sort!=='callno'?GN[b.grade]+(b.ar?' · AR '+b.ar:''):sh.sort==='callno'&&b.callno?String(b.callno).replace(/^AR지수(\S+)\s*/,'AR$1 · '):[b.ar?'AR '+b.ar:'',b.series&&b.seriesNo?'#'+b.seriesNo:''].filter(Boolean).join(' ');
+ const meta=b=>sh.tab==='read'&&rd[b.id]&&(sh.sort==='done'||sh.rg&&sh.rg!=='none')?(+rd[b.id].slice(5,7))+'/'+(+rd[b.id].slice(8)):sh.sort==='rv'?(b.rv!=null?'리뷰 '+fmtN(b.rv):''):sh.sort==='sc'?(b.sc!=null?'스크랩 '+fmtN(b.sc):''):sh.sort==='jl'?(b.jstage||''):sh.sort==='area'?gtag(b)+(b.area||'분야 없음'):sh.sort==='rank'&&b.rank?`${gtag(b)}${b.rank}위 · ${b.kind||''}`:sh.folder==='__allrec'&&b.grade&&sh.sort!=='callno'?GN[b.grade]+(b.ar?' · AR '+b.ar:''):sh.sort==='callno'&&b.callno?String(b.callno).replace(/^AR지수(\S+)\s*/,'AR$1 · '):[b.ar?'AR '+b.ar:'',b.series&&b.seriesNo?'#'+b.seriesNo:''].filter(Boolean).join(' ');
  const isR3=sh.tab==='wish'&&(isRecF(sh.folder)||sh.folder==='__allrec'),novr=isR3?L.filter(b=>ownOf(b)).length:0,nln=isR3?L.filter(b=>b.hold==='lib').length:0,nnl=isR3?L.filter(b=>b.nolib).length:0;
  let h=`<div class="mut" style="margin-top:8px">${L.length}권${novr?` · <b style="color:#085041">우리집 책장에 있는 책 ${novr}권</b>`:''}${nln?` · <b style="color:#0C447C">대출 중 ${nln}권</b>`:''}${nnl?` · 도서관에 없는 책 ${nnl}권`:''}${isR3&&!sh.sel?' · 빌린 책은 <i class="ti ti-checkbox"></i>로 골라 대출 체크':''}</div>`;
- if(sh.view==='grid')h+=`<div class="grid">${L.map(b=>`<div class="gc ${sh.sel&&sh.sel.has(b.id)?'sel':''}" data-a="cell" data-id="${b.id}">${dots(b)}${sh.sel?`<span class="ck">${sh.sel.has(b.id)?'<i class="ti ti-check"></i>':''}</span>`:''}${badge(b)}${b.warn?'<span class="wb">보호자 확인</span>':''}${gridCover(b)}<div class="m">${sh.sort==='callno'&&b.callno?`<span class="cn" style="white-space:normal;display:inline-block;line-height:1.25">${esc(meta(b))}</span>`:esc(meta(b))||'&nbsp;'}</div></div>`).join('')}</div>`;
- else h+=`<div class="card" style="padding:2px 12px">${L.map(b=>`<div class="item" data-a="cell" data-id="${b.id}" style="cursor:pointer;${sh.sel&&sh.sel.has(b.id)?'background:var(--accbg)':''}">${cover(b,30)}<div class="sp" style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600">${esc(b.title)}</div><div class="mut">${esc(b.author||'')}${b.series?' · '+esc(b.series)+(b.seriesNo?' #'+b.seriesNo:''):''}${b.callno?` · <span class="cn">${esc(b.callno)}</span>`:''}</div>${badgeTag(b)}</div><span class="mut">${b.ar?'AR '+esc(b.ar):''}</span><span style="display:flex;gap:2px">${(dm[b.id]?ps.filter(p=>dm[b.id].has(p.id)):[]).map(p=>`<i style="width:8px;height:8px;border-radius:50%;background:${pc(p).c};display:block"></i>`).join('')}</span></div>`).join('')}</div>`;
+ const block=L=>sh.view==='grid'?`<div class="grid">${L.map(b=>`<div class="gc ${sh.sel&&sh.sel.has(b.id)?'sel':''}" data-a="cell" data-id="${b.id}">${dots(b)}${sh.sel?`<span class="ck">${sh.sel.has(b.id)?'<i class="ti ti-check"></i>':''}</span>`:''}${badge(b)}${b.warn?'<span class="wb">보호자 확인</span>':''}${gridCover(b)}<div class="m">${sh.sort==='callno'&&b.callno?`<span class="cn" style="white-space:normal;display:inline-block;line-height:1.25">${esc(meta(b))}</span>`:esc(meta(b))||'&nbsp;'}</div></div>`).join('')}</div>`
+ :`<div class="card" style="padding:2px 12px">${L.map(b=>`<div class="item" data-a="cell" data-id="${b.id}" style="cursor:pointer;${sh.sel&&sh.sel.has(b.id)?'background:var(--accbg)':''}">${cover(b,30)}<div class="sp" style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600">${esc(b.title)}</div><div class="mut">${esc(b.author||'')}${b.series?' · '+esc(b.series)+(b.seriesNo?' #'+b.seriesNo:''):''}${b.callno?` · <span class="cn">${esc(b.callno)}</span>`:''}</div>${badgeTag(b)}</div><span class="mut">${b.ar?'AR '+esc(b.ar):''}</span><span style="display:flex;gap:2px">${(dm[b.id]?ps.filter(p=>dm[b.id].has(p.id)):[]).map(p=>`<i style="width:8px;height:8px;border-radius:50%;background:${pc(p).c};display:block"></i>`).join('')}</span>${sh.tab==='read'&&rd[b.id]?`<span class="mut" style="white-space:nowrap">${fmtMD(rd[b.id])}</span>`:''}</div>`).join('')}</div>`;
+ const rg=sh.tab==='read'?(sh.rg||'month'):'none';
+ if(rg==='none')h+=block(L);
+ else{const gk=d=>rg==='day'?d:rg==='week'?weekStart(d):rg==='month'?d.slice(0,7):d.slice(0,4);
+  const gl=k=>rg==='day'?fmtD(k):rg==='week'?`${fmtMD(k)} ~ ${fmtMD(addD(k,6))}`:rg==='month'?`${k.slice(0,4)}년 ${+k.slice(5,7)}월`:k+'년';
+  const G={};for(const b of L)(G[gk(rd[b.id])]=G[gk(rd[b.id])]||[]).push(b);
+  for(const k of Object.keys(G).sort().reverse())h+=`<div class="ghd"><b>${gl(k)}</b><span class="mut">${G[k].length}권</span></div>`+block(G[k])}
  if(ps.length>1)h+=`<div class="mut" style="margin-top:10px">${ps.map(p=>`<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${pc(p).c}"></i> ${esc(p.name)}`).join(' &nbsp;')} · 점은 다 읽은 사람</div>`;
  el.innerHTML=h}
 
@@ -639,25 +707,38 @@ const shHead=(t,extra)=>`<div class="shh"><button class="ib" data-a="closeSheet"
 
 /* ----- 기록하기 ----- */
 let R=null;
-function startRec(o){const ps=profs();const pid=U.pid&&U.pid!=='all'?U.pid:(ps[0]&&ps[0].id);R=Object.assign({cat:'eng',pids:new Set(pid?[pid]:[]),itemId:'',date:today(),min:'',pages:'',done:false,rating:0,memo:'',q:'',res:null,busy:false,scan:false,tm:{run:false,start:0,acc:0},newVid:{title:'',platform:'netflix'}},o||{});const f=()=>sRec();f.onClose=()=>{stopTimer();stopScan();R=null};openSheet(f)}
+function startRec(o){const ps=profs();const pid=U.pid&&U.pid!=='all'?U.pid:(ps[0]&&ps[0].id);R=Object.assign({cat:'eng',pids:new Set(pid?[pid]:[]),itemId:'',date:today(),t:nowHM(),unit:'',p1:'',p2:'',wpg:'',min:'',pages:'',done:false,rating:0,memo:'',q:'',res:null,busy:false,scan:false,tm:{run:false,start:0,acc:0},newVid:{title:'',platform:'netflix'}},o||{});const f=()=>sRec();f.onClose=()=>{stopTimer();stopScan();R=null};openSheet(f)}
 function recentFor(cat){const pids=[...R.pids];const m={};for(const e of vals(S.entries)){if(e.cat!==cat||!pids.includes(e.pid))continue;const last=(e.logs||[]).reduce((a,l)=>l.date>a?l.date:a,'');if(!m[e.itemId]||last>m[e.itemId])m[e.itemId]=last}return Object.entries(m).sort((a,b)=>b[1].localeCompare(a[1])).map(x=>item(x[0])).filter(Boolean).slice(0,8)}
 function prevPages(pid,itemId){const e=vals(S.entries).find(e=>e.pid===pid&&e.itemId===itemId&&e.status==='reading');return e?pagesRead(e):0}
+function wbList(subj){return vals(S.items).filter(x=>x.type==='wb'&&x.subj===subj)}
+function wbLast(pid,itemId){let b=null;for(const e of vals(S.entries))if(e.itemId===itemId&&(!pid||e.pid===pid))for(const l of e.logs||[])if(!b||(l.date+(l.t||''))>(b.date+(b.t||'')))b=l;return b}
+function wbUnits(itemId){const it=item(itemId),u=new Set(String((it&&it.units)||'').split(',').map(x=>x.trim()).filter(Boolean));for(const e of vals(S.entries))if(e.itemId===itemId)for(const l of e.logs||[])if(l.unit)u.add(l.unit);return [...u]}
+function sRecWb(C,it){let h=`<span class="fl">문제집</span>`;
+ if(it)h+=`<div class="card row" style="margin:0;background:${C.bg};border-color:${C.l};color:${C.fg}">${cover(it,40)}<div class="sp" style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.title)}</b><div style="font-size:12px">${esc(it.author||'')}${it.pages?' · 전체 '+it.pages+'쪽':''}</div></div><button class="btn sm" data-a="rClear">바꾸기</button></div>`;
+ else{const rec=recentFor(R.cat).filter(x=>x.type==='wb'),L=rec.concat(wbList(R.cat).filter(x=>!rec.includes(x)).sort((a,b)=>String(a.title).localeCompare(String(b.title))));
+  h+=L.length?`<div class="chips">${L.map(x=>`<button class="chip" data-a="rPick" data-id="${x.id}">${esc(x.title)}</button>`).join('')}</div>`:'<div class="mut">아직 등록한 문제집이 없어요.</div>';
+  h+=`<button class="btn sm" style="margin-top:8px" data-a="wbNew"><i class="ti ti-plus"></i>새 문제집 추가</button>`}
+ if(R.cat==='math'){const us=it?wbUnits(it.id):[];h+=`<span class="fl">단원</span><input class="w100" list="unitList" placeholder="예: 3단원 곱셈" value="${esc(R.unit)}" data-in="rUnit"><datalist id="unitList">${us.map(u=>`<option value="${esc(u)}">`).join('')}</datalist>`}
+ h+=`<span class="fl">푼 쪽</span><div class="row"><input type="number" inputmode="numeric" min="0" class="sp" placeholder="시작 쪽" value="${R.p1}" data-in="rP1"><span class="mut">~</span><input type="number" inputmode="numeric" min="0" class="sp" placeholder="끝 쪽" value="${R.p2}" data-in="rP2"><span class="mut">=</span><input type="number" inputmode="numeric" min="0" id="rWPg" style="width:64px" placeholder="쪽 수" value="${R.wpg}" data-in="rWPg"><span class="mut">쪽</span></div><div class="mut" style="margin-top:3px">쪽 번호를 모르면 오른쪽 칸에 푼 쪽 수만 넣어도 돼요</div>`;
+ return h}
 function sRec(){
- const C=CATS[R.cat],vid=R.cat==='heul',it=item(R.itemId);
+ const C=ALLC[R.cat],vid=R.cat==='heul',wb=!!WBC[R.cat],it=item(R.itemId);
  let h=shHead('기록하기',`<input type="date" value="${R.date}" data-ch="rDate" style="width:auto;font-size:13px">`);
- h+=`<div class="seg">${CK.map(k=>`<button class="${R.cat===k?'on':''}" style="${R.cat===k?`background:${CATS[k].bg};color:${CATS[k].fg}`:''}" data-a="rCat" data-id="${k}">${CATS[k].s}</button>`).join('')}</div>`;
+ h+=`<div class="seg">${RK.map(k=>`<button class="${R.cat===k?'on':''}" style="font-size:12px;${R.cat===k?`background:${ALLC[k].bg};color:${ALLC[k].fg}`:''}" data-a="rCat" data-id="${k}">${ALLC[k].s}</button>`).join('')}</div>`;
  h+=`<span class="fl">누가 ${vid?'봤나요':'했나요'} (여러 명 선택 가능)</span><div class="chips">${profs().map(p=>{const on=R.pids.has(p.id),c=pc(p);return `<button class="chip" style="${on?`background:${c.bg};color:${c.fg};border-color:${c.c}`:''}" data-a="rPid" data-id="${p.id}">${av(p,20)}${esc(p.name)}${on?' <i class="ti ti-check"></i>':''}</button>`}).join('')}</div>`;
- h+=`<span class="fl">${vid?'영상':'책'}</span>`;
+ if(wb)h+=sRecWb(C,it);
+ else{h+=`<span class="fl">${vid?'영상':'책'}</span>`;
  if(it){h+=`<div class="card row" style="margin:0;background:${C.bg};border-color:${C.l};color:${C.fg}">${cover(it,40)}<div class="sp" style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.title)}</b><div style="font-size:12px">${vid?esc(PLAT[it.platform]||it.platform||''):esc(it.author||'')}${it.pages?' · '+it.pages+'쪽':''}</div><div>${it.ar?`<span class="tag" style="background:#fff">AR ${esc(it.ar)}</span>`:''}${it.kind?`<span class="tag" style="background:#fff">${esc(it.kind)}</span>`:''}${it.series?`<span class="tag" style="background:#fff">${esc(it.series)}${it.seriesNo?' #'+it.seriesNo:''}</span>`:''}</div></div><button class="btn sm" data-a="rClear">바꾸기</button></div>`}
  else{const rec=recentFor(R.cat);
   if(rec.length)h+=`<div class="chips scroll">${rec.map(x=>`<button class="chip" data-a="rPick" data-id="${x.id}" style="max-width:180px"><span style="overflow:hidden;text-overflow:ellipsis">${esc(x.title)}</span></button>`).join('')}</div>`;
   h+=`<div class="row" style="margin-top:8px"><input class="sp" id="rq" placeholder="${vid?'영상 제목':'제목, 작가, 시리즈'} 검색" value="${esc(R.q)}" data-in="rQ"><button class="btn sm" data-a="rWeb"><i class="ti ti-world-search"></i>인터넷</button>${vid?'':'<button class="btn sm" data-a="rScan"><i class="ti ti-barcode"></i></button>'}</div>
   <div id="scanBox" style="${R.scan?'':'display:none'};margin-top:8px;border-radius:12px;overflow:hidden"></div><div id="rres" class="res">${rResults()}</div>`;
-  h+=vid?`<details style="margin-top:6px"><summary class="lab">직접 입력</summary><div class="row"><input class="sp" placeholder="영상 제목" value="${esc(R.newVid.title)}" data-in="rVT"><select data-ch="rVP" style="width:auto">${Object.entries(PLAT).map(([k,v])=>`<option value="${k}" ${R.newVid.platform===k?'selected':''}>${v}</option>`).join('')}</select><button class="btn sm" data-a="rVAdd">추가</button></div></details>`:`<button class="btn sm" style="margin-top:6px" data-a="newItem" data-lang="${R.cat==='kor'?'ko':'en'}"><i class="ti ti-pencil-plus"></i>직접 입력해서 추가</button>`}
+  h+=vid?`<details style="margin-top:6px"><summary class="lab">직접 입력</summary><div class="row"><input class="sp" placeholder="영상 제목" value="${esc(R.newVid.title)}" data-in="rVT"><select data-ch="rVP" style="width:auto">${Object.entries(PLAT).map(([k,v])=>`<option value="${k}" ${R.newVid.platform===k?'selected':''}>${v}</option>`).join('')}</select><button class="btn sm" data-a="rVAdd">추가</button></div></details>`:`<button class="btn sm" style="margin-top:6px" data-a="newItem" data-lang="${R.cat==='kor'?'ko':'en'}"><i class="ti ti-pencil-plus"></i>직접 입력해서 추가</button>`}}
  const tsec=timerSec();
- h+=`<span class="fl">${vid?'본 시간':'읽은 시간'} (분)</span><div class="card" style="margin:0"><div id="tmr">${fmtT(tsec)}</div><div class="row" style="justify-content:center;margin-top:4px"><button class="btn sm ${R.tm.run?'':'pri'}" data-a="rTimer"><i class="ti ti-player-${R.tm.run?'pause':'play'}"></i>${R.tm.run?'정지':tsec?'계속':'타이머 시작'}</button>${tsec?'<button class="btn sm" data-a="rTReset">초기화</button>':''}</div>
- <div class="row" style="margin-top:10px"><input type="number" inputmode="numeric" min="0" class="sp" placeholder="분 직접 입력" value="${R.min}" data-in="rMin">${[5,10,30].map(n=>`<button class="chip" data-a="rAdd" data-id="${n}">+${n}</button>`).join('')}</div></div>`;
- if(!vid){const pid=[...R.pids][0];const pv=it&&pid?prevPages(pid,it.id):0;
+ h+=`<span class="fl">${vid?'본 시간':wb?'공부한 시간':'읽은 시간'} (분)</span><div class="card" style="margin:0"><div id="tmr">${fmtT(tsec)}</div><div class="row" style="justify-content:center;margin-top:4px"><button class="btn sm ${R.tm.run?'':'pri'}" data-a="rTimer"><i class="ti ti-player-${R.tm.run?'pause':'play'}"></i>${R.tm.run?'정지':tsec?'계속':'타이머 시작'}</button>${tsec?'<button class="btn sm" data-a="rTReset">초기화</button>':''}</div>
+ <div class="row" style="margin-top:10px"><input type="number" inputmode="numeric" min="0" class="sp" placeholder="분 직접 입력" value="${R.min}" data-in="rMin">${[5,10,30].map(n=>`<button class="chip" data-a="rAdd" data-id="${n}">+${n}</button>`).join('')}</div>
+ <div class="row" style="margin-top:8px"><span class="lab">시작 시각</span><input type="time" style="width:auto" value="${R.t||''}" data-in="rT"></div></div>`;
+ if(!vid&&!wb){const pid=[...R.pids][0];const pv=it&&pid?prevPages(pid,it.id):0;
   h+=`<span class="fl">읽은 쪽수 ${it&&it.pages?`· 지금까지 ${pv} / ${it.pages}쪽`:''}</span><div class="row"><input type="number" inputmode="numeric" min="0" class="sp" placeholder="이번에 읽은 쪽수" value="${R.pages}" data-in="rPages">${it&&it.pages?`<button class="chip" data-a="rToEnd">끝까지</button>`:''}<button class="chip ${R.done?'on':''}" data-a="rDone"><i class="ti ti-circle-check"></i>완독</button></div>
   <span class="fl">어땠나요</span><div class="row rate">${['mood-sad','mood-empty','mood-smile','mood-happy','heart'].map((ic,i)=>`<i class="ti ti-${ic} ${R.rating===i+1?'on':''}" data-a="rRate" data-id="${i+1}"></i>`).join('')}</div>
   <input class="w100" style="margin-top:8px" placeholder="한 줄 감상 (선택)" value="${esc(R.memo)}" data-in="rMemo">`}
@@ -680,15 +761,22 @@ function tick(){const e=$('#tmr');if(e&&R)e.textContent=fmtT(timerSec())}
 async function rSave(){
  const err=t=>{const e=$('#rErr');if(e)e.textContent=t};
  if(!R.pids.size)return err('누가 했는지 골라 주세요.');
- if(!R.itemId)return err(R.cat==='heul'?'영상을 골라 주세요.':'책을 골라 주세요.');
+ if(!R.itemId)return err(R.cat==='heul'?'영상을 골라 주세요.':WBC[R.cat]?'문제집을 골라 주세요.':'책을 골라 주세요.');
  if(R.tm.run){R.tm.acc=timerSec();R.tm.run=false;stopTimer()}
+ if(WBC[R.cat]){const min=R.min!==''?Math.max(0,Math.round(+R.min)):Math.round(R.tm.acc/60),p1=Math.max(0,Math.round(+R.p1||0)),p2=Math.max(0,Math.round(+R.p2||0)),pages=Math.max(0,Math.round(+R.wpg||0))||(p1&&p2>=p1?p2-p1+1:0);
+  if(!min&&!pages&&!p1)return err('시간이나 쪽수를 입력해 주세요.');
+  for(const pid of R.pids){let e=vals(S.entries).find(x=>x.pid===pid&&x.itemId===R.itemId&&x.cat===R.cat&&x.status==='log');
+   if(!e)e={id:uid('e'),pid,cat:R.cat,itemId:R.itemId,status:'log',created:now(),doneAt:'',rating:0,memo:'',logs:[]};
+   const l={id:uid('l'),date:R.date,t:R.t||'',min,pages};if(p1)l.p1=p1;if(p2)l.p2=p2;if(R.cat==='math'&&R.unit.trim())l.unit=R.unit.trim();
+   e.logs=(e.logs||[]).concat([l]);put('entries',e,true)}
+  saveLocal();closeSheet();render();toast('저장했어요');return}
  const min=R.min!==''?Math.max(0,Math.round(+R.min)):Math.round(R.tm.acc/60),pages=Math.max(0,Math.round(+R.pages||0));
  if(!min&&!pages&&!R.done)return err('시간이나 쪽수를 입력해 주세요.');
  const it=item(R.itemId);
  for(const pid of R.pids){
   let e=vals(S.entries).find(x=>x.pid===pid&&x.itemId===R.itemId&&x.cat===R.cat&&(R.cat==='heul'?x.status==='log':x.status==='reading'));
   if(!e)e={id:uid('e'),pid,cat:R.cat,itemId:R.itemId,status:R.cat==='heul'?'log':'reading',created:now(),doneAt:'',rating:0,memo:'',logs:[]};
-  e.logs=(e.logs||[]).concat([{id:uid('l'),date:R.date,min,pages}]);
+  e.logs=(e.logs||[]).concat([{id:uid('l'),date:R.date,t:R.t||'',min,pages}]);
   if(R.cat!=='heul'){if(R.done||(it.pages&&pagesRead(e)>=it.pages)){e.status='done';e.doneAt=R.date}if(R.rating)e.rating=R.rating;if(R.memo.trim())e.memo=R.memo.trim()}
   put('entries',e,true)}
  if(it.hold==='wish'){}
@@ -720,10 +808,10 @@ function sItem(id){const it=item(id);if(!it)return shHead('책 정보')+empty('�
  return h}
 let E=null;
 function startEdit(id,preset){const it=id?item(id):null;E=Object.assign({id:'',type:'book',title:'',author:'',series:'',seriesNo:'',pages:'',cover:'',isbn:'',callno:'',note:'',tags:'',lang:'en',ar:'',lexile:'',il:'',jstage:'',area:'',kind:'',hold:'own',folder:'wish',due:'',link:'',platform:'',genre:''},it?JSON.parse(JSON.stringify(it)):{},preset||{});openSheet(sEdit)}
-function sEdit(){const vid=E.type==='video',st=S.settings,F=vals(S.folders);const v=k=>esc(E[k]==null?'':E[k]);const inp=(k,lab,type,ph)=>`<label><span class="fl">${lab}</span><input class="w100" ${type?`type="${type}"`:''} value="${v(k)}" data-in="ed" data-k="${k}" placeholder="${ph||''}"></label>`;
+function sEdit(){const vid=E.type==='video',st=S.settings,F=wishF();if(E.type==='wb')return sEditWb();const v=k=>esc(E[k]==null?'':E[k]);const inp=(k,lab,type,ph)=>`<label><span class="fl">${lab}</span><input class="w100" ${type?`type="${type}"`:''} value="${v(k)}" data-in="ed" data-k="${k}" placeholder="${ph||''}"></label>`;
  const series=[...new Set(vals(S.items).map(b=>b.series).filter(Boolean))].sort();
  let h=shHead(E.id?(vid?'영상 정보 수정':'책 정보 수정'):(vid?'영상 추가':'책 추가'));
- h+=`<div class="row">${cover(E,64)}<div class="sp">${inp('cover','표지 이미지 주소','url','https://')}</div></div>`;
+ h+=`<div class="row" style="align-items:flex-start">${cover(E,64)}<div class="sp">${inp('cover',vid?'포스터 이미지 주소':'표지 이미지 주소','url','https://')}<button class="btn sm" style="margin-top:6px" data-a="edCov"><i class="ti ti-photo-search"></i>${vid?'포스터':'표지'} 찾기</button></div></div>`;
  h+=inp('title','제목');
  if(vid){h+=`<div class="two"><label><span class="fl">플랫폼</span><select class="w100" data-ch="ed" data-k="platform">${Object.entries(PLAT).map(([k,n])=>`<option value="${k}" ${E.platform===k?'selected':''}>${n}</option>`).join('')}</select></label>${inp('genre','장르')}</div>`}
  else{h+=inp('author','작가');
@@ -733,7 +821,7 @@ function sEdit(){const vid=E.type==='video',st=S.settings,F=vals(S.folders);cons
   h+=`<div class="two"><label><span class="fl">영역</span><select class="w100" data-ch="ed" data-k="area"><option value="">선택</option>${(st.areas||AREAS).map(a=>`<option ${E.area===a?'selected':''}>${esc(a)}</option>`).join('')}${E.area&&!(st.areas||AREAS).includes(E.area)?`<option selected>${esc(E.area)}</option>`:''}</select></label><label><span class="fl">종류</span><select class="w100" data-ch="ed" data-k="kind"><option value="">선택</option>${(st.kinds||KINDS).map(a=>`<option ${E.kind===a?'selected':''}>${esc(a)}</option>`).join('')}${E.kind&&!(st.kinds||KINDS).includes(E.kind)?`<option selected>${esc(E.kind)}</option>`:''}</select></label></div>`;
   h+=`<span class="fl">보유 상태</span><div class="chips">${Object.entries(HOLDS).map(([k,n])=>`<button class="chip ${E.hold===k?'on':''}" data-a="edHold" data-id="${k}">${n}</button>`).join('')}</div>`;
   if(E.hold==='wish')h+=`<label><span class="fl">위시 폴더</span><select class="w100" data-ch="ed" data-k="folder">${F.map(f=>`<option value="${f.id}" ${(E.folder||'wish')===f.id?'selected':''}>${esc(f.name)}</option>`).join('')}</select></label>`;
-  if(E.hold==='lib')h+=inp('due','반납일','date');
+  if(E.hold==='lib'){h+=inp('due','반납일','date');const LF=libF();if(LF.length)h+=`<label><span class="fl">도서관 폴더</span><select class="w100" data-ch="ed" data-k="lf"><option value="">폴더 없음</option>${LF.map(f=>`<option value="${f.id}" ${E.lf===f.id?'selected':''}>${esc(f.name)}</option>`).join('')}</select></label>`}
   h+=`<div class="two">${inp('callno','청구기호','','예: AR지수3 843-S474w')}${inp('note','추천 메모')}</div>`;
   h+=inp('tags','주제 (쉼표로 구분)','','예: 동물, 친구·우정');
   h+=`<div class="two">${inp('isbn','ISBN','','978…')}<div style="display:flex;align-items:flex-end"><button class="btn full" data-a="edLookup"><i class="ti ti-world-search"></i>ISBN으로 채우기</button></div></div>`}
@@ -741,7 +829,7 @@ function sEdit(){const vid=E.type==='video',st=S.settings,F=vals(S.folders);cons
  if(E.id)h+=`<button class="btn danger full" style="margin-top:8px" data-a="edDel"><i class="ti ti-trash"></i>삭제</button>`;
  return h}
 function edSave(){if(!E.title.trim()){$('#edErr').textContent='제목을 입력해 주세요.';return}
- const o=Object.assign({},E);delete o._cb;o.title=o.title.trim();o.pages=+o.pages||0;o.seriesNo=o.seriesNo===''?'':String(+o.seriesNo||'');o.ar=o.ar===''?'':String(o.ar).trim();if(!o.id){o.id=uid('t');o.created=now()}if(o.hold!=='wish')o.folder='';if(o.hold!=='lib')o.due='';
+ const o=Object.assign({},E);delete o._cb;o.title=o.title.trim();o.pages=+o.pages||0;o.seriesNo=o.seriesNo===''?'':String(+o.seriesNo||'');o.ar=o.ar===''?'':String(o.ar).trim();if(!o.id){o.id=uid('t');o.created=now()}if(o.type==='wb'){o.hold='none';o.units=String(o.units||'').split(',').map(x=>x.trim()).filter(Boolean).join(', ')}if(o.hold!=='wish')o.folder='';if(o.hold!=='lib'){o.due='';o.lf=''}
  put('items',o);const cb=E._cb;E=null;closeSheet();if(cb)cb(o.id);render();toast('저장했어요')}
 
 /* ----- 인터넷 검색 ----- */
@@ -778,11 +866,63 @@ async function abSearch(q){if(!q.trim())return;AB.busy=true;renderSheet();AB.res
 
 /* ----- 기록 수정 / 하루 시간 ----- */
 let LG=null;
-function sLog(){const e=S.entries[LG.e],it=item(e.itemId)||{title:'(삭제된 항목)',id:'x'},C=CATS[e.cat];
- let h=shHead('기록 수정');h+=`<div class="row">${cover(it,40)}<div class="sp"><b>${esc(it.title)}</b><div class="lab"><span style="color:${C.c}">${C.n}</span> · ${esc((prof(e.pid)||{}).name||'')}</div></div></div>`;
- h+=`<div class="two"><label><span class="fl">날짜</span><input type="date" class="w100" value="${LG.date}" data-in="lg" data-k="date"></label><label><span class="fl">시간(분)</span><input type="number" class="w100" value="${LG.min}" data-in="lg" data-k="min"></label></div>`;
- if(e.cat!=='heul')h+=`<label><span class="fl">쪽수</span><input type="number" class="w100" value="${LG.pages}" data-in="lg" data-k="pages"></label><div class="row" style="margin-top:10px"><button class="chip ${LG.done?'on':''}" data-a="lgDone"><i class="ti ti-circle-check"></i>완독한 책</button></div><label><span class="fl">한 줄 감상</span><input class="w100" value="${esc(LG.memo)}" data-in="lg" data-k="memo"></label>`;
+function sLog(){const e=S.entries[LG.e];if(!e)return shHead('기록 고치기')+empty('삭제된 기록이에요.');const it=item(LG.itemId)||{title:'(삭제된 항목)',id:'x'},C=ALLC[e.cat]||CATS.eng,wb=!!WBC[e.cat],vid=e.cat==='heul',nm=wb?'문제집':vid?'영상':'책';
+ let h=shHead('기록 고치기');
+ h+=`<div class="card row" style="margin:0;background:${C.bg};border-color:${C.l};color:${C.fg};align-items:flex-start"><div data-a="lgCov" style="cursor:pointer">${cover(it,56)}</div><div class="sp" style="min-width:0"><div style="font-size:12px"><b style="color:${C.c}">${C.n}</b> · ${esc((prof(e.pid)||{}).name||'')}</div><b style="display:block;line-height:1.3;margin-top:2px">${esc(it.title)}</b><div style="font-size:12px">${esc(it.author||PLAT[it.platform]||'')}</div>${LG.itemId!==e.itemId?`<div style="font-size:11px;margin-top:2px">저장하면 이 ${nm}으로 바뀌어요</div>`:''}<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-a="lgChange"><i class="ti ti-replace"></i>다른 ${nm}</button>${it.id!=='x'?`<button class="btn sm" data-a="lgInfo"><i class="ti ti-edit"></i>${nm} 정보</button><button class="btn sm" data-a="lgCov"><i class="ti ti-photo-search"></i>표지</button>`:''}</div></div></div>`;
+ h+=`<div class="two"><label><span class="fl">날짜</span><input type="date" class="w100" value="${LG.date}" data-in="lg" data-k="date"></label><label><span class="fl">시작 시각</span><input type="time" class="w100" value="${LG.t||''}" data-in="lg" data-k="t"></label></div><label><span class="fl">${vid?'본':wb?'공부한':'읽은'} 시간(분)</span><input type="number" inputmode="numeric" class="w100" value="${LG.min}" data-in="lg" data-k="min"></label>`;
+ if(wb){if(e.cat==='math'){const us=it.id!=='x'?wbUnits(it.id):[];h+=`<label><span class="fl">단원</span><input class="w100" list="unitList2" value="${esc(LG.unit||'')}" data-in="lg" data-k="unit"></label><datalist id="unitList2">${us.map(u=>`<option value="${esc(u)}">`).join('')}</datalist>`}
+  h+=`<span class="fl">푼 쪽</span><div class="row"><input type="number" inputmode="numeric" class="sp" placeholder="시작 쪽" value="${LG.p1||''}" data-in="lg" data-k="p1"><span class="mut">~</span><input type="number" inputmode="numeric" class="sp" placeholder="끝 쪽" value="${LG.p2||''}" data-in="lg" data-k="p2"><span class="mut">=</span><input type="number" inputmode="numeric" id="lgPg" style="width:64px" value="${LG.pages||''}" data-in="lg" data-k="pages"><span class="mut">쪽</span></div>`}
+ else if(!vid)h+=`<label><span class="fl">쪽수</span><input type="number" class="w100" value="${LG.pages}" data-in="lg" data-k="pages"></label><div class="row" style="margin-top:10px"><button class="chip ${LG.done?'on':''}" data-a="lgDone"><i class="ti ti-circle-check"></i>완독한 책</button></div><label><span class="fl">한 줄 감상</span><input class="w100" value="${esc(LG.memo)}" data-in="lg" data-k="memo"></label>`;
  h+=`<button class="btn pri full" style="margin-top:14px;padding:12px" data-a="lgSave">저장</button><button class="btn danger full" style="margin-top:8px" data-a="lgDel"><i class="ti ti-trash"></i>이 기록 삭제</button>`;return h}
+/* ----- 책·영상·문제집 고르기 ----- */
+let PK=null;
+function startPick(o){PK=Object.assign({kind:'book',cat:'eng',lang:'en',q:'',res:null,busy:false,cb:null},o);const f=()=>sPick();f.onClose=()=>{PK=null};openSheet(f)}
+function pickDone(id){const cb=PK&&PK.cb;if(PK)closeSheet();if(cb)cb(id)}
+function sPick(){const k=PK.kind,wb=!!WBC[k];let h=shHead(wb?'문제집 고르기':k==='video'?'영상 고르기':'책 고르기');
+ h+=`<div class="row"><input class="sp" id="pkq" placeholder="${wb?'문제집 이름':k==='video'?'영상 제목':'제목, 작가, 시리즈'} 검색" value="${esc(PK.q)}" data-in="pkQ">${wb?'':`<button class="btn sm" data-a="pkWeb"><i class="ti ti-world-search"></i>인터넷</button>`}</div><div id="pkres" class="res" style="max-height:52vh">${pkResults()}</div>`;
+ if(wb)h+=`<button class="btn sm" style="margin-top:8px" data-a="pkNewWb"><i class="ti ti-plus"></i>새 문제집 추가</button>`;
+ else if(k==='book')h+=`<button class="btn sm" style="margin-top:8px" data-a="pkNewBook"><i class="ti ti-pencil-plus"></i>직접 입력해서 추가</button>`;
+ return h}
+function pkResults(){if(PK.busy)return '<div class="mut" style="padding:10px">찾는 중…</div>';const k=PK.kind,wb=!!WBC[k],q=PK.q.trim().toLowerCase();
+ let L=vals(S.items).filter(x=>wb?(x.type==='wb'&&x.subj===k):k==='video'?x.type==='video':x.type==='book'),lab='';
+ if(q)L=L.filter(x=>[x.title,x.author,x.series].join(' ').toLowerCase().includes(q));
+ else if(!wb){const m={};for(const e of vals(S.entries)){if(e.cat!==PK.cat)continue;const last=(e.logs||[]).reduce((a,l)=>l.date>a?l.date:a,'');if(!m[e.itemId]||last>m[e.itemId])m[e.itemId]=last}const ids=Object.keys(m).sort((a,b)=>m[b].localeCompare(m[a]));L=ids.map(item).filter(x=>x&&L.includes(x));lab='최근 기록한 '+(k==='video'?'영상':'책')}
+ L=L.slice(0,20);
+ let h=(lab&&L.length?`<div class="lab" style="margin-top:8px">${lab}</div>`:'')+L.map(x=>`<div class="item" data-a="pkPick" data-id="${x.id}" style="cursor:pointer">${cover(x,28)}<div class="sp" style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.title)}</div><div class="mut">${esc(x.author||PLAT[x.platform]||'')}${x.ar?' · AR '+esc(x.ar):''}</div></div></div>`).join('');
+ if(!L.length&&!PK.res)h+=`<div class="mut" style="padding:8px 0">${q?'우리집 기록에 없어요.'+(wb?'':' \'인터넷\'을 눌러 찾아보세요.'):wb?'아직 등록한 문제집이 없어요.':'검색어를 넣어 주세요.'}</div>`;
+ if(PK.res){h+=`<div class="lab" style="margin-top:8px">인터넷 검색 결과</div>`+(PK.res.length?PK.res.map((x,i)=>`<div class="item" data-a="pkWebPick" data-id="${i}" style="cursor:pointer">${cover(x,28)}<div class="sp" style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.title)}</div><div class="mut">${esc(x.author||x.genre||'')}${x.pages?' · '+x.pages+'쪽':''}${x.src?' · '+x.src:''}</div></div><i class="ti ti-plus mut"></i></div>`).join(''):'<div class="mut" style="padding:8px 0">결과가 없어요.</div>')}
+ return h}
+/* ----- 표지 찾기 ----- */
+let CV=null;
+function startCov(o){CV=Object.assign({q:'',res:null,busy:false,url:'',kind:'book',cur:'',set:null},o);const f=()=>sCov();f.onClose=()=>{CV=null};openSheet(f);if(CV.q.trim())A.cvSearch()}
+async function olCovers(q,isI){try{const r=await fetch('https://openlibrary.org/search.json?limit=12&fields=cover_i,title,author_name&'+(isI?'isbn=':'q=')+encodeURIComponent(q));const j=await r.json();return (j.docs||[]).filter(d=>d.cover_i).map(d=>({title:d.title||'',author:(d.author_name||[]).join(', '),cover:'https://covers.openlibrary.org/b/id/'+d.cover_i+'-M.jpg',src:'오픈 라이브러리'}))}catch(e){return[]}}
+async function covSearch(q,kind){q=q.trim();if(!q)return[];
+ if(kind==='video'){const r=await tmdbSearch(q);if(r==null){toast('설정에서 TMDB 키를 넣으면 영상 포스터를 찾아와요');return[]}return r.filter(x=>x.cover)}
+ const isI=/^97[89]\d{10}$/.test(q.replace(/-/g,'')),qq=isI?q.replace(/-/g,''):q;
+ const[a,b,c]=await Promise.all([y24Search(qq).catch(()=>[]),gbSearch(isI?'isbn:'+qq:qq),olCovers(qq,isI)]);
+ const out=[],seen=new Set();for(const x of a.concat(b,c)){const u=String(x.cover||'').replace('&edge=curl','');if(!u||seen.has(u))continue;seen.add(u);out.push(Object.assign({},x,{cover:u}))}
+ if(isI&&!out.length){const u=olCover(qq);if(await imgOk(u))out.push({title:'ISBN '+qq,cover:u,src:'오픈 라이브러리'})}
+ return out.slice(0,30)}
+function sCov(){let h=shHead(CV.kind==='video'?'포스터 찾기':'표지 찾기');
+ h+=`<div class="row">${CV.cur?`<div class="cv" style="width:44px;height:60px;background:var(--soft)"><img src="${esc(CV.cur)}" referrerpolicy="no-referrer" onerror="this.remove()"></div>`:''}<div class="sp lab">${CV.kind==='video'?'영상 제목으로 포스터를 찾아요 (설정에 TMDB 키가 있어야 해요).':'제목이나 ISBN으로 찾은 뒤 마음에 드는 표지를 누르세요.'}</div></div>`;
+ h+=`<div class="row" style="margin-top:8px"><input class="sp" id="cvq" value="${esc(CV.q)}" data-in="cvQ" placeholder="제목 또는 ISBN"><button class="btn sm pri" data-a="cvSearch"><i class="ti ti-search"></i>찾기</button></div>`;
+ if(CV.busy)h+=`<div class="mut" style="padding:12px 0">찾는 중…</div>`;
+ else if(CV.res)h+=CV.res.length?`<div class="cvpick">${CV.res.map((x,i)=>`<div class="gc" data-a="cvPick" data-id="${i}"><div class="cv" style="width:100%;aspect-ratio:3/4.1;background:${COVC[i%COVC.length]}"><img src="${esc(x.cover)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.parentNode.remove()"></div><div style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">${esc(x.title)}</div><div class="mut" style="font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.src||'')}</div></div>`).join('')}</div>`:`<div class="mut" style="padding:12px 0">표지를 찾지 못했어요. 검색어를 바꾸거나 아래에 이미지 주소를 넣어 주세요.</div>`;
+ h+=`<span class="fl">이미지 주소 직접 넣기</span><div class="row"><input class="sp" type="url" placeholder="https://…" value="${esc(CV.url)}" data-in="cvUrl"><button class="btn sm" data-a="cvUrlSet">적용</button></div><div class="mut" style="margin-top:3px">인터넷 서점에서 표지 이미지를 길게 눌러 '이미지 주소 복사' 후 붙여넣어도 돼요</div>`;
+ if(CV.cur)h+=`<button class="btn sm danger" style="margin-top:12px" data-a="cvClear"><i class="ti ti-trash"></i>표지 지우기</button>`;
+ return h}
+/* ----- 문제집 정보 ----- */
+function sEditWb(){const v=k=>esc(E[k]==null?'':E[k]);const inp=(k,lab,type,ph)=>`<label><span class="fl">${lab}</span><input class="w100" ${type?`type="${type}"`:''} value="${v(k)}" data-in="ed" data-k="${k}" placeholder="${ph||''}"></label>`;
+ let h=shHead(E.id?'문제집 정보 수정':'문제집 추가');
+ h+=`<div class="row" style="align-items:flex-start">${cover(E,64)}<div class="sp">${inp('cover','표지 이미지 주소','url','https://')}<button class="btn sm" style="margin-top:6px" data-a="edCov"><i class="ti ti-photo-search"></i>표지 찾기</button></div></div>`;
+ h+=inp('title','문제집 이름','','예: 최상위S 3-2');
+ h+=`<span class="fl">과목</span><div class="chips">${Object.entries(WBC).map(([k,C])=>`<button class="chip" style="${E.subj===k?`background:${C.bg};color:${C.fg};border-color:${C.c}`:''}" data-a="edSubj" data-id="${k}">${C.n}</button>`).join('')}</div>`;
+ h+=`<div class="two">${inp('author','출판사')}${inp('pages','전체 쪽수','number')}</div>`;
+ if(E.subj==='math')h+=inp('units','단원 목록 (쉼표로 구분 · 선택)','','예: 1단원 덧셈, 2단원 평면도형');
+ h+=inp('isbn','ISBN (있으면 표지 찾기에 써요)','','978…');
+ h+=`<div id="edErr" style="color:#A32D2D;font-size:13px;margin-top:8px"></div><button class="btn pri full" style="margin-top:10px;padding:12px" data-a="edSave">저장</button>`;
+ if(E.id)h+=`<button class="btn danger full" style="margin-top:8px" data-a="edDel"><i class="ti ti-trash"></i>삭제</button>`;
+ return h}
 let DT=null;
 function sDay(){const P=prof(DT.pid);let h=shHead('하루 총 시간');h+=`<div class="lab">${esc(P.name)} · ${fmtD(DT.d)}<br>비워두면 책 기록의 시간을 자동으로 더해요. 숫자를 넣으면 그 값을 하루 총 시간으로 써요.</div>`;
  for(const k of CK){const x=dc(DT.pid,DT.d,k);h+=`<label><span class="fl" style="color:${CATS[k].c}">${CATS[k].n}</span><input type="number" min="0" class="w100" placeholder="자동: ${x.lm}분" value="${DT.v[k]}" data-in="dt" data-k="${k}"></label>`}
@@ -795,13 +935,19 @@ function sBulkSeries(){const series=[...new Set(vals(S.items).map(b=>b.series).f
  <label class="row" style="margin-top:12px"><input type="checkbox" ${BS.num?'checked':''} data-ch="bsNum"> 지금 보이는 순서대로 권 번호 매기기, 시작 번호 <input type="number" style="width:70px" value="${BS.start}" data-in="bs" data-k="start"></label>
  <button class="btn pri full" style="margin-top:14px;padding:12px" data-a="bsSave">적용</button>`;return h}
 let MV=null;
-function sMove(){const F=vals(S.folders);let h=shHead('이동');h+=`<div class="lab">선택한 ${U.sh.sel.size}권을 옮겨요.</div><div class="chips" style="margin-top:8px">${Object.entries(HOLDS).map(([k,n])=>`<button class="chip ${MV.hold===k?'on':''}" data-a="mvHold" data-id="${k}">${n}</button>`).join('')}</div>`;
+function sMove(){const F=wishF();let h=shHead('이동');h+=`<div class="lab">선택한 ${U.sh.sel.size}권을 옮겨요.</div><div class="chips" style="margin-top:8px">${Object.entries(HOLDS).map(([k,n])=>`<button class="chip ${MV.hold===k?'on':''}" data-a="mvHold" data-id="${k}">${n}</button>`).join('')}</div>`;
  if(MV.hold==='wish')h+=`<label><span class="fl">폴더</span><select class="w100" data-ch="mvF">${F.map(f=>`<option value="${f.id}" ${MV.folder===f.id?'selected':''}>${esc(f.name)}</option>`).join('')}</select></label>`;
  if(MV.hold==='lib')h+=`<label><span class="fl">반납일</span><input type="date" class="w100" value="${MV.due}" data-in="mvDue"></label>`;
  h+=`<button class="btn pri full" style="margin-top:14px;padding:12px" data-a="mvSave">옮기기</button>`;return h}
-function sFolders(){const F=vals(S.folders).sort((a,b)=>(a.ord||0)-(b.ord||0));let h=shHead('위시 폴더 관리');
+function sFolders(kind){const lib=kind==='lib',F=(lib?libF():wishF()).sort((a,b)=>(a.ord||0)-(b.ord||0));let h=shHead(lib?'도서관 폴더 관리':'위시 폴더 관리');
+ if(lib&&!F.length)h+=`<div class="mut" style="padding:6px 0">아직 폴더가 없어요. 도서관별이나 대출한 날별로 폴더를 만들어 보세요.</div>`;
  h+=F.map(f=>`<div class="row" style="margin-top:8px"><i class="ti ti-folder mut"></i><input class="sp" value="${esc(f.name)}" data-ch="fRen" data-id="${f.id}">${f.id==='wish'?'<span class="mut" style="width:32px"></span>':`<button class="ib" data-a="fDel" data-id="${f.id}"><i class="ti ti-trash"></i></button>`}</div>`).join('');
- h+=`<button class="btn full" style="margin-top:12px" data-a="fAdd"><i class="ti ti-folder-plus"></i>새 폴더</button><div class="mut" style="margin-top:8px">폴더를 지우면 안의 책은 기본 '위시' 폴더로 옮겨져요. 이름은 고친 뒤 다른 곳을 누르면 저장돼요.</div>`;return h}
+ h+=`<button class="btn full" style="margin-top:12px" data-a="fAdd" data-k="${lib?'lib':''}"><i class="ti ti-folder-plus"></i>새 폴더</button><div class="mut" style="margin-top:8px">${lib?'폴더를 지우면 안의 책은 \'폴더 없는 책\'이 돼요. 책을 넣으려면 도서관 책장에서 <i class="ti ti-checkbox"></i>로 골라 \'도서관 폴더로 이동\'을 누르거나, 대출 체크할 때 폴더를 골라요.':'폴더를 지우면 안의 책은 기본 \'위시\' 폴더로 옮겨져요.'} 이름은 고친 뒤 다른 곳을 누르면 저장돼요.</div>`;return h}
+let LFM=null;
+function sLfMove(){const LF=libF();let h=shHead('도서관 폴더로 이동');
+ h+=`<div class="lab">선택한 책 중 대출 중인 책을 폴더에 넣어요.</div><div class="chips" style="margin-top:8px"><button class="chip ${!LFM.lf?'on':''}" data-a="lfmPick" data-id="">폴더 없음</button>${LF.map(f=>`<button class="chip ${LFM.lf===f.id?'on':''}" data-a="lfmPick" data-id="${f.id}">${esc(f.name)}</button>`).join('')}</div>
+ <div class="row" style="margin-top:10px"><input class="sp" placeholder="새 폴더 이름" value="${esc(LFM.name)}" data-in="lfmName"><button class="btn sm" data-a="lfmAdd"><i class="ti ti-folder-plus"></i>만들기</button></div>
+ <button class="btn pri full" style="margin-top:14px;padding:12px" data-a="lfmSave">옮기기</button>`;return h}
 
 /* ----- 설정 ----- */
 let ST={email:'',pw:'',conf:'',open:''};
@@ -841,9 +987,11 @@ const A={
  openItem:d=>openSheet(()=>sItem(d.id)),
  editItem:d=>startEdit(d.id),
  /* 기록 시트 */
- rCat:d=>{if(R.cat===d.id)return;const was=R.cat==='heul',now_=d.id==='heul';R.cat=d.id;if(was!==now_){R.itemId='';R.res=null;R.q=''}renderSheet()},
+ rCat:d=>{if(R.cat===d.id)return;const g=k=>k==='heul'?'v':WBC[k]?k:'b';const ch=g(R.cat)!==g(d.id);R.cat=d.id;if(ch){R.itemId='';R.res=null;R.q='';R.unit='';R.p1='';R.p2='';R.wpg='';R.done=false;R.pages=''}renderSheet()},
+ wbNew:()=>startEdit('',{type:'wb',subj:R.cat,hold:'none',lang:'ko',_cb:id=>{if(R){R.itemId=id;renderSheet()}}}),
  rPid:d=>{R.pids.has(d.id)?R.pids.delete(d.id):R.pids.add(d.id);renderSheet()},
- rPick:d=>{R.itemId=d.id;R.res=null;R.q='';stopScan();const it=item(d.id);if(it&&it.type==='book'){if(it.lang==='ko'&&R.cat==='eng')R.cat='kor';else if(it.lang!=='ko'&&R.cat==='kor')R.cat='eng'}renderSheet()},
+ rPick:d=>{R.itemId=d.id;R.res=null;R.q='';stopScan();const it=item(d.id);if(it&&it.type==='book'){if(it.lang==='ko'&&R.cat==='eng')R.cat='kor';else if(it.lang!=='ko'&&R.cat==='kor')R.cat='eng'}
+  if(it&&it.type==='wb'){const b=wbLast([...R.pids][0],it.id);if(b){if(!R.unit&&b.unit)R.unit=b.unit;if(!R.p1&&+b.p2)R.p1=String(+b.p2+1)}}renderSheet()},
  rClear:()=>{R.itemId='';R.done=false;R.pages='';renderSheet()},
  rWeb:async()=>{const q=R.q.trim();if(!q){toast('검색어를 입력해 주세요');return}R.busy=true;$('#rres').innerHTML=rResults();
   if(R.cat==='heul'){const r=await tmdbSearch(q);R.res=r==null?[]:r;if(r==null)toast('설정에서 TMDB 키를 넣으면 포스터까지 찾아와요')}else R.res=await bookSearch(q,R.cat==='kor'?'ko':'en');
@@ -861,7 +1009,7 @@ const A={
  rRate:d=>{R.rating=R.rating===+d.id?0:+d.id;renderSheet()},
  rSave:()=>rSave(),
  /* 책장 */
- shTab:d=>{U.sh.tab=d.id;render()},shFolder:d=>{U.sh.folder=d.id;render()},
+ shTab:d=>{const sh=U.sh;if(d.id==='read'&&sh.tab!=='read'&&sh.sort==='created'){sh.sort='done';sh.dir=-1}if(d.id!=='read'&&sh.sort==='done'){sh.sort='created';sh.dir=-1}sh.tab=d.id;render()},shFolder:d=>{U.sh.folder=d.id;render()},
  shToggle:d=>{U.sh[d.id]=!U.sh[d.id];render()},shDir:()=>{U.sh.dir*=-1;render()},shView:d=>{U.sh.view=d.id;render()},
  shSel:()=>{U.sh.sel=U.sh.sel?null:new Set();render()},
  selAll:()=>{const{L}=shelfBooks();const all=L.every(b=>U.sh.sel.has(b.id));L.forEach(b=>all?U.sh.sel.delete(b.id):U.sh.sel.add(b.id));renderShelfList()},
@@ -875,19 +1023,55 @@ const A={
  bsSave:()=>{const name=BS.name.trim();if(!name){toast('시리즈 이름을 입력해 주세요');return}const{L}=shelfBooks();const sel=L.filter(b=>U.sh.sel.has(b.id));let n=+BS.start||1;for(const b of sel){b.series=name;if(BS.num)b.seriesNo=String(n++);put('items',b,true)}saveLocal();U.sh.sel=null;closeSheet();render();toast(sel.length+'권에 시리즈를 지정했어요')},
  bulkMove:()=>{MV={hold:'own',folder:'wish',due:''};openSheet(sMove)},
  mvHold:d=>{MV.hold=d.id;renderSheet()},
- mvSave:()=>{let n=0;for(const id of U.sh.sel){const b=item(id);if(!b)continue;b.hold=MV.hold;b.folder=MV.hold==='wish'?MV.folder:'';b.due=MV.hold==='lib'?MV.due:'';put('items',b,true);n++}saveLocal();U.sh.sel=null;closeSheet();render();toast(n+'권을 옮겼어요')},
- folders:()=>openSheet(sFolders),
- fAdd:()=>{const f={id:uid('f'),name:'새 폴더',ord:vals(S.folders).length};put('folders',f);renderSheet();render()},
- fDel:d=>{if(!confirm('이 폴더를 지울까요? 안의 책은 기본 위시 폴더로 옮겨져요.'))return;for(const b of vals(S.items))if(b.hold==='wish'&&b.folder===d.id){b.folder='wish';put('items',b,true)}remove('folders',d.id);if(U.sh.folder===d.id)U.sh.folder='wish';renderSheet();render()},
+ mvSave:()=>{let n=0;for(const id of U.sh.sel){const b=item(id);if(!b)continue;const keep=b.hold==='lib'&&MV.hold==='lib';b.hold=MV.hold;b.folder=MV.hold==='wish'?MV.folder:'';b.due=MV.hold==='lib'?(MV.due||(keep?b.due:'')):'';if(MV.hold!=='lib')b.lf='';put('items',b,true);n++}saveLocal();U.sh.sel=null;closeSheet();render();toast(n+'권을 옮겼어요')},
+ folders:()=>openSheet(()=>sFolders('wish')),
+ fAdd:d=>{const f={id:uid('f'),name:'새 폴더',ord:vals(S.folders).length};if(d&&d.k==='lib')f.k='lib';put('folders',f);renderSheet();render()},
+ fDel:d=>{const lib=(S.folders[d.id]||{}).k==='lib';if(!confirm(lib?'이 폴더를 지울까요? 안의 책은 폴더 없는 책이 돼요.':'이 폴더를 지울까요? 안의 책은 기본 위시 폴더로 옮겨져요.'))return;for(const b of vals(S.items)){if(!lib&&b.hold==='wish'&&b.folder===d.id){b.folder='wish';put('items',b,true)}if(lib&&b.lf===d.id){b.lf='';put('items',b,true)}}remove('folders',d.id);if(U.sh.folder===d.id)U.sh.folder='wish';if(U.sh.lfolder===d.id)U.sh.lfolder='__all';renderSheet();render()},
  /* 책 수정 */
  edHold:d=>{E.hold=d.id;if(d.id==='wish'&&!E.folder)E.folder='wish';renderSheet()},
  edLookup:async()=>{const isbn=String(E.isbn||'').replace(/[^0-9X]/gi,'');if(!isbn){$('#edErr').textContent='ISBN을 입력해 주세요.';return}$('#edErr').textContent='찾는 중…';const r=await bookSearch(isbn,E.lang);const x=r[0];if(!x){$('#edErr').textContent='찾지 못했어요.';return}for(const k of ['title','author','pages','cover'])if(!E[k]&&x[k])E[k]=x[k];if(!E.link&&x.link)E.link=x.link;renderSheet();toast('비어 있던 칸을 채웠어요')},
  edSave:()=>edSave(),
  edDel:()=>{if(!confirm('이 항목을 삭제할까요? 관련 기록은 남지만 제목이 보이지 않게 돼요.'))return;remove('items',E.id);E=null;closeSheet();if(sheetStack.length)closeSheet();render();toast('삭제했어요')},
  /* 기록 수정 */
- editLog:d=>{const e=S.entries[d.e];const l=(e.logs||[]).find(x=>x.id===d.l);if(!l)return;LG={e:d.e,l:d.l,date:l.date,min:l.min,pages:l.pages,done:e.status==='done',memo:e.memo||''};openSheet(sLog)},
+  editLog:d=>{const e=S.entries[d.e];if(!e)return;const l=(e.logs||[]).find(x=>x.id===d.l);if(!l)return;LG={e:d.e,l:d.l,date:l.date,t:l.t||'',min:l.min,pages:l.pages||'',p1:l.p1||'',p2:l.p2||'',unit:l.unit||'',itemId:e.itemId,done:e.status==='done',memo:e.memo||''};const f=()=>sLog();f.onClose=()=>{LG=null};openSheet(f)},
+ lgChange:()=>{const e=S.entries[LG.e];startPick({kind:e.cat==='heul'?'video':WBC[e.cat]?e.cat:'book',cat:e.cat,lang:e.cat==='kor'?'ko':'en',cb:id=>{if(LG){LG.itemId=id;renderSheet()}}})},
+ lgInfo:()=>{if(item(LG.itemId))startEdit(LG.itemId)},
+ lgCov:()=>{const it=item(LG.itemId);if(!it)return;startCov({q:it.title||it.isbn||'',kind:it.type==='video'?'video':'book',cur:it.cover||'',set:u=>{const x=item(it.id);if(x){x.cover=u;put('items',x)}}})},
+ pkPick:d=>pickDone(d.id),
+ pkWeb:async()=>{const q=PK.q.trim();if(!q){toast('검색어를 입력해 주세요');return}PK.busy=true;$('#pkres').innerHTML=pkResults();
+  if(PK.kind==='video'){const r=await tmdbSearch(q);if(!PK)return;PK.res=r==null?[]:r;if(r==null)toast('설정에서 TMDB 키를 넣으면 영상을 찾아와요')}else{const r=await bookSearch(q,PK.lang);if(!PK)return;PK.res=r}
+  PK.busy=false;renderSheet()},
+ pkWebPick:d=>{const x=PK.res[+d.id];let it;if(PK.kind==='video')it={id:uid('t'),type:'video',title:x.title,cover:x.cover||'',platform:'netflix',genre:x.genre||'',lang:'en',created:now()};else{const dup=x.isbn&&vals(S.items).find(b=>b.isbn===x.isbn&&!b.del);if(dup){pickDone(dup.id);return}it=itemFromWeb(x,{lang:PK.lang==='ko'?'ko':(x.lang||'en')});const g=guessSeries(it.title);if(g){it.series=g[0];it.seriesNo=g[1]}}
+  put('items',it);pickDone(it.id)},
+ pkNewWb:()=>startEdit('',{type:'wb',subj:PK.kind,hold:'none',lang:'ko',_cb:id=>pickDone(id)}),
+ pkNewBook:()=>startEdit('',{lang:PK.lang,hold:'none',_cb:id=>pickDone(id)}),
+ cvSearch:async()=>{if(!CV)return;const q=CV.q;if(!q.trim()){toast('검색어를 입력해 주세요');return}CV.busy=true;renderSheet();const r=await covSearch(q,CV.kind);if(!CV)return;CV.res=r;CV.busy=false;renderSheet()},
+ cvPick:d=>{const x=CV.res[+d.id];if(!x)return;const set=CV.set;closeSheet();if(set)set(x.cover);if(sheetStack.length)renderSheet();render();toast('표지를 바꿨어요')},
+ cvUrlSet:()=>{const u=CV.url.trim();if(!/^https?:\/\//.test(u)){toast('https:// 로 시작하는 주소를 넣어 주세요');return}const set=CV.set;closeSheet();if(set)set(u);if(sheetStack.length)renderSheet();render();toast('표지를 바꿨어요')},
+ cvClear:()=>{const set=CV.set;closeSheet();if(set)set('');if(sheetStack.length)renderSheet();render()},
+ edCov:()=>{startCov({q:E.title||E.isbn||'',kind:E.type==='video'?'video':'book',cur:E.cover||'',set:u=>{if(E)E.cover=u}})},
+ edSubj:d=>{E.subj=d.id;renderSheet()},
+ dueTg:()=>{U.dueOpen=!U.dueOpen;render()},
+ dueRet:d=>{const ids=vals(S.items).filter(b=>b.hold==='lib'&&b.due===d.id).map(b=>b.id);if(ids.length&&confirm(fmtD(d.id)+' 반납할 책 '+ids.length+'권을 모두 반납 완료로 표시할까요?'))returnItems(ids)},
+ rdPer:d=>{const sh=U.sh;sh.rp=d.id;sh.roff=0;if(d.id==='range'&&!sh.rfrom){sh.rfrom=today().slice(0,8)+'01';sh.rto=today()}if(d.id==='day'&&sh.rg!=='none')sh.rg='none';render()},
+ rdOff:d=>{U.sh.roff=Math.min(0,(U.sh.roff||0)+ +d.id);render()},
+ rdGrp:d=>{U.sh.rg=d.id;render()},
+ libFolders:()=>openSheet(()=>sFolders('lib')),
+ lfMove:()=>{LFM={lf:S.folders[U.sh.lfolder]?U.sh.lfolder:'',name:''};const f=()=>sLfMove();f.onClose=()=>{LFM=null};openSheet(f)},
+ lfmPick:d=>{LFM.lf=d.id;renderSheet()},
+ lfmAdd:()=>{const n=LFM.name.trim();if(!n){toast('폴더 이름을 넣어 주세요');return}const f={id:uid('f'),name:n,k:'lib',ord:libF().length};put('folders',f);LFM.lf=f.id;LFM.name='';renderSheet()},
+ lfmSave:()=>{let n=0;for(const id of U.sh.sel){const b=item(id);if(!b||b.hold!=='lib')continue;b.lf=LFM.lf||'';put('items',b,true);n++}saveLocal();U.sh.sel=null;if(LFM.lf)U.sh.lfolder=LFM.lf;closeSheet();render();toast(n?n+'권을 옮겼어요':'대출 중인 책이 없어요')},
  lgDone:()=>{LG.done=!LG.done;renderSheet()},
- lgSave:()=>{const e=S.entries[LG.e];const l=e.logs.find(x=>x.id===LG.l);l.date=LG.date||l.date;l.min=Math.max(0,+LG.min||0);if(e.cat!=='heul'){l.pages=Math.max(0,+LG.pages||0);if(LG.done){if(e.status!=='done'){e.status='done';e.doneAt=e.logs.reduce((m,x)=>x.date>m?x.date:m,'')}}else if(e.status==='done'){e.status='reading';e.doneAt=''}e.memo=LG.memo}put('entries',e);closeSheet();render();toast('고쳤어요')},
+  lgSave:()=>{const e=S.entries[LG.e];const i=(e.logs||[]).findIndex(x=>x.id===LG.l);if(i<0)return;const l=e.logs[i],wb=!!WBC[e.cat],vid=e.cat==='heul';
+  l.date=LG.date||l.date;l.t=LG.t||'';l.min=Math.max(0,Math.round(+LG.min||0));
+  if(wb){const u=String(LG.unit||'').trim(),p1=Math.max(0,Math.round(+LG.p1||0)),p2=Math.max(0,Math.round(+LG.p2||0));l.pages=Math.max(0,Math.round(+LG.pages||0))||(p1&&p2>=p1?p2-p1+1:0);if(u)l.unit=u;else delete l.unit;if(p1)l.p1=p1;else delete l.p1;if(p2)l.p2=p2;else delete l.p2}
+  else if(!vid)l.pages=Math.max(0,Math.round(+LG.pages||0));
+  let t=e;
+  if(LG.itemId&&LG.itemId!==e.itemId){e.logs.splice(i,1);if(!e.logs.length)remove('entries',e.id);else{if(e.status==='done')e.doneAt=e.logs.reduce((m,x)=>x.date>m?x.date:m,'');put('entries',e,true)}
+   const st=vid||wb?'log':'reading';t=vals(S.entries).find(x=>x.pid===e.pid&&x.itemId===LG.itemId&&x.cat===e.cat&&x.status===st);
+   if(!t)t={id:uid('e'),pid:e.pid,cat:e.cat,itemId:LG.itemId,status:st,created:now(),doneAt:'',rating:0,memo:'',logs:[]};t.logs=(t.logs||[]).concat([l])}
+  if(!vid&&!wb){if(LG.done){t.status='done';t.doneAt=t.logs.reduce((m,x)=>x.date>m?x.date:m,'')}else if(t.status==='done'){t.status='reading';t.doneAt=''}t.memo=String(LG.memo||'').trim()}
+  put('entries',t,true);saveLocal();closeSheet();render();toast('고쳤어요')},
  lgDel:()=>{if(!confirm('이 기록을 삭제할까요?'))return;const e=S.entries[LG.e];e.logs=e.logs.filter(x=>x.id!==LG.l);if(!e.logs.length)remove('entries',e.id);else put('entries',e);closeSheet();render();toast('삭제했어요')},
  dayTime:d=>{const v={};for(const k of CK){const x=dc(d.pid,d.d,k);v[k]=x.man!=null?String(x.man):''}DT={pid:d.pid,d:d.d,v};openSheet(sDay)},
  dtSave:()=>{for(const k of CK){const id=DT.pid+'|'+DT.d+'|'+k,v=DT.v[k];const ex=S.daily[id]&&!S.daily[id].del;if(v===''||v==null){if(ex)remove('daily',id)}else put('daily',{id,m:Math.max(0,Math.round(+v))},true)}saveLocal();closeSheet();render();toast('저장했어요')},
@@ -898,8 +1082,8 @@ const A={
  rcDay:d=>{const r=U.rc;if(r.mode==='range'){if(!r.pick){r.from=d.id;r.to=d.id;r.pick=true}else{r.to=d.id;if(r.to<r.from)[r.from,r.to]=[r.to,r.from];r.pick=false}}else r.d=d.id;U.recN=20;render()},
  rcCal:d=>{const x=parseD(U.rc.cal+'-01');x.setMonth(x.getMonth()+ +d.id);U.rc.cal=ds(x).slice(0,7);if(U.rc.mode==='month'){U.rc.d=ds(x)}render()},
  rcToday:()=>{U.rc.d=today();U.rc.cal=today().slice(0,7);if(U.rc.mode==='range'){U.rc.from=U.rc.to=today();U.rc.pick=false}render()},
- rcCatAll:()=>{U.rc.cats=U.rc.cats.length===4?[]:CK.slice();render()},
- rcCat:d=>{const c=U.rc.cats;U.rc.cats=c.includes(d.id)?c.filter(x=>x!==d.id):CK.filter(k=>c.includes(k)||k===d.id);render()},stOff:d=>{U.st.off=Math.min(0,U.st.off+ +d.id);render()},
+ rcCatAll:()=>{U.rc.cats=RK.every(k=>U.rc.cats.includes(k))?[]:RK.slice();render()},
+ rcCat:d=>{const c=U.rc.cats;U.rc.cats=c.includes(d.id)?c.filter(x=>x!==d.id):RK.filter(k=>c.includes(k)||k===d.id);render()},stOff:d=>{U.st.off=Math.min(0,U.st.off+ +d.id);render()},
  /* 설정 */
  pAddFirst:()=>{put('profiles',newProfile('아이1',0));render();openSheet(sSettings)},
  pAdd:()=>{const ps=profs();const p=newProfile('이름'+(ps.length+1),ps.length);put('profiles',p);ST.open='p';renderSheet();render()},
@@ -928,7 +1112,11 @@ const CH={
  pG:t=>{const p=prof(t.dataset.id);p.grade=t.value===''?'':+t.value;if(!p.gradeYear)p.gradeYear=new Date().getFullYear();put('profiles',p);render()},rVP:t=>{R.newVid.platform=t.value},
  shFolderSel:t=>{const v=t.value;if(v==='__addJ'){render();importJ()}else if(isJF(v)){U.sh.folder=v;if(['created','rank','area'].includes(U.sh.sort)){U.sh.sort='rv';U.sh.dir=-1}render()}else if(v==='__add'){render();startAddRec()}else if(v==='__mng'){render();A.folders()}else{U.sh.folder=v;if(v==='__allrec'&&(U.sh.sort==='created'||U.sh.sort==='rank')){U.sh.sort='area';U.sh.dir=1}else if(isRecF(v)&&U.sh.sort==='created'){U.sh.sort='rank';U.sh.dir=1}render()}},
  arG:t=>{const g=+t.dataset.id;t.checked?AR_.sel.add(g):AR_.sel.delete(g);renderSheet()},
- selAct:t=>{const v=t.value;t.value='';({loan:A.loanSel,ret:A.retSel,series:A.bulkSeries,move:A.bulkMove}[v]||(()=>{}))()},
+ selAct:t=>{const v=t.value;t.value='';({loan:A.loanSel,ret:A.retSel,series:A.bulkSeries,move:A.bulkMove,lf:A.lfMove}[v]||(()=>{}))()},
+ shLibSel:t=>{const v=t.value;if(v==='__mng'){render();A.libFolders()}else{U.sh.lfolder=v;render()}},
+ lnLF:t=>{LN.lf=t.value},
+ rdFrom:t=>{if(!t.value)return;U.sh.rfrom=t.value;if(!U.sh.rto||U.sh.rto<t.value)U.sh.rto=t.value;render()},
+ rdTo:t=>{if(!t.value)return;U.sh.rto=t.value;if(!U.sh.rfrom||U.sh.rfrom>t.value)U.sh.rfrom=t.value;render()},
  shUnread:t=>{U.sh.unread=t.value;render()},shHave:t=>{U.sh.have=t.value;render()},shArea:t=>{U.sh.area=t.value;render()},shGrade:t=>{U.sh.grade=t.value;render()},shTopic:t=>{U.sh.topic=t.value;render()},
  shBy:t=>{U.sh.by=t.value;renderShelfList();saveU()},shLang:t=>{U.sh.lang=t.value;render()},shAr:t=>{U.sh.ar=t.value;render()},shKind:t=>{U.sh.kind=t.value;render()},shSeries:t=>{U.sh.series=t.value;render()},shSort:t=>{U.sh.sort=t.value;if(t.value==='rv'||t.value==='sc')U.sh.dir=-1;if(t.value==='callno'||t.value==='rank'||t.value==='area'||t.value==='title'||t.value==='author'||t.value==='series')U.sh.dir=1;render()},
  ed:t=>{E[t.dataset.k]=t.value;if(['lang'].includes(t.dataset.k))renderSheet()},
@@ -952,14 +1140,19 @@ const IN={
  rMemo:t=>{R.memo=t.value},rVT:t=>{R.newVid.title=t.value},
  shQ:t=>{U.sh.q=t.value;clearTimeout(qT);qT=setTimeout(renderShelfList,120)},
  ed:t=>{E[t.dataset.k]=t.value},abQ:t=>{AB.q=t.value},
- lg:t=>{LG[t.dataset.k]=t.value},dt:t=>{DT.v[t.dataset.k]=t.value},bs:t=>{BS[t.dataset.k]=t.value},mvDue:t=>{MV.due=t.value},
+ lg:t=>{const k=t.dataset.k;LG[k]=t.value;if((k==='p1'||k==='p2')&&+LG.p1&&+LG.p2>=+LG.p1){LG.pages=String(+LG.p2-+LG.p1+1);const e=$('#lgPg');if(e)e.value=LG.pages}},
+ rT:t=>{R.t=t.value},rUnit:t=>{R.unit=t.value},rWPg:t=>{R.wpg=t.value},
+ rP1:t=>{R.p1=t.value;IN._rp()},rP2:t=>{R.p2=t.value;IN._rp()},
+ _rp:()=>{if(+R.p1&&+R.p2>=+R.p1){R.wpg=String(+R.p2-+R.p1+1);const e=$('#rWPg');if(e)e.value=R.wpg}},
+ pkQ:t=>{PK.q=t.value;PK.res=null;clearTimeout(qT);qT=setTimeout(()=>{const e=$('#pkres');if(e&&PK)e.innerHTML=pkResults()},150)},
+ cvQ:t=>{CV.q=t.value},cvUrl:t=>{CV.url=t.value},lfmName:t=>{LFM.name=t.value},dt:t=>{DT.v[t.dataset.k]=t.value},bs:t=>{BS[t.dataset.k]=t.value},mvDue:t=>{MV.due=t.value},
  stConf:t=>{ST.conf=t.value},lnDue:t=>{LN.due=t.value},stEmail:t=>{ST.email=t.value},stPw:t=>{ST.pw=t.value},
 };
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||t.disabled)return;const f=A[t.dataset.a];if(f){if(t.tagName!=='A')e.preventDefault();f(t.dataset,t,e)}});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.ch&&CH[t.dataset.ch])CH[t.dataset.ch](t)});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.in&&IN[t.dataset.in])IN[t.dataset.in](t)});
 document.addEventListener('toggle',e=>{const t=e.target;if(t.tagName==='DETAILS'&&t.open&&t.dataset.tg)ST.open=t.dataset.tg},true);
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='abq')A.abSearch();if(e.key==='Enter'&&e.target.id==='rq')A.rWeb();if(e.key==='Escape'&&sheetStack.length)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='abq')A.abSearch();if(e.key==='Enter'&&e.target.id==='rq')A.rWeb();if(e.key==='Enter'&&e.target.id==='pkq'&&PK&&!WBC[PK.kind])A.pkWeb();if(e.key==='Enter'&&e.target.id==='cvq')A.cvSearch();if(e.key==='Escape'&&sheetStack.length)closeSheet()});
 $('#fileIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());let msg;if(d.v===2){msg='새 항목·변경 '+importV2(d)+'건을 합쳤어요'}else if(d.titles||d.entries){const n=importV1(d);msg=`가져왔어요: 사람 ${n.p}, 책·영상 ${n.b}, 기록 ${n.e}`}else throw new Error('알 수 없는 파일');render();if(sheetStack.length)renderSheet();toast(msg)}catch(err){toast('불러오지 못했어요: '+err.message)}});
 
 
@@ -1035,16 +1228,17 @@ function badge(b){const L=[],own=ownOf(b)||ownHere(b);if(own)L.push(['','우리�
  const top=U.sh.sel?24:3;return L.map(([c,t],i)=>`<span class="hb ${c}" style="top:${top+i*17}px">${t}</span>`).join('')}
 function badgeTag(b){let h=b.warn?`<span class="tag" style="background:#FCEBEB;color:#791F1F">${esc(b.warn)}</span>`:'';if(ownOf(b)||ownHere(b))h+='<span class="tag" style="background:#E1F5EE;color:#085041">우리집 책장에 있음</span>';if(b.hold==='lib'){const n=b.due?dayDiff(today(),b.due):null;h+=`<span class="tag" style="background:${n!=null&&n<0?'#FCEBEB;color:#791F1F':'#E6F1FB;color:#0C447C'}">${n==null?'대출 중':n<0?'연체 '+(-n)+'일':'대출 중 · 반납 '+fmtD(b.due)}</span>`}{const r=recOf(b);if(r)h+=`<span class="tag" style="background:#FAEEDA;color:#633806">${GN[r.grade]||''} 추천</span>`}return h}
 let LN=null;
-function startLoan(ids){if(!ids.length)return;const one=ids.length===1&&item(ids[0]);LN={ids,due:one&&one.hold==='lib'&&one.due?one.due:addD(today(),+S.settings.loanDays||14)};openSheet(sLoan)}
+function startLoan(ids){if(!ids.length)return;const one=ids.length===1&&item(ids[0]);const cf=U.tab==='shelf'&&U.sh.tab==='lib'&&S.folders[U.sh.lfolder]?U.sh.lfolder:'';LN={ids,due:one&&one.hold==='lib'&&one.due?one.due:addD(today(),+S.settings.loanDays||14),lf:one&&one.hold==='lib'?(one.lf||''):cf};openSheet(sLoan)}
 function sLoan(){let h=shHead('대출 체크');const L=LN.ids.map(item).filter(Boolean);
  h+=`<div class="lab">${L.length===1?esc(L[0].title):L.length+'권'}을 도서관 대출로 표시해요. 반납일이 가까워지면 '오늘' 화면에 알려줘요.</div>`;
  if(L.length>1)h+=`<div class="card" style="padding:4px 12px;max-height:180px;overflow-y:auto">${L.map(b=>`<div class="item" style="padding:5px 0">${cover(b,22)}<span class="sp" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.title)}</span>${b.callno?`<span class="cn" style="font-size:11px">${esc(b.callno.replace(/^AR지수\S*\s*/,''))}</span>`:''}</div>`).join('')}</div>`;
  h+=`<span class="fl">반납일</span><input type="date" class="w100" value="${LN.due}" data-in="lnDue"><div class="chips" style="margin-top:6px">${[7,14,21,28].map(n=>`<button class="chip ${LN.due===addD(today(),n)?'on':''}" data-a="lnDays" data-id="${n}">오늘부터 ${n}일</button>`).join('')}</div>`;
+ {const LF=libF();if(LF.length)h+=`<span class="fl">도서관 폴더 (선택)</span><select class="w100" data-ch="lnLF"><option value="">폴더 없음</option>${LF.map(f=>`<option value="${f.id}" ${LN.lf===f.id?'selected':''}>${esc(f.name)}</option>`).join('')}</select>`}
  h+=`<button class="btn pri full" style="margin-top:14px;padding:12px" data-a="lnSave"><i class="ti ti-check"></i>대출 체크하기</button>`;return h}
-function loanSave(){if(!LN.due){toast('반납일을 골라 주세요');return}let n=0;for(const id of LN.ids){const b=item(id);if(!b)continue;b.hold='lib';b.due=LN.due;b.folder='';put('items',b,true);n++}
+function loanSave(){if(!LN.due){toast('반납일을 골라 주세요');return}let n=0;for(const id of LN.ids){const b=item(id);if(!b)continue;b.hold='lib';b.due=LN.due;b.folder='';b.lf=LN.lf||'';put('items',b,true);n++}
  const d=dayDiff(today(),LN.due);if(d>0&&d<=60){S.settings.loanDays=d;put('settings',S.settings,true)}
  saveLocal();if(U.sh.sel)U.sh.sel=null;LN=null;closeSheet();render();if(sheetStack.length)renderSheet();toast(n+'권 대출 체크했어요')}
-function returnItems(ids){let n=0;for(const id of ids){const b=item(id);if(!b||b.hold!=='lib')continue;if(b.rf){b.hold='wish';b.folder=b.rf}else{b.hold='none';b.folder=''}b.due='';put('items',b,true);n++}
+function returnItems(ids){let n=0;for(const id of ids){const b=item(id);if(!b||b.hold!=='lib')continue;if(b.rf){b.hold='wish';b.folder=b.rf}else{b.hold='none';b.folder=''}b.due='';b.lf='';put('items',b,true);n++}
  saveLocal();if(U.sh.sel)U.sh.sel=null;render();if(sheetStack.length)renderSheet();toast(n?n+'권 반납 완료로 표시했어요':'대출 중인 책이 없어요')}
 /* 표지·쪽수 자동 채우기: 예스24(설정된 경우) → 구글 북스 → 오픈 라이브러리 순서로 ISBN 검색 */
 let COV={run:false,found:0,pg:0,done:0,total:0};
