@@ -945,6 +945,8 @@ function decoTab(k,G){const d=k.deco||{},glow=d.glow!==false;
  return `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${DECO.map(card).join('')}</div>
  <div class="row mt8" style="gap:8px;background:#FFF7FA;border:1px solid #F3DCE5;border-radius:14px;padding:8px 10px"><span class="sp" style="font-size:13px">전구 불빛 반짝임<br><span class="mut" style="font-size:11px">끄면 빛 번짐 없이 전구 색만 보여요</span></span><button class="actb${glow?' on':''}" data-a="decoGlow">${glow?'켜짐 ✨':'꺼짐'}</button></div>
  <div class="mut mt8">켜 둔 꾸미기는 Toto's Stage와 옷장에 나와요 · 썰매를 타는 동안에는 액션이 쉬어요</div>`}
+/* 환불: 산 때 가격 기록이 있으면 그 가격, 없으면 지금 가격으로 돌려줘요 */
+function refundPrice(g,id){const b=(g.buys||[]).filter(x=>x.id===id).pop();if(b)return +b.p||0;return id==='mini'?MINI_P:propP(id)||((ACTS.concat(DECO).find(x=>x[0]===id)||[])[2]||0)}
 /* ----- Gold Shop 입어 보기 (Fitting Room): 사기 전에 여러 개를 같이 입어 보고, 가진 옷이랑 섞어 봐요 ----- */
 function fitOf(k){if(!U.fit||U.fit.kid!==k.id){const L=k.look||{};U.fit={kid:k.id,acc:(L.acc||[]).slice(),outfit:L.outfit||'none'}}return U.fit}
 const fitLookOf=(k,F)=>Object.assign({},k.look||{},{friend:'bunny',acc:F.acc.slice(),outfit:F.outfit});
@@ -968,7 +970,7 @@ const JAR_A={
  fitOut:d=>{const k=kid(),U2=unl(),tot=stkOf(k).length;if(U2[d.id]!=null&&U2[d.id]>tot)return toast(`스티커 ${U2[d.id]-tot}개 더 모으면 입을 수 있어요`);fitOf(k).outfit=d.id;render()},
  fitClr:()=>{const F=fitOf(kid());F.acc=[];F.outfit='none';render()},
  fitBuy:()=>{const k=kid(),D=jarData(k),G=goldInfo(k,D),F=fitOf(k),g=Object.assign({spent:0,own:[],cpn:[]},G.g);const nw=F.acc.filter(x=>!(g.own||[]).includes(x)),cost=nw.reduce((s,id)=>s+propP(id),0);
-  if(nw.length){if(G.avail<cost)return toast(`Gold가 ${cost-G.avail}개 더 필요해요`);if(!confirm(`✦ ${cost}로 ${nw.length}개를 살까요?\n${nw.map(id=>(PROPS.find(p=>p[0]===id)||[])[1]).join(' · ')}`))return;g.spent=(+g.spent||0)+cost;g.own=(g.own||[]).concat(nw);k.gd=g}
+  if(nw.length){if(G.avail<cost)return toast(`Gold가 ${cost-G.avail}개 더 필요해요`);if(!confirm(`✦ ${cost}로 ${nw.length}개를 살까요?\n${nw.map(id=>(PROPS.find(p=>p[0]===id)||[])[1]).join(' · ')}`))return;g.spent=(+g.spent||0)+cost;g.own=(g.own||[]).concat(nw);g.buys=(g.buys||[]).concat(nw.map(id=>({id,p:propP(id),at:today()})));k.gd=g}
   k.look=Object.assign({},k.look,{friend:'bunny',acc:F.acc.slice(),outfit:F.outfit});put('kids',k);U.fit=null;render();toast(nw.length?`${nw.length}개를 샀어요! 입은 그대로 옷장에 저장했어요`:'이대로 입었어요')},
 stAct:d=>{U.stAct=d.id;render()},
  miniTog:()=>{const k=kid(),g=Object.assign({spent:0,own:[],cpn:[]},gdOf(k));g.mini=g.mini===false;k.gd=g;put('kids',k);render()},
@@ -977,7 +979,7 @@ stAct:d=>{U.stAct=d.id;render()},
   else{const a=ACTS.find(x=>x[0]===d.id)||PROPS.find(x=>x[0]===d.id)||DECO.find(x=>x[0]===d.id);if(d.id==='mini'){name='토토 미니미';price=MINI_P}else{if(!a)return;name=a[1];price=a[2]}if((g.own||[]).includes(d.id))return}
   if(G.avail<price)return toast(`Gold가 ${price-G.avail}개 더 필요해요`);
   if(!confirm(`✦ ${price}로 "${name}"을(를) 살까요?`))return;
-  g.spent=(+g.spent||0)+price;if(d.id.startsWith('cpn:'))g.cpn=(g.cpn||[]).concat([{id:'c'+now().toString(36),n:name,p:price,at:today()}]);else{g.own=(g.own||[]).concat([d.id]);if(d.id!=='mini'&&ACTS.some(x=>x[0]===d.id))U.stAct=d.id}
+  g.spent=(+g.spent||0)+price;if(!d.id.startsWith('cpn:'))g.buys=(g.buys||[]).concat([{id:d.id,p:price,at:today()}]);if(d.id.startsWith('cpn:'))g.cpn=(g.cpn||[]).concat([{id:'c'+now().toString(36),n:name,p:price,at:today()}]);else{g.own=(g.own||[]).concat([d.id]);if(d.id!=='mini'&&ACTS.some(x=>x[0]===d.id))U.stAct=d.id}
   if(DECO.some(x=>x[0]===d.id))k.deco=Object.assign({},k.deco,{[d.id]:true});k.gd=g;put('kids',k);render();toast(`${name}을(를) 샀어요!`)},
  cpnUse:d=>{const k=kid(),g=Object.assign({spent:0,own:[],cpn:[]},gdOf(k));const c=(g.cpn||[]).find(x=>x.id===d.id);if(!c)return;if(!confirm(`"${c.n}" 쿠폰을 엄마가 확인했나요? 쓰면 쿠폰함에서 사라져요.`))return;c.used=today();k.gd=g;put('kids',k);render();toast('쿠폰을 썼어요')},
  accTog:d=>{const k=kid(),own=(gdOf(k).own||[]);if(!own.includes(d.id))return toast('Gold Shop에서 먼저 사야 해요');const f=PALS.includes(U.dw)?U.dw:null;const L=Object.assign({},f?palOf(k,f).look:(k.look||{}));const a=new Set(L.acc||[]);if(a.has(d.id))a.delete(d.id);else{if(HEADS.includes(d.id))HEADS.forEach(x=>a.delete(x));a.add(d.id)}L.acc=[...a];if(f)setPal(k,f,{look:L});else{k.look=L;put('kids',k)}render()},
@@ -1421,6 +1423,12 @@ function vSettings(k){const c=cfg();const rdOpt=p=>`<option value="">연결 안 
   <div class="j" style="font-size:14px;color:var(--pinkd);margin:12px 0 6px">배경 꾸미기 (밤하늘·트리·전구·선물·썰매)</div><div class="grid2"><label><span class="mut" style="font-size:12px">시작</span>${dt('bgFrom',s.bgFrom)}</label><label><span class="mut" style="font-size:12px">끝</span>${dt('bgTo',s.bgTo)}</label></div>
   <div class="j" style="font-size:14px;color:var(--pinkd);margin:14px 0 6px">크리스마스 소품</div><div class="grid2"><label><span class="mut" style="font-size:12px">시작</span>${dt('prFrom',s.prFrom)}</label><label><span class="mut" style="font-size:12px">끝</span>${dt('prTo',s.prTo)}</label></div>
   <div class="mut mt8">산타 원피스 · 산타/루돌프 머리띠 · 체크 목도리 · 지팡이 사탕 · 크리스마스 풍선 · 비워 두면 1년 내내 보여요. 기간이 아니면 입고 있던 소품은 잠깐 벗어 두었다가 다음 기간에 다시 입혀져요.</div>${s.prFrom||s.prTo?`<button class="btn sm mt8" data-a="xsClr">소품 기간 비우기 (1년 내내)</button>`:''}`)}
+ {const all=PROPS.concat(ACTS).concat(DECO),nm=id=>id==='mini'?'토토 미니미':((all.find(x=>x[0]===id)||[])[1]||id);
+  let b='<div class="mut">잘못 산 것을 취소하면 쓴 Gold가 그대로 돌아와요 · 입고 있던 소품은 벗겨지고, 켜 둔 꾸미기는 꺼져요</div>';let cnt=0;
+  for(const x of kids()){const g=gdOf(x),own=(g.own||[]),cp=(g.cpn||[]).filter(c=>!c.used);cnt+=own.length+cp.length;
+   b+=`<div class="j" style="font-size:15px;color:var(--pinkd);margin:12px 0 6px">${esc(x.name)}</div>`;
+   b+=own.length||cp.length?`<div style="display:flex;flex-direction:column;gap:6px">${own.map(id=>{const pr=refundPrice(g,id);return `<div class="row" style="gap:8px;border:1px solid var(--line);border-radius:12px;padding:6px 10px;background:#fff"><span class="sp" style="font-size:14px">${esc(nm(id))}</span><span class="j" style="color:${GOLDD};font-size:13px">✦ ${pr}</span><button class="btn sm" style="color:#A32D2D" data-a="refund" data-k="${x.id}" data-id="${esc(id)}">구매 취소</button></div>`}).join('')}${cp.map(c=>`<div class="row" style="gap:8px;border:1px solid var(--line);border-radius:12px;padding:6px 10px;background:#fff"><span class="sp" style="font-size:14px">쿠폰 · ${esc(c.n)}</span><span class="j" style="color:${GOLDD};font-size:13px">✦ ${+c.p||0}</span><button class="btn sm" style="color:#A32D2D" data-a="refundCpn" data-k="${x.id}" data-id="${esc(c.id)}">구매 취소</button></div>`).join('')}</div>`:'<div class="mut">산 것이 없어요</div>'}
+  sec('refund','구매 취소 · 환불',cnt?cnt+'개 샀음':'',b)}
  sec('vac','방학 기간',c.vacFrom&&c.vacTo?md(c.vacFrom)+' – '+md(c.vacTo):'안 정함',`<div class="grid2"><div><label class="lb">시작</label><input type="date" value="${c.vacFrom||''}" data-ch="vacFrom"></div><div><label class="lb">끝</label><input type="date" value="${c.vacTo||''}" data-ch="vacTo"></div></div>`);
  sec('rw','스티커 선물 · 보석병 · 옷장',`스티커 ${(c.reward||{}).n||30}개`,`<div class="grid2"><div><label class="lb">스티커 개수</label><input type="number" value="${(c.reward||{}).n||30}" data-ch="rwN"></div><div><label class="lb">선물</label><input type="text" value="${esc((c.reward||{}).label||'')}" data-ch="rwL"></div></div>
  <label class="lb">보석 유리병 하나에 담기는 보석 수 <span class="mut">(영역마다 병 하나 · 가득 차면 새 병 · 기본 100개)</span></label><input type="number" min="20" value="${jarCap()}" data-ch="jarCap">
@@ -1907,6 +1915,19 @@ const A={
  openSettings:d=>{U.setOpen=(d&&d.id)||'';if(cfg().pin){openSheet('pin');return}U.view='settings';render();scrollTo(0,0)},
  decoFreeTog:d=>{const c=cfg();c.dfree=Object.assign({},c.dfree,{[d.id]:!decoFree(d.id)});put('cfg',c);render()},
  xsClr:()=>{const c=cfg();c.xs=Object.assign({},xsOf(),{prFrom:'',prTo:''});put('cfg',c);render()},
+ refund:d=>{const k=S.kids[d.k];if(!k)return;const g=Object.assign({spent:0,own:[],cpn:[]},gdOf(k));if(!(g.own||[]).includes(d.id))return;const pr=refundPrice(g,d.id);
+  const all=PROPS.concat(ACTS).concat(DECO),n=d.id==='mini'?'토토 미니미':((all.find(x=>x[0]===d.id)||[])[1]||d.id);
+  if(!confirm(`${k.name}의 "${n}" 구매를 취소할까요?\n✦ ${pr}이(가) 돌아와요.`))return;
+  g.own=g.own.filter(x=>x!==d.id);g.spent=Math.max(0,(+g.spent||0)-pr);const bi=(g.buys||[]).map(x=>x.id).lastIndexOf(d.id);if(bi>=0){g.buys=g.buys.slice();g.buys.splice(bi,1)}
+  if(d.id==='mini')delete g.mini;k.gd=g;
+  if(k.look&&(k.look.acc||[]).includes(d.id))k.look=Object.assign({},k.look,{acc:k.look.acc.filter(x=>x!==d.id)});
+  if(k.pals){const P={};for(const f in k.pals){const pl=k.pals[f];P[f]=pl&&pl.look&&(pl.look.acc||[]).includes(d.id)?Object.assign({},pl,{look:Object.assign({},pl.look,{acc:pl.look.acc.filter(x=>x!==d.id)})}):pl}k.pals=P}
+  if(k.deco&&d.id in k.deco){k.deco=Object.assign({},k.deco);delete k.deco[d.id]}
+  if(U.stAct===d.id)U.stAct=null;if(U.fit&&U.fit.kid===k.id)U.fit=null;
+  put('kids',k);render();toast(`${n} 구매를 취소했어요 · ✦ ${pr}이(가) 돌아왔어요`)},
+ refundCpn:d=>{const k=S.kids[d.k];if(!k)return;const g=Object.assign({spent:0,own:[],cpn:[]},gdOf(k)),c=(g.cpn||[]).find(x=>x.id===d.id);if(!c||c.used)return;
+  if(!confirm(`${k.name}의 "${c.n}" 쿠폰 구매를 취소할까요?\n✦ ${+c.p||0}이(가) 돌아와요.`))return;
+  g.cpn=g.cpn.filter(x=>x.id!==d.id);g.spent=Math.max(0,(+g.spent||0)-(+c.p||0));k.gd=g;put('kids',k);render();toast('쿠폰 구매를 취소했어요')},
  ppReset:()=>{if(!confirm('Gold Shop 가격을 모두 기본 가격으로 되돌릴까요?'))return;const c=cfg();c.pp={};put('cfg',c);render()},
  setSec:d=>{U.setOpen=U.setOpen===d.id?'':d.id;render();if(U.setOpen){const el=document.querySelector(`[data-a="setSec"][data-id="${d.id}"]`);if(el&&el.getBoundingClientRect().top<0)el.scrollIntoView({block:'start'})}},
  pinOk:()=>{if($('#pinIn').value===cfg().pin){closeSheet();U.view='settings';render();scrollTo(0,0)}else toast('숫자가 맞지 않아요')},
