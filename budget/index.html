@@ -1050,8 +1050,8 @@ ACT.moveBudget = () => {
 /* ----- 지출 ----- */
 function spendView() {
   const k = UI.spendKind;
-  return `<div class="chips">${[['fixed', '고정'], ['variable', '변동'], ['special', '특별'], ['refund', '환불' + (refundWaiting().length ? ' ' + refundWaiting().length : '')], ['all', '전체 내역']].map(([v, l]) => `<button class="chip ${k === v ? 'on' : ''}" data-a="go" data-kind="${v}">${l}</button>`).join('')}</div>
-  ${({ fixed: fixedView, variable: () => txListView(t => t.kind === 'variable'), special: specialView, refund: refundView, all: () => txListView(() => true, true) })[k]()}`;
+  return `<div class="chips">${[['fixed', '고정'], ['variable', '변동'], ['special', '특별'], ['refund', '환불' + (refundWaiting().length ? ' ' + refundWaiting().length : '')], ['xfer', '이체'], ['all', '전체 내역']].map(([v, l]) => `<button class="chip ${k === v ? 'on' : ''}" data-a="go" data-kind="${v}">${l}</button>`).join('')}</div>
+  ${({ fixed: fixedView, variable: () => txListView(t => t.kind === 'variable'), special: specialView, refund: refundView, xfer: transferView, all: () => txListView(() => true, true) })[k]()}`;
 }
 function fixedView() {
   const key = curKey(), range = periodRange(key);
@@ -1275,6 +1275,31 @@ ACT.addTax = () => {
   const sh = openSheet(`${sheetHead('납부 항목 추가', '예: 환경개선부담금, 정기 과태료, 보험 갱신 등')}<label class="f">이름<input class="in" id="atN"></label><div class="grid2"><label class="f">시작 (월/일)<input class="in" id="atS" placeholder="3/16"></label><label class="f">마감 (월/일)<input class="in" id="atE" placeholder="3/31"></label></div><button class="btn" id="atOk">추가</button>`);
   $('#atOk', sh).onclick = () => { const [sm, sd] = $('#atS', sh).value.split(/[\/.\-]/).map(Number), [em, ed] = $('#atE', sh).value.split(/[\/.\-]/).map(Number); if (!sm || !em) return toast('날짜를 3/16처럼 넣어 주세요'); S.taxes.push({ id: uid(), name: $('#atN', sh).value || '납부 항목', sm, sd: sd || 1, em, ed: ed || 28, on: true, years: {}, custom: true }); closeSheet(); commit(); };
 };
+
+/* ----- 이체 내역 ----- */
+const XFER_KINDS = [['save', '저축에 넣음', '#5ECBB9'], ['out', '저축에서 꺼냄', '#9FD9F0'], ['loan', '대출·마통 갚음', '#A893EC'], ['card', '카드 대금', '#F2C46D'], ['draw', '마통에서 꺼냄', '#E8735A']];
+function xferKindOf(t) { return t.cardBill ? 'card' : t.loanId ? 'loan' : t.toSaving ? 'save' : t.lineDir === 'draw' ? 'draw' : t.fromSaving ? 'out' : 'save'; }
+function xferFromTo(t) {
+  const from = t.lineDir === 'draw' ? (S.loans.find(l => l.id === t.lineId)?.name || '마이너스통장') : t.fromSaving ? (S.savings.find(x => x.id === t.fromSaving)?.name || '저축') : '월급·생활비 통장';
+  const to = t.cardBill ? (methodName(t.cardBill) + ' 카드 대금') : t.loanId ? (S.loans.find(l => l.id === t.loanId)?.name || '대출') + (S.loans.find(l => l.id === t.loanId)?.method === 'line' ? ' 갚기' : ' 상환') : t.toSaving ? (S.savings.find(x => x.id === t.toSaving)?.name || '저축') : '월급·생활비 통장';
+  return [from, to];
+}
+function transferView() {
+  const range = periodRange(curKey());
+  const all = txIn(range, t => t.type === 'transfer' && !t.skip).sort((a, b) => a.date < b.date ? 1 : -1);
+  const F = UI.xferFilter;
+  const list = F ? all.filter(t => xferKindOf(t) === F) : all;
+  const tot = k => sum(all.filter(t => xferKindOf(t) === k), t => t.amount);
+  const byDay = groupBy(list, t => t.date);
+  return `<section class="card gray" style="border:0;gap:8px">
+    <div class="between"><b>${keyLabel(curKey()).slice(5)} 이체 · ${all.length}건</b><span class="xs">쓴 돈이 아니라 옮긴 돈</span></div>
+    <div class="grid2">${XFER_KINDS.map(([k, l, c]) => `<button class="col" style="gap:2px;border:${F === k ? '2px solid var(--ink)' : '1px solid transparent'};background:#fff;border-radius:12px;padding:9px 11px;text-align:left" data-a="xferFilter" data-k="${k}"><span class="xs" style="display:flex;align-items:center;gap:5px;white-space:nowrap"><i style="width:8px;height:8px;border-radius:2px;background:${c}"></i>${l}</span><b class="n" style="font-size:15px">${won(tot(k))}</b></button>`).join('')}</div>
+    ${F ? `<button class="link" style="align-self:flex-start" data-a="xferFilter" data-k="">걸러보기: ${XFER_KINDS.find(x => x[0] === F)[1]} ✕</button>` : '<div class="xs">칸을 누르면 그 종류만 모아 봐요</div>'}</section>
+  <div class="between"><span class="s">${list.length}건 · ${won(sum(list, t => t.amount))}원</span><button class="btn sm" data-a="newXfer">+ 이체</button></div>
+  ${list.length ? Object.keys(byDay).map(d => `<section><div class="xs" style="padding:6px 2px;font-weight:700">${mdw(d)}</div><div class="card" style="gap:0;padding:2px 14px">${byDay[d].map(t => { const [f, to] = xferFromTo(t), k = XFER_KINDS.find(x => x[0] === xferKindOf(t)); return `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="editTx" data-id="${t.id}"><i style="width:8px;height:8px;border-radius:2px;background:${k[2]};flex:none"></i><div class="grow"><div style="font-weight:600">${esc(f)} → ${esc(to)}</div><div class="xs">${k[1]}${t.auto ? ' · 자동이체' : ''}${t.memo && !(t.auto && t.memo === '자동이체') ? ' · ' + esc(t.memo) : ''}</div></div><b class="n">${won(t.amount)}</b></button>`; }).join('')}</div></section>`).join('') : '<div class="empty">이번 달 이체 기록이 없어요</div>'}`;
+}
+ACT.xferFilter = el => { UI.xferFilter = el.dataset.k || null; if (UI.xferFilter && UI.xferFilter === UI._lastXF) { UI.xferFilter = null; } UI._lastXF = UI.xferFilter; rerender(); };
+ACT.newXfer = () => openInput({ type: 'transfer' });
 
 /* ===== 자산 탭 ===== */
 SCREENS.asset = () => UI.assetView === 'loans' ? loansView() : UI.assetView === 'loan' ? loanDetail() : assetsHome();
