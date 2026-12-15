@@ -172,6 +172,7 @@ function defaultState() {
     merchantMap: {},
     settles: {},
     contacts: [],
+    refunds: [],
   };
 }
 
@@ -245,42 +246,9 @@ function fixedPaid(f, due) { return S.tx.find(t => t.fixedId === f.id && t.due =
 function fixedAmt(f) { return Number(f.amount) || 0; }
 
 /* ===== 대출 계산 ===== */
-const METHOD_NAME = { equal: '원리금균등', principal: '원금균등', bullet: '만기일시' };
+const METHOD_NAME = { equal: '원리금균등', principal: '원금균등', bullet: '만기일시', line: '마이너스통장' };
 function loanPaidCount(l) { return new Set(S.tx.filter(t => t.loanId === l.id && t.due && !t.extra).map(t => t.due)).size; }
-function loanBalance(l) {
-  const paid = sum(S.tx.filter(t => t.loanId === l.id && t.loanPart === 'principal'), t => t.amount);
-  return Math.max(0, (Number(l.balance) || 0) - paid);
-}
 function loanRemainMonths(l) { return Math.max(0, (Number(l.months) || 0) - loanPaidCount(l)); }
-function loanPayment(l, bal = loanBalance(l), n = loanRemainMonths(l), rate = Number(l.rate)) {
-  const r = rate / 100 / 12;
-  if (bal <= 0 || n <= 0) return { principal: 0, interest: 0, total: 0 };
-  const interest = Math.round(bal * r);
-  let principal;
-  if (l.method === 'bullet') principal = n === 1 ? bal : 0;
-  else if (l.method === 'principal') principal = Math.round(bal / n);
-  else { const pay = r === 0 ? bal / n : bal * r / (1 - Math.pow(1 + r, -n)); principal = Math.round(pay) - interest; }
-  principal = Math.min(principal, bal);
-  return { principal, interest, total: principal + interest };
-}
-function loanSimulate(l, extra = 0) {
-  // 남은 기간 총이자와 개월 수 (원리금균등은 같은 월납입액을 유지해 기간 단축)
-  let bal = loanBalance(l) - extra, n = loanRemainMonths(l), r = Number(l.rate) / 100 / 12, totalI = 0, months = 0;
-  if (bal <= 0) return { interest: 0, months: 0 };
-  const base = loanPayment(l, loanBalance(l), n);
-  const fixedPay = base.total;
-  const perP = l.method === 'principal' ? loanBalance(l) / n : 0;
-  while (bal > 0.5 && months < 1200) {
-    const i = bal * r; totalI += i; months++;
-    let p;
-    if (l.method === 'bullet') p = months >= n ? bal : 0;
-    else if (l.method === 'principal') p = Math.min(bal, perP);
-    else p = Math.min(bal, fixedPay - i);
-    if (p <= 0 && l.method !== 'bullet') p = bal;
-    bal -= p;
-  }
-  return { interest: Math.round(totalI), months };
-}
 function loanDue(l, range) {
   if (loanBalance(l) <= 0) return [];
   return fixedDueIn({ day: l.day, cycle: 'monthly', startDate: l.startDate }, range);
@@ -337,6 +305,10 @@ function upcoming(days = 14, from = todayS()) {
   for (const m of S.methods.filter(m => m.type === 'card')) {
     const c = cardBillInfo(m, from);
     if (c.bill <= to && c.amount > 0 && !S.tx.find(t => t.cardBill === m.id && t.due === c.bill)) out.push({ kind: 'card', id: m.id, date: c.bill, name: `${m.name} 카드 대금`, amount: c.amount, m, c });
+  }
+  for (const sv of S.savings.filter(s => s.monthly > 0 && s.day && !s.auto && s.mode !== 'free' && s.type !== 'invest')) for (const d of fixedDueIn({ day: sv.day, cycle: 'monthly', startDate: sv.startDate }, range)) {
+    if (S.tx.find(t => t.toSaving === sv.id && t.due === d)) continue;
+    out.push({ kind: 'saving', id: sv.id, date: d, name: sv.name + ' 저축', amount: Number(sv.monthly), sv });
   }
   return out.sort((a, b) => a.date < b.date ? -1 : 1);
 }
@@ -469,7 +441,7 @@ function showLock(mode = 'unlock', done) {
     draw($('#lkMsg', el).textContent);
     if (pin.length === 6) {
       if (mode === 'unlock') {
-        if (await hashPin(pin) === S.settings.pinHash) { lockState.fails = 0; el.remove(); done && done(); }
+        if (await hashPin(pin) === S.settings.pinHash) { lockState.fails = 0; el.remove(); done && done(); if (window.onUnlocked) window.onUnlocked(); }
         else { lockState.fails++; pin = ''; if (lockState.fails >= 5) { lockState.until = Date.now() + 30000; lockState.fails = 0; draw('5번 틀려서 30초 동안 잠겨요'); } else draw(`비밀번호가 달라요 (${lockState.fails}/5)`); }
       } else if (mode === 'set') { first = pin; pin = ''; mode = 'confirm'; draw(msgs.confirm); }
       else if (mode === 'confirm') {
@@ -530,6 +502,7 @@ SCREENS.home = () => {
   const used = sum(segs, s => s[1]);
   const empty = !S.tx.length && !S.fixed.length && !S.incomes.length;
   return `${monthNav()}
+  ${refundWaiting().some(refundLate) ? refundHomeCard() : ''}
   ${empty ? `<div class="card lav" style="border:0"><b>처음 오셨네요!</b><div class="s" style="line-height:1.6">① 설정에서 한 달 시작일·카드를 등록하고 ② 가계부 › 수입에 급여, 지출 › 고정에 보험·학원비 등을 넣은 뒤 ③ 예산을 짜면 홈이 채워져요. 먼저 둘러보려면 설정 › '예시 데이터 넣기'를 눌러 보세요.</div><div class="grid2"><button class="btn sm l" data-a="go" data-tab="settings">설정 열기</button><button class="btn sm ghost" data-a="go" data-tab="book" data-sub="budget">예산 짜기</button></div></div>` : ''}
   <section class="hero mint">
     <div class="s" style="color:var(--mt);font-weight:700">변동지출 남은 예산</div>
@@ -547,6 +520,8 @@ SCREENS.home = () => {
     <div class="between"><h2 class="h2">다가오는 결제 <span class="xs">10일 안</span></h2><button class="link" data-a="go" data-tab="book" data-sub="spend" data-kind="fixed">전체 보기 ›</button></div>
     ${up.length ? up.map(upRow).join('') : '<div class="empty">10일 안에 결제할 항목이 없어요</div>'}
   </section>
+  ${refundWaiting().length && !refundWaiting().some(refundLate) ? refundHomeCard() : ''}
+  ${lineHomeCard()}
   <section class="card">
     <h2 class="h2">이번 달 돈의 흐름</h2>
     <div style="display:flex;height:16px;border-radius:99px;overflow:hidden;background:var(--m50)">${segs.map(s => `<div style="width:${s[1] / base * 100}%;background:${s[2]}"></div>`).join('')}</div>
@@ -567,7 +542,7 @@ function upRow(u) {
   const n = diffDays(todayS(), u.date);
   const tone = u.kind === 'tax' ? 'coral' : u.kind === 'fixed' && u.group === '교육비' ? 'lav' : n <= 3 ? 'coral' : '';
   const col = n <= 3 ? 'var(--ct)' : u.kind === 'fixed' && u.group === '교육비' ? 'var(--lt)' : 'var(--mt)';
-  const sub = u.kind === 'loan' ? u.sub : u.kind === 'tax' ? `${md(u.start)}~${md(u.end)} · 세금` : u.kind === 'card' ? `${md(u.c.start)}~${md(u.c.end)} 사용분 · 이체` : `${md(u.date)} · ${esc(u.group || '')}`;
+  const sub = u.kind === 'saving' ? `${md(u.date)} · 정기 저축 · 이체` : u.kind === 'loan' ? u.sub : u.kind === 'tax' ? `${md(u.start)}~${md(u.end)} · 세금` : u.kind === 'card' ? `${md(u.c.start)}~${md(u.c.end)} 사용분 · 이체` : `${md(u.date)} · ${esc(u.group || '')}`;
   const owner = u.owner === 'dad' ? ' <span class="tag t-d">아빠 담당</span>' : u.owner === 'joint' ? ' <span class="tag t-g">공동</span>' : '';
   const right = u.needAmt || (u.varAmt && !u.amount) ? `<span class="tag t-l" style="font-size:12px;padding:6px 10px;border-radius:99px">금액 입력</span>` : `<b class="n">${won(u.amount)}</b>`;
   return `<button class="item ${tone}" style="${tone ? 'border-color:transparent' : ''}" data-a="payItem" data-kind="${u.kind}" data-id="${u.id}" data-date="${u.date}" data-year="${u.year || ''}">
@@ -582,6 +557,7 @@ ACT.payItem = el => {
   if (kind === 'loan') return payLoanSheet(S.loans.find(l => l.id === id), date);
   if (kind === 'tax') return taxSheet(S.taxes.find(t => t.id === id), Number(year));
   if (kind === 'card') return payCardSheet(S.methods.find(m => m.id === id));
+  if (kind === 'saving') return paySavingSheet(S.savings.find(x => x.id === id), date);
 };
 function methodOptions(sel) {
   return `<option value="">선택 안 함</option>${S.methods.map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${esc(m.name)}${m.last4 ? ' ··' + esc(m.last4) : ''}</option>`).join('')}<option value="cash" ${sel === 'cash' ? 'selected' : ''}>현금·계좌이체</option>`;
@@ -601,30 +577,6 @@ function payFixedSheet(f, due) {
     closeSheet(); commit(); toast(paid ? '수정했어요' : '결제 완료로 기록했어요');
   };
   if (paid) $('#pfU', el).onclick = () => { S.tx = S.tx.filter(t => t !== paid); closeSheet(); commit(); };
-}
-function payLoanSheet(l, due) {
-  const p = loanPayment(l), paid = S.tx.filter(t => t.loanId === l.id && t.due === due && !t.extra);
-  const el = openSheet(`${sheetHead(esc(l.name) + ' 상환', `${mdw(due)} · ${METHOD_NAME[l.method]} · ${l.rate}%`)}
-   ${paid.length ? `<div class="card mint" style="border:0">이미 상환 완료로 기록했어요.</div><button class="btn red" id="plU">완료 취소</button>` : `
-   <div class="grid2"><label class="f">원금<input class="in n" id="plP" inputmode="numeric" value="${fmt(p.principal)}"></label><label class="f">이자<input class="in n" id="plI" inputmode="numeric" value="${fmt(p.interest)}"></label></div>
-   <div class="xs" style="line-height:1.5">이자는 지출(고정)로, 원금은 '빚을 줄이는 이체'로 기록돼요. 은행 금액과 다르면 고쳐 넣어 주세요.</div>
-   <label class="f">날짜<input class="in" type="date" id="plD" value="${due}"></label>
-   <button class="btn m" id="plOk">상환 완료</button>`}`);
-  if (paid.length) { $('#plU', el).onclick = () => { S.tx = S.tx.filter(t => !paid.includes(t)); closeSheet(); commit(); }; return; }
-  $('#plOk', el).onclick = () => {
-    const pr = num($('#plP', el).value), it = num($('#plI', el).value), date = $('#plD', el).value;
-    S.tx.push({ id: uid(), type: 'expense', kind: 'fixed', cat: '대출 이자', name: l.name + ' 이자', merchant: l.name, amount: it, date, due, loanId: l.id, loanPart: 'interest', need: 'must', source: 'home', tags: [] });
-    if (pr > 0) S.tx.push({ id: uid(), type: 'transfer', name: l.name + ' 원금', amount: pr, date, due, loanId: l.id, loanPart: 'principal' });
-    closeSheet(); commit(); toast('상환 완료로 기록했어요');
-  };
-}
-function payCardSheet(m) {
-  const c = cardBillInfo(m);
-  const el = openSheet(`${sheetHead(esc(m.name) + ' 카드 대금', `${mdw(c.bill)} 결제 · ${md(c.start)}~${md(c.end)} 사용분`)}
-   <label class="f">청구 금액<input class="in n" id="pcA" inputmode="numeric" value="${fmt(c.amount)}"></label>
-   <div class="xs" style="line-height:1.5">카드로 쓴 돈은 쓴 날 지출로 이미 잡혀 있어요. 대금이 통장에서 빠지는 건 '이체'로 기록돼서 두 번 계산되지 않아요.</div>
-   <button class="btn m" id="pcOk">대금 납부 완료</button>`);
-  $('#pcOk', el).onclick = () => { S.tx.push({ id: uid(), type: 'transfer', name: m.name + ' 카드 대금', amount: num($('#pcA', el).value), date: todayS(), due: c.bill, cardBill: m.id }); closeSheet(); commit(); };
 }
 
 /* ===== 지출처 정리·자동 분류 ===== */
@@ -769,7 +721,7 @@ function openInput(preset = {}) {
     else if (k === 'tgt') F.target = v;
     else if (k === 'toWallet') F.toWallet = !F.toWallet;
     else if (k === 'fromReserve') F.fromReserve = !F.fromReserve;
-    else if (k === 'parse') { F.smsText = $('#smsT', body).value; F.parsed = parseSms(F.smsText).map(p => ({ ...p, on: !p.cancel, cat: guessCat(p.merchant), methodId: matchMethod(p.card, p.last4)?.id || '' })); }
+    else if (k === 'parse') { F.smsText = $('#smsT', body).value; F.parsed = parseSms(F.smsText).map(p => ({ ...p, on: true, cat: guessCat(p.merchant), methodId: matchMethod(p.card, p.last4)?.id || '' })); }
     else if (k === 'pOn') { const p = (F.parsed || F.sheetRows)[Number(v)]; p.on = !p.on; }
     else if (k === 'saveBatch') return saveBatch(F, body);
     else if (k === 'save') return saveInput(F, body);
@@ -813,7 +765,7 @@ function inputHtml(F) {
   const amt = calcEval(F.expr);
   const typeSeg = `<div class="grid3">${[['expense', '지출'], ['income', '수입'], ['transfer', '이체']].map(([k, l]) => `<button class="btn ${F.type === k ? '' : 'ghost'}" style="height:44px" data-i="type" data-v="${k}">${l}${k === 'transfer' ? ' <span style="font-size:11px;font-weight:500">저축·상환</span>' : ''}</button>`).join('')}</div>`;
   const head = `<div class="between"><h1>${F.editId ? '기록 수정' : '입력'}</h1><button class="ibtn" style="background:var(--bg2)" data-a="close" aria-label="닫기">${ICON.x}</button></div>`;
-  if (F.editId) return head + amountBlock(F, amt) + fieldsFor(F);
+  if (F.editId) { const rf = refundOfTx(F.editId), tx = S.tx.find(x => x.id === F.editId); const rb = F.type === 'expense' && tx && tx.amount > 0 && !tx.refundId ? (rf ? `<button class="btn ghost" data-a="refundOpen" data-id="${rf.id}">환불 상태 보기 · ${rf.status === 'waiting' ? '대기 중' : '완료'}</button>` : `<button class="btn ghost" data-a="refundNew" data-id="${F.editId}">↩ 반품·취소 → 환불 대기에 넣기</button>`) : ''; return head + amountBlock(F, amt) + fieldsFor(F) + rb; }
   let modeSeg = '';
   if (F.type === 'expense') modeSeg = `<div class="seg">${[['direct', '직접 입력'], ['sms', '문자 붙여넣기'], ['xls', '엑셀 불러오기']].map(([k, l]) => `<button class="${F.mode === k ? 'on' : ''}" data-i="mode" data-v="${k}">${l}</button>`).join('')}</div>`;
   if (F.type === 'expense' && F.mode === 'sms') return head + typeSeg + modeSeg + smsHtml(F);
@@ -837,11 +789,11 @@ function fieldsFor(F) {
     <div class="xs">아이가 받은 용돈은 여기 말고 분석 › 아이 용돈 지갑에 넣어요 (우리집 수입 아님)</div>
     ${dateMeth}${memo}${saveBtns}`;
   if (F.type === 'transfer') {
-    const lists = { saving: S.savings.map(s => [s.id, s.name]), loan: S.loans.map(l => [l.id, l.name]), card: S.methods.filter(m => m.type === 'card').map(m => [m.id, m.name]), out: S.savings.map(s => [s.id, s.name]) };
+    const lists = { draw: lines().map(l => [l.id, l.name]), saving: S.savings.map(s => [s.id, s.name]), loan: S.loans.map(l => [l.id, l.name]), card: S.methods.filter(m => m.type === 'card').map(m => [m.id, m.name]), out: S.savings.map(s => [s.id, s.name]) };
     const L = lists[F.xferKind];
-    return `<div class="col"><div class="s" style="font-weight:700">어디로?</div>${optRow([['saving', '저축·투자'], ['loan', '대출 추가상환'], ['card', '카드 대금'], ['out', '저축에서 꺼냄']], F.xferKind, 'xk')}</div>
+    return `<div class="col"><div class="s" style="font-weight:700">어디로?</div>${optRow([['saving', '저축·투자'], ['loan', lines().length ? '대출·마통 갚기' : '대출 추가상환'], ['card', '카드 대금'], ['out', '저축에서 꺼냄']], F.xferKind, 'xk')}${lines().length ? optRow([['draw', '마이너스통장에서 꺼냄']], F.xferKind, 'xk') : ''}</div>
     <div class="col"><div class="s" style="font-weight:700">${F.xferKind === 'out' ? '어느 통장에서?' : '대상'}</div>${L.length ? `<div class="chips">${L.map(([id, n]) => `<button class="chip ${F.target === id ? 'mon' : ''}" data-i="tgt" data-v="${id}">${esc(n)}</button>`).join('')}</div>` : '<div class="empty">먼저 자산·설정에서 등록해 주세요</div>'}</div>
-    <div class="xs" style="line-height:1.5">이체는 쓴 돈이 아니라 자리를 옮긴 돈이라 지출에 잡히지 않아요.</div>
+    <div class="xs" style="line-height:1.5">${F.xferKind === 'draw' ? '마통에서 꺼내 다른 통장으로 옮긴 돈이에요. 빚은 늘지만 지출은 아니에요. 그 돈으로 산 건 따로 지출로 기록해요. 물건을 바로 마통으로 결제했다면 이건 쓰지 말고, 지출의 결제수단을 마통으로 고르세요.' : '이체는 쓴 돈이 아니라 자리를 옮긴 돈이라 지출에 잡히지 않아요.'}</div>
     ${dateMeth}${memo}${saveBtns}`;
   }
   // 지출
@@ -891,7 +843,8 @@ function saveInput(F, body) {
     t = { id, type: 'transfer', amount, date: F.date, memo: F.memo };
     if (F.xferKind === 'saving') { t.toSaving = F.target; t.name = S.savings.find(s => s.id === F.target)?.name; }
     if (F.xferKind === 'out') { t.fromSaving = F.target; t.name = S.savings.find(s => s.id === F.target)?.name + '에서 꺼냄'; t.type = 'transfer'; }
-    if (F.xferKind === 'loan') { const l = S.loans.find(x => x.id === F.target); Object.assign(t, { loanId: F.target, loanPart: 'principal', extra: true, name: l?.name + ' 추가상환' }); }
+    if (F.xferKind === 'loan') { const l = S.loans.find(x => x.id === F.target); Object.assign(t, { loanId: F.target, loanPart: 'principal', extra: true, name: l?.name + (l?.method === 'line' ? ' 갚음' : ' 추가상환') }); }
+    if (F.xferKind === 'draw') { const l = S.loans.find(x => x.id === F.target); Object.assign(t, { lineId: F.target, lineDir: 'draw', name: l?.name + '에서 꺼냄' }); }
     if (F.xferKind === 'card') { Object.assign(t, { cardBill: F.target, name: methodName(F.target) + ' 카드 대금', due: cardBillInfo(method(F.target)).bill }); }
   }
   S.tx.push(t);
@@ -916,9 +869,9 @@ function batchList(F, arr) {
   return `<label class="f">결제수단 (모두 같으면 선택)<select class="in" id="bMeth">${methodOptions(F.batchMethod || '')}</select></label>
   <div class="col" style="gap:6px">${arr.map((p, i) => `<div class="item" style="padding:10px 12px;${p.on ? '' : 'opacity:.5'}">
     <button class="chk ${p.on ? 'on' : ''}" data-i="pOn" data-v="${i}" aria-label="선택">${p.on ? '✓' : ''}</button>
-    <div class="grow"><div style="font-size:14px;font-weight:700">${esc(p.merchant || '(지출처 없음)')}${p.cancel ? ' <span class="tag t-c">취소</span>' : ''}${p.dup ? ' <span class="tag t-g">이미 있음</span>' : ''}</div><div class="xs">${md(p.date)}${p.time ? ' ' + p.time : ''}${p.card ? ' · ' + esc(p.card) : ''}</div></div>
+    <div class="grow"><div style="font-size:14px;font-weight:700">${esc(p.merchant || '(지출처 없음)')}${p.cancel ? ` <span class="tag t-m">취소 → ${matchCancel(p)?.kind === 'refund' ? '대기 환불 확인' : '환불로 기록'}</span>` : ''}${p.dup ? ' <span class="tag t-g">이미 있음</span>' : ''}</div><div class="xs">${md(p.date)}${p.time ? ' ' + p.time : ''}${p.card ? ' · ' + esc(p.card) : ''}</div></div>
     <div style="text-align:right"><b class="n">${fmt(p.amount)}</b><select data-pc="${i}" style="display:block;border:0;background:none;font-size:12px;color:var(--lt);font-weight:700;margin-top:2px">${S.cats.map(c => `<option ${c === p.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div></div>`).join('')}</div>
-  <button class="btn" data-i="saveBatch">${on.length}건 저장 · ${fmt(sum(on, p => p.amount))}원</button>`;
+  <button class="btn" data-i="saveBatch">${on.length}건 저장 · ${fmt(sum(on, p => p.cancel ? -p.amount : p.amount))}원</button>`;
 }
 function saveBatch(F, body) {
   readFields(F, body);
@@ -926,6 +879,7 @@ function saveBatch(F, body) {
   let n = 0;
   for (const p of arr.filter(p => p.on)) {
     const methodId = F.batchMethod || p.methodId || '';
+    if (p.cancel) { applyCancel(p, methodId); n++; continue; }
     S.tx.push({ id: uid(), type: 'expense', kind: 'variable', cat: p.cat, merchant: normMerchant(p.merchant), name: normMerchant(p.merchant) || p.cat, amount: p.amount, date: p.date, methodId, need: 'must', tags: [], source: 'home', by: 'mom', imported: F.mode });
     if (p.merchant) S.merchantMap[normMerchant(p.merchant)] = p.cat;
     n++;
@@ -939,7 +893,7 @@ function editTx(id) {
   const pre = { editId: id, type: t.type, expr: String(t.amount), calc: false, date: t.date, memo: t.memo || '' };
   if (t.type === 'expense') Object.assign(pre, { kind: t.kind, cat: t.cat, need: t.need || 'must', tags: t.tags || [], split: t.split || null, methodId: t.methodId || '', merchant: t.merchant || '', fromReserve: !!t.fromSaving, toWallet: S.wallet.some(w => w.txId === id) });
   if (t.type === 'income') Object.assign(pre, { incomeKind: t.incomeKind, incomeCat: t.cat, who: t.who || '' });
-  if (t.type === 'transfer') Object.assign(pre, { xferKind: t.toSaving ? 'saving' : t.loanId ? 'loan' : t.cardBill ? 'card' : 'out', target: t.toSaving || t.loanId || t.cardBill || t.fromSaving });
+  if (t.type === 'transfer') Object.assign(pre, { xferKind: t.toSaving ? 'saving' : t.loanId ? 'loan' : t.cardBill ? 'card' : t.lineDir === 'draw' ? 'draw' : 'out', target: t.toSaving || t.loanId || t.cardBill || t.lineId || t.fromSaving });
   openInput(pre);
 }
 ACT.editTx = el => editTx(el.dataset.id);
@@ -1039,8 +993,8 @@ ACT.moveBudget = () => {
 /* ----- 지출 ----- */
 function spendView() {
   const k = UI.spendKind;
-  return `<div class="chips">${[['fixed', '고정'], ['variable', '변동'], ['special', '특별'], ['all', '전체 내역']].map(([v, l]) => `<button class="chip ${k === v ? 'on' : ''}" data-a="go" data-kind="${v}">${l}</button>`).join('')}</div>
-  ${({ fixed: fixedView, variable: () => txListView(t => t.kind === 'variable'), special: specialView, all: () => txListView(() => true, true) })[k]()}`;
+  return `<div class="chips">${[['fixed', '고정'], ['variable', '변동'], ['special', '특별'], ['refund', '환불' + (refundWaiting().length ? ' ' + refundWaiting().length : '')], ['all', '전체 내역']].map(([v, l]) => `<button class="chip ${k === v ? 'on' : ''}" data-a="go" data-kind="${v}">${l}</button>`).join('')}</div>
+  ${({ fixed: fixedView, variable: () => txListView(t => t.kind === 'variable'), special: specialView, refund: refundView, all: () => txListView(() => true, true) })[k]()}`;
 }
 function fixedView() {
   const key = curKey(), range = periodRange(key);
@@ -1126,9 +1080,9 @@ function txLine(t) {
   const tags = (t.tags || []).map(memName).join('·');
   const sign = t.type === 'income' ? '+' : t.type === 'transfer' ? '↔ ' : '';
   return `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="editTx" data-id="${t.id}">
-  <div class="grow"><div style="font-weight:600">${esc(t.name || t.merchant || t.cat)} ${t.need === 'waste' ? '<span class="tag t-c">불필요</span>' : t.need === 'nice' ? '<span class="tag t-y">있으면 좋음</span>' : ''}${tags ? ` <span class="tag t-l">${esc(tags)}</span>` : ''}${t.fromSaving && t.type === 'expense' ? ' <span class="tag t-g">비상금</span>' : ''}</div>
+  <div class="grow"><div style="font-weight:600">${esc(t.name || t.merchant || t.cat)} ${t.need === 'waste' ? '<span class="tag t-c">불필요</span>' : t.need === 'nice' ? '<span class="tag t-y">있으면 좋음</span>' : ''}${tags ? ` <span class="tag t-l">${esc(tags)}</span>` : ''}${t.fromSaving && t.type === 'expense' ? ' <span class="tag t-g">비상금</span>' : ''}${refundOfTx(t.id) ? (refundOfTx(t.id).status === 'waiting' ? ' <span class="tag t-c">환불 대기</span>' : ' <span class="tag t-m">환불됨</span>') : ''}${t.refundId ? ' <span class="tag t-m">환불</span>' : ''}</div>
   <div class="xs">${t.type === 'expense' ? esc(t.cat) : t.type === 'income' ? (t.incomeKind === 'irregular' ? '비정기수입' : '정기수입') + ' · ' + esc(t.cat) : '이체'}${t.methodId ? ' · ' + esc(methodName(t.methodId)) : ''}${t.memo ? ' · ' + esc(t.memo) : ''}</div></div>
-  <b class="n ${t.type === 'income' ? 'pos' : ''}">${sign}${won(t.amount)}</b></button>`;
+  <b class="n ${t.type === 'income' || t.amount < 0 ? 'pos' : ''}">${t.amount < 0 ? '+' : sign}${won(Math.abs(t.amount))}</b></button>`;
 }
 function txListView(filter, all) {
   const range = periodRange(curKey());
@@ -1268,7 +1222,7 @@ function netWorthAt(dateS) {
     if (sv.type === 'invest') { const h = (sv.history || []).filter(x => x.date <= dateS).sort((a, b) => a.date < b.date ? -1 : 1); total += h.length ? Number(h[h.length - 1].value) : Number(sv.base) || 0; }
     else total += (Number(sv.base) || 0) + sum(S.tx.filter(t => t.date <= dateS && t.type === 'transfer' && t.toSaving === sv.id), t => t.amount) - sum(S.tx.filter(t => t.date <= dateS && t.fromSaving === sv.id), t => t.amount);
   }
-  for (const l of S.loans) total -= Math.max(0, (Number(l.balance) || 0) - sum(S.tx.filter(t => t.date <= dateS && t.loanId === l.id && t.loanPart === 'principal'), t => t.amount));
+  for (const l of S.loans) total -= Math.max(0, (Number(l.balance) || 0) + (l.method === 'line' ? lineDraws(l, ['0000-01-01', dateS]) : 0) - sum(S.tx.filter(t => t.date <= dateS && t.loanId === l.id && t.loanPart === 'principal'), t => t.amount));
   return total;
 }
 function assetsHome() {
@@ -1293,35 +1247,6 @@ function assetsHome() {
   ${invest.length ? invest.map(s => { const v = savingBalance(s), c = investContributed(s), r = c ? (v - c) / c * 100 : 0; return `<button class="item" data-a="editSaving" data-id="${s.id}"><div class="grow"><b style="font-size:14px">${esc(s.name)}</b><div class="xs">넣은 돈 ${won(c)}${s.monthly ? ` · 매달 ${fmt(s.monthly)}` : ''}</div></div><div style="text-align:right"><b class="n">${won(v)}</b><div class="n ${r >= 0 ? 'pos' : 'neg'}" style="font-size:12px;font-weight:800">${r >= 0 ? '+' : ''}${r.toFixed(1)}%</div></div></button>`; }).join('') : '<div class="empty">연금저축·ETF 같은 투자 계좌는 \'+ 통장 추가\'에서 종류를 \'투자\'로 골라 주세요</div>'}
   <button class="item gray" style="border-color:var(--bg2)" data-a="go" data-av="loans"><div class="grow"><b style="font-size:14px">대출 ${S.loans.length}건</b><div class="xs">남은 원금 ${won(debt)}${S.loans.some(l => l.share?.on) ? ' · 남편과 공유 중' : ''}</div></div><span class="xs" style="font-size:16px">›</span></button>`;
 }
-ACT.editSaving = el => {
-  const s = S.savings.find(x => x.id === el.dataset.id) || { name: '', type: 'saving', base: 0, monthly: 0, day: 25, target: 0, targetDate: '', contrib: 0 };
-  const D = { ...s };
-  const sh = openSheet('<div id="svB" class="col" style="gap:14px"></div>'), B = $('#svB', sh);
-  const draw = () => {
-    const bal = s.id ? savingBalance(s) : 0;
-    const hist = s.id ? S.tx.filter(t => t.toSaving === s.id || t.fromSaving === s.id).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 8) : [];
-    B.innerHTML = `${sheetHead(s.id ? esc(s.name) : '통장 추가', s.id ? `지금 ${fmt(bal)}원` : '')}
-    <label class="f">이름<input class="in" id="svN" value="${esc(D.name)}" placeholder="예: 아이 교육자금 적금"></label>
-    ${s.type === 'reserve' && s.id ? '' : `<div class="opt">${[['saving', '저축'], ['invest', '투자'], ['reserve', '비상금']].map(([v, l]) => `<button class="${D.type === v ? 'on' : ''}" data-s="type" data-v="${v}">${l}</button>`).join('')}</div>`}
-    <div class="grid2"><label class="f">${D.type === 'invest' ? '처음 넣은 돈' : '시작 잔액'}<input class="in n" id="svBase" inputmode="numeric" value="${fmt(D.type === 'invest' ? D.contrib : D.base)}"></label><label class="f">매달 넣는 돈<input class="in n" id="svM" inputmode="numeric" value="${fmt(D.monthly)}"></label></div>
-    ${D.type !== 'invest' ? `<div class="grid2"><label class="f">목표 금액<input class="in n" id="svT" inputmode="numeric" value="${fmt(D.target)}"></label><label class="f">목표 날짜<input class="in" type="month" id="svTD" value="${(D.targetDate || '').slice(0, 7)}"></label></div>` : ''}
-    <label class="f">자동이체일 (있으면)<input class="in n" id="svDay" inputmode="numeric" value="${D.day || ''}"></label>
-    ${s.id ? `<div class="grid2"><button class="btn sm m" data-s="in">+ 넣기</button><button class="btn sm ghost" data-s="out">− 꺼내기</button></div>` : ''}
-    ${hist.length ? `<div class="card" style="gap:0;padding:2px 14px">${hist.map(t => `<div class="li"><span class="grow xs">${md(t.date)} · ${esc(t.memo || t.name || '')}</span><b class="n ${t.toSaving ? 'pos' : 'neg'}">${t.toSaving ? '+' : '−'}${won(t.amount)}</b></div>`).join('')}</div>` : ''}
-    <div class="${s.id ? 'grid2' : 'col'}">${s.id && s.type !== 'reserve' ? '<button class="btn red" data-s="del">지우기</button>' : ''}<button class="btn" data-s="ok">저장</button></div>`;
-  };
-  const read = () => { const g = id => $('#' + id, B); D.name = g('svN').value; const b = num(g('svBase').value); if (D.type === 'invest') D.contrib = b; else D.base = b; D.monthly = num(g('svM').value); if (g('svT')) { D.target = num(g('svT').value); D.targetDate = g('svTD').value; } D.day = num(g('svDay').value) || ''; };
-  draw();
-  B.addEventListener('click', e => {
-    const b = e.target.closest('[data-s]'); if (!b) return; e.preventDefault(); read();
-    const k = b.dataset.s;
-    if (k === 'type') { D.type = b.dataset.v; return draw(); }
-    if (k === 'in') { closeSheet(); return openInput({ type: 'transfer', xferKind: 'saving', target: s.id }); }
-    if (k === 'out') { closeSheet(); return openInput({ type: 'transfer', xferKind: 'out', target: s.id }); }
-    if (k === 'del') return confirmBox(`'${esc(s.name)}'을 지울까요?`, () => { S.savings = S.savings.filter(x => x !== s); closeAllSheets(); commit(); }, '지우기');
-    if (k === 'ok') { if (!D.name) return toast('이름을 넣어 주세요'); if (s.id) Object.assign(s, D); else S.savings.push({ ...D, id: uid(), history: [] }); closeAllSheets(); commit(); }
-  });
-};
 ACT.investUpdate = () => {
   const inv = S.savings.filter(s => s.type === 'invest');
   if (!inv.length) return toast('투자 통장을 먼저 추가해 주세요');
@@ -1330,26 +1255,6 @@ ACT.investUpdate = () => {
 };
 
 /* ----- 대출 ----- */
-function loansView() {
-  const list = S.loans.slice().sort((a, b) => b.rate - a.rate);
-  const total = sum(list, loanBalance), orig = sum(list, l => Number(l.original || l.balance) || 0);
-  const thisMonth = list.map(loanPayment);
-  return `${backBar('대출', 'assetHome', '<button class="btn sm" data-a="editLoan">+ 대출 추가</button>')}
-  <section class="hero mint"><div class="s" style="color:var(--mt);font-weight:700">남은 대출 합계 · ${list.length}건</div><div class="big">${won(total)}<span style="font-size:16px">원</span></div>
-   ${orig ? bar((orig - total) / orig * 100) : ''}<div class="col xs" style="gap:2px"><span>처음 빌린 돈의 ${orig ? Math.round((orig - total) / orig * 100) : 0}% 갚음</span><span>이번 달 원금 <b class="pos">${won(sum(thisMonth, p => p.principal))}</b> · 이자 <b class="neg">${won(sum(thisMonth, p => p.interest))}</b></span></div></section>
-  ${list.length > 1 ? '<div class="xs">금리 높은 순 — 여유 돈이 생기면 맨 위 대출부터 갚는 게 이자를 가장 많이 줄여요</div>' : ''}
-  ${list.length ? list.map((l, i) => {
-    const bal = loanBalance(l), p = loanPayment(l), o = Number(l.original || l.balance) || 1, n = loanRemainMonths(l);
-    const end = n ? mkDate(pd(todayS()).getFullYear(), pd(todayS()).getMonth() + n, l.day) : '';
-    return `<button class="card" style="text-align:left;${i === 0 && list.length > 1 ? 'border:2px solid var(--l400)' : ''}" data-a="go" data-av="loan" data-loan="${l.id}">
-      <div class="between"><b style="font-size:15px">${esc(l.name)} ${l.share?.on ? '<span class="tag t-d">남편과 공유 중</span>' : '<span class="tag t-g">공유 안 함</span>'}</b>${i === 0 && list.length > 1 ? '<span class="tag t-l">먼저 갚으면 이자 절약</span>' : ''}</div>
-      <div class="chips"><span class="tag t-g">${METHOD_NAME[l.method]}</span><span class="tag ${l.rateType === 'var' ? 't-c' : 't-g'}">${l.rateType === 'var' ? '변동' : '고정'} ${l.rate}%</span><span class="tag t-g">매달 ${l.day}일</span>${l.owner === 'dad' ? '<span class="tag t-d">아빠 담당</span>' : ''}</div>
-      ${bar((o - bal) / o * 100, 'var(--l400)', 'g')}
-      <div class="grid3 xs"><span>남은 원금<b class="n" style="display:block;font-size:14px;color:var(--ink)">${won(bal)}</b></span><span>이번 달 원금<b class="n" style="display:block;font-size:14px;color:var(--ink)">${won(p.principal)}</b></span><span>이번 달 이자<b class="n neg" style="display:block;font-size:14px">${won(p.interest)}</b></span></div>
-      <div class="xs">${end ? `완납 예정 ${end.slice(0, 7).replace('-', '년 ')}월` : '완납'}</div></button>`;
-  }).join('') : '<div class="empty">대출을 추가하면 매달 원금·이자를 나눠 보여주고, 남은 원금과 완납 예정일을 계산해요</div>'}
-  ${S.loans.length ? shareCard() : ''}`;
-}
 ACT.assetHome = () => { UI.assetView = 'home'; render(); };
 function shareCard() {
   const items = [['alert', '상환일 · 금액 알림'], ['account', '이체할 통장 · 이체 알림'], ['balance', '남은 원금 · 완납 예정일'], ['rate', '금리 · 금리 변경 기록'], ['calc', '중도상환 계산기']];
@@ -1364,13 +1269,224 @@ function shareCard() {
 ACT.shareLoan = el => { const l = S.loans.find(x => x.id === el.dataset.id); l.share = { ...(l.share || {}), on: !l.share?.on }; save(); rerender(); };
 ACT.shareItem = el => { const its = S.settings.shareItems = S.settings.shareItems || { alert: true, account: true, balance: true, rate: false, calc: false }; its[el.dataset.k] = !its[el.dataset.k]; save(); rerender(); };
 ACT.shareOff = () => confirmBox('모든 대출 공유를 끌까요?', () => { S.loans.forEach(l => l.share = { ...(l.share || {}), on: false }); commit(); }, '공유 끄기');
+ACT.loanBack = () => { UI.assetView = 'loans'; render(); };
+ACT.calcExtra = () => { UI.extraAmt = num($('#exA').value); rerender(); };
+ACT.doExtra = () => { const l = S.loans.find(x => x.id === UI.loanId); confirmBox(`${fmt(UI.extraAmt)}원을 ${esc(l.name)} 추가상환으로 기록할까요?`, () => { S.tx.push({ id: uid(), type: 'transfer', name: l.name + ' 추가상환', amount: UI.extraAmt, date: todayS(), loanId: l.id, loanPart: 'principal', extra: true }); UI.extraAmt = 0; commit(); }, '기록하기'); };
+ACT.rateChange = () => {
+  const l = S.loans.find(x => x.id === UI.loanId);
+  const sh = openSheet(`${sheetHead('금리 변경', esc(l.name))}<div class="grid2"><label class="f">바뀐 날짜<input class="in" type="date" id="rcD" value="${todayS()}"></label><label class="f">새 금리 (%)<input class="in n" id="rcR" inputmode="decimal" value="${l.rate}"></label></div><button class="btn" id="rcOk">저장</button>`);
+  $('#rcOk', sh).onclick = () => { const r = Number($('#rcR', sh).value); if (!r && r !== 0) return; l.rateHistory = l.rateHistory || [{ date: l.startDate || '처음', rate: l.rate }]; l.rateHistory.push({ date: $('#rcD', sh).value, rate: r }); l.rate = r; closeSheet(); commit(); };
+};
+
+/* ===== 대출 계산 (마이너스통장 포함) ===== */
+const lines = () => S.loans.filter(l => l.method === 'line');
+const lineOfMethod = id => { const m = method(id); return m && m.lineId ? S.loans.find(l => l.id === m.lineId) : null; };
+function lineDraws(l, range) {
+  const f = t => !range || inRange(t.date, range);
+  return sum(S.tx.filter(t => f(t) && t.lineId === l.id && t.lineDir === 'draw'), t => t.amount) + sum(S.tx.filter(t => f(t) && t.type === 'expense' && t.methodId && method(t.methodId)?.lineId === l.id), t => t.amount);
+}
+function loanBalance(l) {
+  const paid = sum(S.tx.filter(t => t.loanId === l.id && t.loanPart === 'principal'), t => t.amount);
+  return Math.max(0, (Number(l.balance) || 0) + (l.method === 'line' ? lineDraws(l) : 0) - paid);
+}
+function lineDelta(l, range) { return lineDraws(l, range) - sum(S.tx.filter(t => inRange(t.date, range) && t.loanId === l.id && t.loanPart === 'principal'), t => t.amount); }
+function loanPayment(l, bal = loanBalance(l), n = loanRemainMonths(l), rate = Number(l.rate)) {
+  const r = rate / 100 / 12;
+  if (l.method === 'line') { const i = Math.round(bal * r); return { principal: 0, interest: i, total: i }; }
+  if (bal <= 0 || n <= 0) return { principal: 0, interest: 0, total: 0 };
+  const interest = Math.round(bal * r);
+  let principal;
+  if (l.method === 'bullet') principal = n === 1 ? bal : 0;
+  else if (l.method === 'principal') principal = Math.round(bal / n);
+  else { const pay = r === 0 ? bal / n : bal * r / (1 - Math.pow(1 + r, -n)); principal = Math.round(pay) - interest; }
+  principal = Math.min(principal, bal);
+  return { principal, interest, total: principal + interest };
+}
+function loanSimulate(l, extra = 0) {
+  if (l.method === 'line') { const r = Number(l.rate) / 100 / 12; return { interest: Math.round(Math.max(0, loanBalance(l) - extra) * r * 12), months: 0 }; }
+  let bal = loanBalance(l) - extra, n = loanRemainMonths(l), r = Number(l.rate) / 100 / 12, totalI = 0, months = 0;
+  if (bal <= 0) return { interest: 0, months: 0 };
+  const fixedPay = loanPayment(l, loanBalance(l), n).total, perP = l.method === 'principal' ? loanBalance(l) / n : 0;
+  while (bal > 0.5 && months < 1200) {
+    const i = bal * r; totalI += i; months++;
+    let p;
+    if (l.method === 'bullet') p = months >= n ? bal : 0;
+    else if (l.method === 'principal') p = Math.min(bal, perP);
+    else p = Math.min(bal, fixedPay - i);
+    if (p <= 0 && l.method !== 'bullet') p = bal;
+    bal -= p;
+  }
+  return { interest: Math.round(totalI), months };
+}
+function ensureLineMethod(l) {
+  let m = S.methods.find(x => x.lineId === l.id);
+  if (!m) { m = { id: 'ln_' + l.id, type: 'line', lineId: l.id }; S.methods.push(m); }
+  m.name = l.name;
+}
+
+/* ===== 저축 계획 ===== */
+function monthsBetween(a, b) { const A = pd(a), B = pd(b); return (B.getFullYear() - A.getFullYear()) * 12 + B.getMonth() - A.getMonth(); }
+function savingPlan(s) {
+  const bal = savingBalance(s), t = todayS();
+  const since = addDays(t, -182);
+  const recent = sum(S.tx.filter(x => x.type === 'transfer' && x.toSaving === s.id && x.date >= since), x => x.amount) - sum(S.tx.filter(x => x.fromSaving === s.id && x.date >= since), x => x.amount);
+  const avg6 = Math.round(recent / 6);
+  const left = Math.max(0, (Number(s.target) || 0) - bal);
+  let monthsLeft = null, need = null, eta = null;
+  if (s.target && s.targetDate) { monthsLeft = Math.max(1, monthsBetween(t, s.targetDate + (s.targetDate.length === 7 ? '-28' : ''))); need = Math.ceil(left / monthsLeft / 1000) * 1000; }
+  const pace = s.mode === 'free' ? avg6 : Number(s.monthly) || 0;
+  if (s.target && left > 0 && pace > 0) { const n = Math.ceil(left / pace); eta = mkDate(pd(t).getFullYear(), pd(t).getMonth() + 1 + n, 1).slice(0, 7); }
+  return { bal, left, avg6, monthsLeft, need, eta, pace, done: s.target && left <= 0 };
+}
+function autoSavings() {
+  let n = 0; const t = todayS();
+  for (const s of S.savings.filter(x => x.auto && x.monthly > 0 && x.day && x.type !== 'invest')) {
+    const start = s.autoFrom || t;
+    for (const d of fixedDueIn({ day: s.day, cycle: 'monthly' }, [start, t])) {
+      if (S.tx.find(x => x.toSaving === s.id && x.due === d)) continue;
+      S.tx.push({ id: uid(), type: 'transfer', toSaving: s.id, name: s.name, amount: Number(s.monthly), date: d, due: d, auto: true, memo: '자동이체' }); n++;
+    }
+  }
+  if (n) { save(); setTimeout(() => toast(`자동이체 저축 ${n}건을 기록했어요`), 600); }
+}
+function paySavingSheet(s, due) {
+  const sh = openSheet(`${sheetHead(esc(s.name) + ' 저축', `${mdw(due)} · 매달 ${fmt(s.monthly)}원`)}<label class="f">넣은 금액<input class="in n" id="psA" inputmode="numeric" value="${fmt(s.monthly)}"></label><label class="f">날짜<input class="in" type="date" id="psD" value="${due <= todayS() ? due : todayS()}"></label>
+   <div class="grid2"><button class="btn ghost" id="psSkip">이번 달은 건너뛰기</button><button class="btn m" id="psOk">넣었어요</button></div>`);
+  $('#psOk', sh).onclick = () => { S.tx.push({ id: uid(), type: 'transfer', toSaving: s.id, name: s.name, amount: num($('#psA', sh).value), date: $('#psD', sh).value, due }); closeSheet(); commit(); };
+  $('#psSkip', sh).onclick = () => { S.tx.push({ id: uid(), type: 'transfer', toSaving: s.id, name: s.name + ' (건너뜀)', amount: 0, date: due, due, skip: true }); closeSheet(); commit(); };
+}
+
+/* ===== 결제 시트: 대출·카드 ===== */
+function payLoanSheet(l, due) {
+  const p = loanPayment(l), paid = S.tx.filter(t => t.loanId === l.id && t.due === due && !t.extra), isLine = l.method === 'line';
+  const el = openSheet(`${sheetHead(esc(l.name) + (isLine ? ' 이자' : ' 상환'), `${mdw(due)} · ${METHOD_NAME[l.method]} · ${l.rate}%`)}
+   ${paid.length ? `<div class="card mint" style="border:0">이미 ${isLine ? '이자 납부' : '상환'} 완료로 기록했어요.</div><button class="btn red" id="plU">완료 취소</button>` : `
+   <div class="grid2">${isLine ? '' : `<label class="f">원금<input class="in n" id="plP" inputmode="numeric" value="${fmt(p.principal)}"></label>`}<label class="f">이자${isLine ? ' (예상)' : ''}<input class="in n" id="plI" inputmode="numeric" value="${fmt(p.interest)}"></label></div>
+   <div class="xs" style="line-height:1.5">${isLine ? '마이너스통장 이자는 쓴 날짜만큼 붙어서 매달 달라요. 은행 앱에 나온 이자로 고쳐 넣어 주세요. 이자는 지출(고정)로 잡혀요.' : '이자는 지출(고정)로, 원금은 \'빚을 줄이는 이체\'로 기록돼요. 은행 금액과 다르면 고쳐 넣어 주세요.'}</div>
+   <label class="f">날짜<input class="in" type="date" id="plD" value="${due}"></label>
+   <button class="btn m" id="plOk">${isLine ? '이자 납부 완료' : '상환 완료'}</button>`}`);
+  if (paid.length) { $('#plU', el).onclick = () => { S.tx = S.tx.filter(t => !paid.includes(t)); closeSheet(); commit(); }; return; }
+  $('#plOk', el).onclick = () => {
+    const pr = $('#plP', el) ? num($('#plP', el).value) : 0, it = num($('#plI', el).value), date = $('#plD', el).value;
+    S.tx.push({ id: uid(), type: 'expense', kind: 'fixed', cat: '대출 이자', name: l.name + ' 이자', merchant: l.name, amount: it, date, due, loanId: l.id, loanPart: 'interest', need: 'must', source: 'home', tags: [] });
+    if (pr > 0) S.tx.push({ id: uid(), type: 'transfer', name: l.name + ' 원금', amount: pr, date, due, loanId: l.id, loanPart: 'principal' });
+    closeSheet(); commit(); toast('기록했어요');
+  };
+}
+function payCardSheet(m) {
+  const c = cardBillInfo(m), L = lines();
+  const el = openSheet(`${sheetHead(esc(m.name) + ' 카드 대금', `${mdw(c.bill)} 결제 · ${md(c.start)}~${md(c.end)} 사용분`)}
+   <label class="f">청구 금액<input class="in n" id="pcA" inputmode="numeric" value="${fmt(c.amount)}"></label>
+   ${L.length ? `<label class="f">어느 통장에서 빠졌나요?<select class="in" id="pcF"><option value="">월급 통장 (내 돈)</option>${L.map(l => `<option value="${l.id}" ${m.payFrom === l.id ? 'selected' : ''}>${esc(l.name)} (마이너스)</option>`).join('')}</select></label>` : ''}
+   <div class="xs" style="line-height:1.5">카드로 쓴 돈은 쓴 날 지출로 이미 잡혀 있어요. 대금이 빠지는 건 '이체'로 기록돼서 두 번 계산되지 않아요.${L.length ? ' 마이너스통장에서 빠지면 그만큼 마통 사용액이 늘어요.' : ''}</div>
+   <button class="btn m" id="pcOk">대금 납부 완료</button>`);
+  $('#pcOk', el).onclick = () => {
+    const from = $('#pcF', el) ? $('#pcF', el).value : '';
+    const t = { id: uid(), type: 'transfer', name: m.name + ' 카드 대금', amount: num($('#pcA', el).value), date: todayS(), due: c.bill, cardBill: m.id };
+    if (from) { Object.assign(t, { lineId: from, lineDir: 'draw' }); m.payFrom = from; } else delete m.payFrom;
+    S.tx.push(t); closeSheet(); commit();
+  };
+}
+
+/* ===== 저축 통장 시트 ===== */
+ACT.editSaving = el => {
+  const s = S.savings.find(x => x.id === el.dataset.id) || { name: '', type: 'saving', mode: 'regular', base: 0, monthly: 0, day: 25, target: 0, targetDate: '', contrib: 0, auto: false };
+  const D = { mode: 'regular', ...s };
+  const sh = openSheet('<div id="svB" class="col" style="gap:14px"></div>'), B = $('#svB', sh);
+  const draw = () => {
+    const P = s.id ? savingPlan({ ...s, ...D }) : null;
+    const hist = s.id ? S.tx.filter(t => (t.toSaving === s.id || t.fromSaving === s.id) && !t.skip).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 12) : [];
+    const isInv = D.type === 'invest', free = D.mode === 'free';
+    B.innerHTML = `${sheetHead(s.id ? esc(s.name) : '통장 추가', s.id ? `지금 ${fmt(P.bal)}원` : '')}
+    <label class="f">이름<input class="in" id="svN" value="${esc(D.name)}" placeholder="예: 아이 교육자금 적금"></label>
+    ${s.type === 'reserve' && s.id ? '' : `<div class="opt">${[['saving', '저축'], ['invest', '투자'], ['reserve', '비상금']].map(([v, l]) => `<button class="${D.type === v ? 'on' : ''}" data-s="type" data-v="${v}">${l}</button>`).join('')}</div>`}
+    ${isInv ? '' : `<div class="col"><div class="s" style="font-weight:700">넣는 방식</div><div class="opt"><button class="${!free ? 'on' : ''}" data-s="mode" data-v="regular">매달 정해진 금액</button><button class="${free ? 'on' : ''}" data-s="mode" data-v="free">여윳돈 생길 때</button></div></div>`}
+    <label class="f">${isInv ? '처음 넣은 돈' : '시작 잔액 (앱 쓰기 전 모인 돈)'}<input class="in n" id="svBase" inputmode="numeric" value="${fmt(isInv ? D.contrib : D.base)}"></label>
+    ${!free || isInv ? `<div class="grid2"><label class="f">매달 넣는 돈<input class="in n" id="svM" inputmode="numeric" value="${fmt(D.monthly)}"></label><label class="f">넣는 날 (매달)<input class="in n" id="svDay" inputmode="numeric" value="${D.day || ''}"></label></div>
+    ${isInv ? '' : `<div class="between"><span class="s">은행 자동이체 <span class="xs">(켜면 그날 자동으로 입금 기록)</span></span><button class="tog ${D.auto ? 'on' : ''}" data-s="auto"></button></div>
+    <div class="xs">${D.auto ? '자동이체일이 지나면 앱이 알아서 입금으로 기록해요. 이체가 안 된 달은 기록을 눌러 지우면 돼요.' : '자동이체가 아니면 넣는 날 홈 \'다가오는 결제\'에 떠요. 넣었으면 체크해 주세요.'}</div>`}` : ''}
+    ${isInv ? '' : `<div class="grid2"><label class="f">목표 금액<input class="in n" id="svT" inputmode="numeric" value="${fmt(D.target)}"></label><label class="f">목표 날짜<input class="in" type="month" id="svTD" value="${(D.targetDate || '').slice(0, 7)}"></label></div>`}
+    ${P && !isInv && D.target ? `<div class="card ${P.done ? 'mint' : P.need && P.pace < P.need ? 'coral' : 'lav'}" style="border:0;gap:6px">
+      ${P.done ? '<b class="pos">목표 달성!</b>' : `<div class="between"><span class="s">목표까지 남은 돈</span><b class="n">${won(P.left)}</b></div>
+      ${P.need ? `<div class="between"><span class="s">${D.targetDate.slice(0, 7).replace('-', '.')}까지 매달</span><b class="n">${won(P.need)}원 필요</b></div>` : ''}
+      <div class="between"><span class="s">${free ? '최근 6개월 평균' : '지금 넣는 돈'}</span><b class="n">${won(P.pace)}원/월</b></div>
+      ${P.eta ? `<div class="xs">이 속도면 <b style="color:var(--ink)">${P.eta.replace('-', '년 ')}월</b>쯤 모여요${P.need && P.pace < P.need ? ` · 목표일까지 매달 <b class="neg">${fmt(P.need - P.pace)}원</b> 더 넣어야 해요` : ''}</div>` : '<div class="xs">아직 넣은 기록이 없어서 예상 날짜를 못 구해요</div>'}`}</div>` : ''}
+    ${s.id ? `<div class="grid2"><button class="btn sm m" data-s="in">+ 넣기</button><button class="btn sm ghost" data-s="out">− 꺼내기</button></div>` : ''}
+    ${hist.length ? `<div class="col" style="gap:4px"><div class="s" style="font-weight:700">입금·꺼낸 내역 <span class="xs">(누르면 고치기)</span></div><div class="card" style="gap:0;padding:2px 14px">${hist.map(t => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="editTxClose" data-id="${t.id}"><span class="grow xs">${md(t.date)} · ${esc(t.memo || (t.toSaving ? '입금' : '꺼냄'))}${t.auto ? ' <span class="tag t-g">자동</span>' : ''}</span><b class="n ${t.toSaving ? 'pos' : 'neg'}">${t.toSaving ? '+' : '−'}${won(t.amount)}</b><span class="xs">›</span></button>`).join('')}</div></div>` : ''}
+    <div class="${s.id ? 'grid2' : 'col'}">${s.id && s.type !== 'reserve' ? '<button class="btn red" data-s="del">지우기</button>' : ''}<button class="btn" data-s="ok">저장</button></div>`;
+  };
+  const read = () => { const g = id => $('#' + id, B); D.name = g('svN').value; const b = num(g('svBase').value); if (D.type === 'invest') D.contrib = b; else D.base = b; if (g('svM')) { D.monthly = num(g('svM').value); D.day = num(g('svDay').value) || ''; } if (g('svT')) { D.target = num(g('svT').value); D.targetDate = g('svTD').value; } };
+  draw();
+  B.addEventListener('click', e => {
+    const b = e.target.closest('[data-s]'); if (!b) return; e.preventDefault(); read();
+    const k = b.dataset.s;
+    if (k === 'type' || k === 'mode') { D[k] = b.dataset.v; if (D.mode === 'free') D.auto = false; return draw(); }
+    if (k === 'auto') { D.auto = !D.auto; return draw(); }
+    if (k === 'in') { closeSheet(); return openInput({ type: 'transfer', xferKind: 'saving', target: s.id }); }
+    if (k === 'out') { closeSheet(); return openInput({ type: 'transfer', xferKind: 'out', target: s.id }); }
+    if (k === 'del') return confirmBox(`'${esc(s.name)}'을 지울까요?`, () => { S.savings = S.savings.filter(x => x !== s); closeAllSheets(); commit(); }, '지우기');
+    if (k === 'ok') {
+      if (!D.name) return toast('이름을 넣어 주세요');
+      if (D.mode === 'free') D.monthly = 0;
+      if (D.auto && (!s.auto || !s.autoFrom)) D.autoFrom = todayS();
+      if (s.id) Object.assign(s, D); else S.savings.push({ ...D, id: uid(), history: [] });
+      closeAllSheets(); autoSavings(); commit();
+    }
+  });
+};
+
+/* ===== 대출 목록·상세 ===== */
+function loansView() {
+  const list = S.loans.filter(l => l.method !== 'line').sort((a, b) => b.rate - a.rate), L = lines();
+  const total = sum(S.loans, loanBalance), orig = sum(list, l => Number(l.original || l.balance) || 0), regBal = sum(list, loanBalance);
+  const thisMonth = S.loans.map(l => loanPayment(l));
+  const range = periodRange(curKey());
+  return `${backBar('대출', 'assetHome', '<button class="btn sm" data-a="editLoan">+ 대출 추가</button>')}
+  <section class="hero mint"><div class="s" style="color:var(--mt);font-weight:700">남은 대출 합계 · ${S.loans.length}건${L.length ? ' (마이너스통장 포함)' : ''}</div><div class="big">${won(total)}<span style="font-size:16px">원</span></div>
+   ${orig ? bar((orig - regBal) / orig * 100) : ''}<div class="col xs" style="gap:2px">${orig ? `<span>일반 대출: 처음 빌린 돈의 ${Math.round((orig - regBal) / orig * 100)}% 갚음</span>` : ''}<span>이번 달 원금 <b class="pos">${won(sum(thisMonth, p => p.principal))}</b> · 이자 <b class="neg">${won(sum(thisMonth, p => p.interest))}</b></span></div></section>
+  ${L.map(l => { const bal = loanBalance(l), lim = Number(l.limit) || 0, dl = lineDelta(l, range); return `<button class="card" style="text-align:left;border:2px solid ${dl > 0 ? 'var(--c200)' : 'var(--line)'}" data-a="go" data-av="loan" data-loan="${l.id}">
+    <div class="between"><b style="font-size:15px">${esc(l.name)} <span class="tag t-c">마이너스통장</span></b><span class="tag t-g">${l.rate}%</span></div>
+    ${lim ? bar(bal / lim * 100, bal / lim > 0.8 ? 'var(--c400)' : 'var(--l400)', 'g') : ''}
+    <div class="grid3 xs"><span>쓰고 있는 돈<b class="n neg" style="display:block;font-size:14px">${won(bal)}</b></span><span>한도<b class="n" style="display:block;font-size:14px;color:var(--ink)">${won(lim)}</b></span><span>이번 달 변화<b class="n ${dl > 0 ? 'neg' : 'pos'}" style="display:block;font-size:14px">${dl > 0 ? '▲' : dl < 0 ? '▼' : ''}${won(Math.abs(dl))}</b></span></div>
+    <div class="xs">이달 이자 예상 ${won(loanPayment(l).interest)}원 · 매달 ${l.day}일</div></button>`; }).join('')}
+  ${list.length > 1 ? '<div class="xs">금리 높은 순 — 여유 돈이 생기면 맨 위 대출부터 갚는 게 이자를 가장 많이 줄여요</div>' : ''}
+  ${list.map((l, i) => {
+    const bal = loanBalance(l), p = loanPayment(l), o = Number(l.original || l.balance) || 1, n = loanRemainMonths(l);
+    const end = n ? mkDate(pd(todayS()).getFullYear(), pd(todayS()).getMonth() + n, l.day) : '';
+    return `<button class="card" style="text-align:left;${i === 0 && list.length > 1 ? 'border:2px solid var(--l400)' : ''}" data-a="go" data-av="loan" data-loan="${l.id}">
+      <div class="between"><b style="font-size:15px">${esc(l.name)} ${l.share?.on ? '<span class="tag t-d">남편과 공유 중</span>' : '<span class="tag t-g">공유 안 함</span>'}</b>${i === 0 && list.length > 1 ? '<span class="tag t-l">먼저 갚으면 이자 절약</span>' : ''}</div>
+      <div class="chips"><span class="tag t-g">${METHOD_NAME[l.method]}</span><span class="tag ${l.rateType === 'var' ? 't-c' : 't-g'}">${l.rateType === 'var' ? '변동' : '고정'} ${l.rate}%</span><span class="tag t-g">매달 ${l.day}일</span>${l.owner === 'dad' ? '<span class="tag t-d">아빠 담당</span>' : ''}</div>
+      ${bar((o - bal) / o * 100, 'var(--l400)', 'g')}
+      <div class="grid3 xs"><span>남은 원금<b class="n" style="display:block;font-size:14px;color:var(--ink)">${won(bal)}</b></span><span>이번 달 원금<b class="n" style="display:block;font-size:14px;color:var(--ink)">${won(p.principal)}</b></span><span>이번 달 이자<b class="n neg" style="display:block;font-size:14px">${won(p.interest)}</b></span></div>
+      <div class="xs">${end ? `완납 예정 ${end.slice(0, 7).replace('-', '년 ')}월` : '완납'}</div></button>`;
+  }).join('')}
+  ${!S.loans.length ? '<div class="empty">대출을 추가하면 매달 원금·이자를 나눠 보여주고, 남은 원금과 완납 예정일을 계산해요. 마이너스통장도 여기서 추가해요.</div>' : ''}
+  ${S.loans.length ? shareCard() : ''}`;
+}
 function loanDetail() {
   const l = S.loans.find(x => x.id === UI.loanId); if (!l) { UI.assetView = 'loans'; return loansView(); }
+  const hist = S.tx.filter(t => t.loanId === l.id || t.lineId === l.id || (t.type === 'expense' && method(t.methodId)?.lineId === l.id)).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 15);
+  const histHtml = `<section class="card"><h2 class="h2">${l.method === 'line' ? '쓰고 갚은 기록' : '상환 기록'}</h2>${hist.length ? hist.map(t => {
+    const draw = t.lineDir === 'draw' || t.type === 'expense' && t.loanPart !== 'interest';
+    const label = t.loanPart === 'interest' ? '이자' : t.loanPart === 'principal' ? (l.method === 'line' ? '갚음' : t.extra ? '추가상환' : '원금') : t.cardBill ? '카드 대금' : t.type === 'expense' ? (t.name || t.cat) : '꺼냄';
+    return `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="editTx" data-id="${t.id}"><span class="grow">${md(t.date)} · ${esc(label)}</span><b class="n ${t.loanPart === 'interest' || (l.method === 'line' && draw) ? 'neg' : 'pos'}">${l.method === 'line' && draw ? '+' : l.method === 'line' && t.loanPart === 'principal' ? '−' : ''}${won(t.amount)}</b></button>`;
+  }).join('') : '<div class="xs">아직 기록이 없어요</div>'}</section>`;
+  const rateHtml = `<section class="card"><div class="between"><h2 class="h2">금리 변경 기록</h2><button class="link" data-a="rateChange">+ 금리 바뀜</button></div>${(l.rateHistory || []).length ? l.rateHistory.slice().reverse().map(r => `<div class="li"><span class="grow">${r.date}</span><b class="n">${r.rate}%</b></div>`).join('') : '<div class="xs">금리가 바뀌면 날짜와 금리를 적어 두세요. 그 뒤 계산이 바뀐 금리로 돼요.</div>'}</section>`;
+  const head = backBar(esc(l.name), 'loanBack', `<button class="btn sm ghost" data-a="editLoan" data-id="${l.id}">수정</button>`);
+  if (l.method === 'line') {
+    const bal = loanBalance(l), lim = Number(l.limit) || 0, range = periodRange(curKey()), dl = lineDelta(l, range);
+    return `${head}
+    <section class="hero ${dl > 0 ? 'coral' : 'lav'}"><div class="grid3 xs"><span>쓰고 있는 돈<b class="n neg" style="display:block;font-size:16px">${won(bal)}</b></span><span>남은 한도<b class="n" style="display:block;font-size:16px;color:var(--ink)">${won(Math.max(0, lim - bal))}</b></span><span>이달 이자 예상<b class="n neg" style="display:block;font-size:16px">${won(loanPayment(l).interest)}</b></span></div>
+     ${lim ? bar(bal / lim * 100, 'var(--c400)') : ''}
+     <div class="s">${keyLabel(curKey()).slice(5)} 변화 <b class="${dl > 0 ? 'neg' : 'pos'}">${dl > 0 ? '▲ ' + fmt(dl) + '원 늘었어요' : dl < 0 ? '▼ ' + fmt(-dl) + '원 갚았어요' : '변화 없음'}</b></div></section>
+    <div class="grid2"><button class="btn" data-a="lineDraw">− 마통에서 꺼냄</button><button class="btn m" data-a="lineRepay">+ 갚기</button></div>
+    <div class="xs gray" style="border-radius:12px;padding:10px 12px;line-height:1.6">마통 돈으로 무언가를 샀다면 그 <b style="color:var(--ink)">지출만</b> 기록하세요(결제수단: ${esc(l.name)}). 꺼낸 돈을 다른 통장으로 옮긴 경우에만 '꺼냄'을 써요. 둘 다 기록하면 이중으로 잡혀요.</div>
+    ${histHtml}${rateHtml}`;
+  }
   const bal = loanBalance(l), n = loanRemainMonths(l), base = loanSimulate(l);
   const extra = UI.extraAmt || 0, sim = extra ? loanSimulate(l, extra) : null;
   const rows = []; { let b = bal, k = n; for (let i = 0; i < Math.min(6, n); i++) { const p = loanPayment(l, b, k); rows.push({ i, ...p, after: b - p.principal }); b -= p.principal; k--; } }
-  const hist = S.tx.filter(t => t.loanId === l.id).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 10);
-  return `${backBar(esc(l.name), 'loanBack', `<button class="btn sm ghost" data-a="editLoan" data-id="${l.id}">수정</button>`)}
+  return `${head}
   <div class="chips"><span class="tag t-g">${METHOD_NAME[l.method]}</span><span class="tag ${l.rateType === 'var' ? 't-c' : 't-g'}">${l.rateType === 'var' ? '변동' : '고정'} ${l.rate}%</span><span class="tag t-g">매달 ${l.day}일</span>${l.account ? `<span class="tag t-g">${esc(l.account)}</span>` : ''}${l.owner === 'dad' ? '<span class="tag t-d">아빠 담당</span>' : ''}</div>
   <section class="hero lav"><div class="grid3 xs"><span>남은 원금<b class="n" style="display:block;font-size:15px;color:var(--ink)">${won(bal)}</b></span><span>남은 기간<b class="n" style="display:block;font-size:15px;color:var(--ink)">${n}개월</b></span><span>앞으로 낼 이자<b class="n neg" style="display:block;font-size:15px">${won(base.interest)}</b></span></div></section>
   <section class="card"><h2 class="h2">앞으로 6개월</h2>
@@ -1380,54 +1496,59 @@ function loanDetail() {
    <label class="f">더 갚을 돈<input class="in n" id="exA" inputmode="numeric" value="${extra ? fmt(extra) : ''}" placeholder="예: 500,000"></label><button class="btn sm l" data-a="calcExtra">계산하기</button>
    ${sim ? `<div class="grid2"><div class="mint" style="border-radius:14px;padding:12px"><div class="xs" style="color:var(--mt);font-weight:700">아끼는 이자</div><b class="n" style="font-size:17px">약 ${won(base.interest - sim.interest)}원</b></div><div class="mint" style="border-radius:14px;padding:12px"><div class="xs" style="color:var(--mt);font-weight:700">${l.method === 'equal' ? '완납 앞당김' : '매달 부담'}</div><b class="n" style="font-size:17px">${l.method === 'equal' ? `${base.months - sim.months}개월` : '줄어듦'}</b></div></div><button class="btn sm" data-a="doExtra">이 금액 추가상환 기록하기</button>` : ''}
    <div class="xs">중도상환수수료가 있는지, 언제 면제되는지 은행에 먼저 확인해 주세요.</div></section>
-  <section class="card"><div class="between"><h2 class="h2">금리 변경 기록</h2><button class="link" data-a="rateChange">+ 금리 바뀜</button></div>
-   ${(l.rateHistory || []).length ? l.rateHistory.slice().reverse().map(r => `<div class="li"><span class="grow">${r.date}</span><b class="n">${r.rate}%</b></div>`).join('') : '<div class="xs">변동금리면 바뀐 날짜와 금리를 적어 두세요. 그 뒤 일정이 다시 계산돼요.</div>'}</section>
-  <section class="card"><h2 class="h2">상환 기록</h2>${hist.length ? hist.map(t => `<div class="li"><span class="grow">${md(t.date)} · ${t.loanPart === 'interest' ? '이자' : t.extra ? '추가상환' : '원금'}</span><b class="n ${t.loanPart === 'interest' ? 'neg' : ''}">${won(t.amount)}</b></div>`).join('') : '<div class="xs">결제 화면에서 상환 체크를 하면 여기 쌓여요</div>'}</section>`;
+  ${rateHtml}${histHtml}`;
 }
-ACT.loanBack = () => { UI.assetView = 'loans'; render(); };
-ACT.calcExtra = () => { UI.extraAmt = num($('#exA').value); rerender(); };
-ACT.doExtra = () => { const l = S.loans.find(x => x.id === UI.loanId); confirmBox(`${fmt(UI.extraAmt)}원을 ${esc(l.name)} 추가상환으로 기록할까요?`, () => { S.tx.push({ id: uid(), type: 'transfer', name: l.name + ' 추가상환', amount: UI.extraAmt, date: todayS(), loanId: l.id, loanPart: 'principal', extra: true }); UI.extraAmt = 0; commit(); }, '기록하기'); };
-ACT.rateChange = () => {
-  const l = S.loans.find(x => x.id === UI.loanId);
-  const sh = openSheet(`${sheetHead('금리 변경', esc(l.name))}<div class="grid2"><label class="f">바뀐 날짜<input class="in" type="date" id="rcD" value="${todayS()}"></label><label class="f">새 금리 (%)<input class="in n" id="rcR" inputmode="decimal" value="${l.rate}"></label></div><button class="btn" id="rcOk">저장</button>`);
-  $('#rcOk', sh).onclick = () => { const r = Number($('#rcR', sh).value); if (!r && r !== 0) return; l.rateHistory = l.rateHistory || [{ date: l.startDate || '처음', rate: l.rate }]; l.rateHistory.push({ date: $('#rcD', sh).value, rate: r }); l.rate = r; closeSheet(); commit(); };
-};
+ACT.lineDraw = () => openInput({ type: 'transfer', xferKind: 'draw', target: UI.loanId });
+ACT.lineRepay = () => openInput({ type: 'transfer', xferKind: 'loan', target: UI.loanId });
 ACT.editLoan = el => {
-  const l = S.loans.find(x => x.id === el.dataset.id) || { name: '', balance: 0, original: 0, rate: 4, rateType: 'fixed', method: 'equal', months: 120, day: 20, account: '', owner: 'mom', startDate: todayS() };
+  const l = S.loans.find(x => x.id === el.dataset.id) || { name: '', balance: 0, original: 0, rate: 4, rateType: 'fixed', method: 'equal', months: 120, day: 20, account: '', owner: 'mom', limit: 0 };
   const D = { ...l };
   if (l.id) { D.balance = loanBalance(l); D.months = loanRemainMonths(l); }
   const sh = openSheet('<div id="lnB" class="col" style="gap:14px"></div>'), B = $('#lnB', sh);
-  const desc = { equal: '매달 같은 금액을 내요. 처음엔 이자 비중이 크고, 갈수록 원금 비중이 커져요.', principal: '원금을 매달 똑같이 갚아요. 처음 부담이 크고 갈수록 줄어요. 총이자가 가장 적어요.', bullet: '매달 이자만 내고, 만기에 원금을 한 번에 갚아요.' };
+  const desc = { equal: '매달 같은 금액을 내요. 처음엔 이자 비중이 크고, 갈수록 원금 비중이 커져요.', principal: '원금을 매달 똑같이 갚아요. 처음 부담이 크고 갈수록 줄어요. 총이자가 가장 적어요.', bullet: '매달 이자만 내고, 만기에 원금을 한 번에 갚아요.', line: '한도 안에서 꺼내 쓰고 언제든 갚는 통장이에요. 쓴 금액과 날짜만큼 이자가 붙어요.' };
   const draw = () => {
+    const isLine = D.method === 'line';
     B.innerHTML = `${sheetHead(l.id ? '대출 수정' : '대출 추가')}
-    <label class="f">이름<input class="in" id="lnN" value="${esc(D.name)}" placeholder="예: 주택담보대출"></label>
-    <div class="col"><div class="s" style="font-weight:700">상환 방식</div><div class="seg">${Object.entries(METHOD_NAME).map(([k, v]) => `<button class="${D.method === k ? 'on' : ''}" data-l="method" data-v="${k}">${v}</button>`).join('')}</div><div class="xs">${desc[D.method]}</div></div>
+    <label class="f">이름<input class="in" id="lnN" value="${esc(D.name)}" placeholder="${isLine ? '예: 마이너스통장' : '예: 주택담보대출'}"></label>
+    <div class="col"><div class="s" style="font-weight:700">종류</div><div class="chips">${Object.entries(METHOD_NAME).map(([k, v]) => `<button class="chip ${D.method === k ? 'mon' : ''}" data-l="method" data-v="${k}" ${l.id && (k === 'line') !== (l.method === 'line') ? 'disabled style="opacity:.4"' : ''}>${v}</button>`).join('')}</div><div class="xs">${desc[D.method]}</div></div>
+    ${isLine ? `<div class="grid2"><label class="f">한도<input class="in n" id="lnL" inputmode="numeric" value="${fmt(D.limit)}"></label><label class="f">지금 쓰고 있는 돈<input class="in n" id="lnB2" inputmode="numeric" value="${fmt(D.balance)}"></label></div>
+    <div class="grid2"><label class="f">금리 (%)<input class="in n" id="lnR" inputmode="decimal" value="${D.rate}"></label><label class="f">이자 빠지는 날<input class="in n" id="lnD" inputmode="numeric" value="${D.day}"></label></div>` : `
     <div class="grid2"><label class="f">지금 남은 원금<input class="in n" id="lnB2" inputmode="numeric" value="${fmt(D.balance)}"></label><label class="f">처음 빌린 돈<input class="in n" id="lnO" inputmode="numeric" value="${fmt(D.original)}"></label></div>
     <div class="grid2"><label class="f">남은 기간 (개월)<input class="in n" id="lnM" inputmode="numeric" value="${D.months}"></label><label class="f">금리 (%)<input class="in n" id="lnR" inputmode="decimal" value="${D.rate}"></label></div>
     <div class="opt"><button class="${D.rateType === 'fixed' ? 'on' : ''}" data-l="rateType" data-v="fixed">고정금리</button><button class="${D.rateType === 'var' ? 'on' : ''}" data-l="rateType" data-v="var">변동금리</button></div>
-    <div class="grid2"><label class="f">매달 상환일<input class="in n" id="lnD" inputmode="numeric" value="${D.day}"></label><label class="f">결제 통장<input class="in" id="lnA" value="${esc(D.account || '')}"></label></div>
+    <label class="f">매달 상환일<input class="in n" id="lnD" inputmode="numeric" value="${D.day}"></label>`}
+    <label class="f">${isLine ? '은행·계좌' : '결제 통장'}<input class="in" id="lnA" value="${esc(D.account || '')}"></label>
     <div class="col"><div class="s" style="font-weight:700">담당자</div><div class="opt">${[['mom', '엄마'], ['dad', '아빠'], ['joint', '공동']].map(([v, t]) => `<button class="${D.owner === v ? 'on' : ''}" data-l="owner" data-v="${v}">${t}</button>`).join('')}</div></div>
-    <div class="xs" style="line-height:1.5">대출이 이미 진행 중이면 '지금 남은 원금'과 '남은 기간'을 은행 앱에서 보이는 대로 넣어 주세요.</div>
+    <div class="xs" style="line-height:1.5">${isLine ? '마이너스통장을 추가하면 결제수단에도 같은 이름이 생겨요. 마통 돈으로 산 건 그 결제수단으로 지출을 기록하면 마통 사용액에 자동으로 더해져요.' : '대출이 이미 진행 중이면 \'지금 남은 원금\'과 \'남은 기간\'을 은행 앱에서 보이는 대로 넣어 주세요.'}</div>
     <div class="${l.id ? 'grid2' : 'col'}">${l.id ? '<button class="btn red" data-l="del">지우기</button>' : ''}<button class="btn" data-l="ok">저장</button></div>`;
   };
-  const read = () => { const g = id => $('#' + id, B); D.name = g('lnN').value; D.balance = num(g('lnB2').value); D.original = num(g('lnO').value) || D.balance; D.months = num(g('lnM').value); D.rate = Number(g('lnR').value) || 0; D.day = clamp(num(g('lnD').value) || 1, 1, 31); D.account = g('lnA').value; };
+  const read = () => { const g = id => $('#' + id, B), v = id => g(id) ? g(id).value : ''; D.name = v('lnN'); D.balance = num(v('lnB2')); D.rate = Number(v('lnR')) || 0; D.day = clamp(num(v('lnD')) || 1, 1, 31); D.account = v('lnA'); if (g('lnL')) D.limit = num(v('lnL')); if (g('lnO')) D.original = num(v('lnO')) || D.balance; if (g('lnM')) D.months = num(v('lnM')); };
   draw();
   B.addEventListener('click', e => {
-    const b = e.target.closest('[data-l]'); if (!b) return; e.preventDefault(); read();
+    const b = e.target.closest('[data-l]'); if (!b || b.disabled) return; e.preventDefault(); read();
     const k = b.dataset.l;
     if (['method', 'rateType', 'owner'].includes(k)) { D[k] = b.dataset.v; return draw(); }
-    if (k === 'del') return confirmBox('이 대출을 지울까요? (상환 기록은 남아요)', () => { S.loans = S.loans.filter(x => x !== l); UI.assetView = 'loans'; closeAllSheets(); commit(); }, '지우기');
+    if (k === 'del') return confirmBox('이 대출을 지울까요? (기록은 남아요)', () => { S.loans = S.loans.filter(x => x !== l); S.methods = S.methods.filter(m => m.lineId !== l.id); UI.assetView = 'loans'; closeAllSheets(); commit(); }, '지우기');
     if (k === 'ok') {
-      if (!D.name || !D.balance || !D.months) return toast('이름·남은 원금·남은 기간을 넣어 주세요');
+      const isLine = D.method === 'line';
+      if (!D.name || (!isLine && (!D.balance || !D.months)) || (isLine && !D.limit)) return toast(isLine ? '이름과 한도를 넣어 주세요' : '이름·남은 원금·남은 기간을 넣어 주세요');
       if (l.id) {
-        // 원금·기간을 새로 넣으면 그 시점부터 다시 계산
-        D.balance += sum(S.tx.filter(t => t.loanId === l.id && t.loanPart === 'principal'), t => t.amount); D.months += loanPaidCount(l);
+        // 지금 값으로 다시 맞추기: 이미 기록된 상환·사용을 빼고 저장
+        D.balance += sum(S.tx.filter(t => t.loanId === l.id && t.loanPart === 'principal'), t => t.amount) - (isLine ? lineDraws(l) : 0);
+        if (!isLine) D.months += loanPaidCount(l);
         Object.assign(l, D);
-      } else S.loans.push({ ...D, id: uid(), share: { on: false } });
+      } else { const nl = { ...D, id: uid(), share: { on: false } }; S.loans.push(nl); if (isLine) ensureLineMethod(nl); }
+      if (isLine) ensureLineMethod(l.id ? l : S.loans[S.loans.length - 1]);
       closeAllSheets(); commit();
     }
   });
 };
+function lineHomeCard() {
+  const L = lines(); if (!L.length) return '';
+  const range = periodRange(curKey()), bal = sum(L, loanBalance), lim = sum(L, l => Number(l.limit) || 0), dl = sum(L, l => lineDelta(l, range));
+  return `<button class="item ${dl > 0 ? 'coral' : 'gray'}" style="border-color:${dl > 0 ? 'var(--c200)' : 'transparent'}" data-a="go" data-tab="asset" data-av="loans">
+    <div class="grow"><b style="font-size:14px">마이너스통장 ${won(bal)} <span class="xs">/ 한도 ${won(lim)}</span></b><div class="xs">${dl > 0 ? `<b class="neg">이번 달 ▲${fmt(dl)}원 늘었어요</b>` : dl < 0 ? `<b class="pos">이번 달 ▼${fmt(-dl)}원 갚음</b>` : '이번 달 변화 없음'}</div></div><span class="xs">›</span></button>`;
+}
 
 /* ===== 분석 탭 ===== */
 SCREENS.chart = () => ({ home: anHome, flow: anFlow, cards: anCards, family: anFamily, wallet: anWallet, waste: anWaste, settle: anSettle })[UI.an]();
@@ -1446,7 +1567,7 @@ function prevRange(per, r) {
 }
 function rankBy(range, basis) {
   const tx = txIn(range, t => isHouseExp(t) && (basis === 'cat' || basis === 'merchant' ? t.kind === 'variable' : true)), m = {};
-  const add = (k, amt) => { if (!k) return; m[k] = m[k] || { k, amount: 0, count: 0 }; m[k].amount += amt; m[k].count++; };
+  const add = (k, amt) => { if (!k) return; m[k] = m[k] || { k, amount: 0, count: 0 }; m[k].amount += amt; if (amt > 0) m[k].count++; };
   for (const t of tx) {
     if (basis === 'cat') add(t.cat, t.amount);
     else if (basis === 'merchant') add(normMerchant(t.merchant) || t.name, t.amount);
@@ -1635,6 +1756,7 @@ function anSettle() {
   ${special.length ? `<tr><th>특별지출</th><td class="n" style="color:var(--sub)">따로</td><td class="n">${fmt(sum(special, t => t.amount))}</td><td class="n" style="color:var(--sub)">${special.some(t => t.fromSaving) ? '비상금에서' : ''}</td></tr>` : ''}</tbody>
   <tfoot><tr><th>남은 돈</th><td><br></td><td><br></td><td class="n ${left < 0 ? 'neg' : 'pos'}">${sgn(left)}</td></tr></tfoot></table>
   ${left > 0 && !st.done ? `<section class="card mint" style="border:0"><b>남은 돈 ${won(left)}원은 어디로?</b><div class="grid3">${S.savings.slice().sort((a, c) => (a.type === 'reserve') - (c.type === 'reserve')).slice(0, 2).map(s => `<button class="btn sm ghost" style="background:#fff" data-a="settleTo" data-to="${s.id}" data-amt="${left}">${esc(s.name)}</button>`).join('')}<button class="btn sm ghost" style="background:#fff" data-a="settleTo" data-to="carry" data-amt="${left}">다음 달로</button></div><div class="xs">저축이나 비상금으로 보내면 '이체'로 기록돼요</div></section>` : ''}
+  ${lines().length ? (() => { const dl = sum(lines(), l => lineDelta(l, range)); return `<section class="card ${dl > 0 ? 'coral' : 'mint'}" style="border:0"><div class="between"><b>마이너스통장</b><b class="n ${dl > 0 ? 'neg' : 'pos'}">${dl > 0 ? '▲' : dl < 0 ? '▼' : ''} ${won(Math.abs(dl))}</b></div><div class="xs" style="line-height:1.5">${dl > 0 ? `이번 달 수입보다 ${fmt(dl)}원 더 써서 마통으로 메웠어요. 위 '남은 돈'이 마이너스인 만큼이 마통 사용이에요. 다음 달에 갚을 계획을 세워 보세요.` : dl < 0 ? `마통을 ${fmt(-dl)}원 갚았어요. 잘하고 있어요!` : '이번 달 마통 사용 변화가 없어요.'}</div></section>`; })() : ''}
   <button class="card coral" style="border:0;text-align:left" data-a="go" data-an="waste"><div class="between"><b>불필요 지출 돌아보기</b><b class="n">${waste.length}건 · ${won(sum(waste, t => t.amount))}</b></div><div class="xs">${Object.entries(groupBy(waste, t => normMerchant(t.merchant) || t.cat)).slice(0, 3).map(([k, v]) => `${esc(k)} ${v.length}건`).join(' · ') || '없어요!'}</div></button>
   <section class="card"><b>다음 달 예산 조정 제안</b>
    ${sugg.length ? sugg.map(([c, a, n, why, tc]) => `<div class="li"><span class="grow">${esc(c)} <span class="tag ${tc}">${why}</span></span><b class="n">${fmt(a)} → ${fmt(n)}</b></div>`).join('') : '<div class="xs">3개월 연속 초과하거나 많이 남은 항목이 없어요. 지금 예산이 잘 맞아요.</div>'}
@@ -1726,7 +1848,7 @@ ACT.merchantMap = () => {
 };
 ACT.mmDel = el => { delete S.merchantMap[el.dataset.m]; save(); closeSheet(); ACT.merchantMap(); };
 ACT.methodsList = () => {
-  openSheet(`${sheetHead('카드·결제수단')}${S.methods.length ? `<div class="card" style="gap:0;padding:2px 14px">${S.methods.map(m => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="editMethod" data-id="${m.id}"><span class="grow"><b>${esc(m.name)}</b> ${m.last4 ? `<span class="xs">··${esc(m.last4)}</span>` : ''}<div class="xs">${m.type === 'card' ? `신용카드 · 매달 ${m.billDay}일 결제` : m.type === 'check' ? '체크카드' : '계좌·기타'}</div></span>›</button>`).join('')}</div>` : '<div class="empty">카드를 등록하면 문자·엑셀에서 자동으로 맞춰 주고, 카드별 청구 예정액을 보여줘요</div>'}<button class="btn" data-a="editMethod">+ 추가</button>`);
+  openSheet(`${sheetHead('카드·결제수단')}${S.methods.length ? `<div class="card" style="gap:0;padding:2px 14px">${S.methods.map(m => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="editMethod" data-id="${m.id}"><span class="grow"><b>${esc(m.name)}</b> ${m.last4 ? `<span class="xs">··${esc(m.last4)}</span>` : ''}<div class="xs">${m.type === 'card' ? `신용카드 · 매달 ${m.billDay}일 결제` : m.type === 'check' ? '체크카드' : m.type === 'line' ? '마이너스통장 (대출에서 관리)' : '계좌·기타'}</div></span>›</button>`).join('')}</div>` : '<div class="empty">카드를 등록하면 문자·엑셀에서 자동으로 맞춰 주고, 카드별 청구 예정액을 보여줘요</div>'}<button class="btn" data-a="editMethod">+ 추가</button>`);
 };
 ACT.editMethod = el => {
   closeAllSheets();
@@ -1788,6 +1910,7 @@ function buildIcs() {
     add(end, `🧾 ${t.name} 마감`, '오늘까지 납부', [[-(3 * 24 - 9), '마감 3일 전'], [9, '마감일']], `tx-${t.id}-${yy}-e`);
   }
   for (const m of S.methods.filter(m => m.type === 'card')) { const c = cardBillInfo(m); add(c.bill, `💳 ${m.name} 카드 대금`, `${md(c.start)}~${md(c.end)} 사용분`, std, `cd-${m.id}-${c.bill}`); }
+  for (const r of refundWaiting()) { const d = refundDue(r) < from ? from : refundDue(r); add(d, `↩ 환불 확인: ${r.name || r.merchant} ${fmt(r.amount)}원`, `${r.reason} · ${md(r.reqDate)} 요청`, [[9, '환불 확인']], `rf-${r.id}`); }
   const dt = s => s.replace(/-/g, '');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ourBudget//KO', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:우리집 가계부'];
   for (const e of ev) {
@@ -1860,6 +1983,149 @@ function sampleState() {
   S = S0;
   return d;
 }
+
+/* ===== 환불·취소 관리 ===== */
+// S.refunds: { id, txId, name, merchant, amount, methodId, cat, reason, reqDate, expectDays, status:'waiting'|'done', doneDate, doneAmount, how, memo }
+const REASONS = ['반품', '결제 취소', '부분 환불', '주문 취소', '기타'];
+const HOWS = ['카드 승인 취소', '계좌 환불', '포인트·적립금', '현금'];
+function refundDue(r) { return addDays(r.reqDate, Number(r.expectDays) || 7); }
+function refundWaiting() { return (S.refunds || []).filter(r => r.status === 'waiting').sort((a, b) => a.reqDate < b.reqDate ? -1 : 1); }
+function refundOfTx(id) { return (S.refunds || []).find(r => r.txId === id); }
+function refundAge(r) { return diffDays(r.reqDate, todayS()); }
+function refundLate(r) { return todayS() > refundDue(r); }
+
+/* 환불 완료 → 원래 지출을 줄이는 마이너스 기록 */
+function refundComplete(r, amount, date, how) {
+  const orig = S.tx.find(t => t.id === r.txId);
+  Object.assign(r, { status: 'done', doneDate: date, doneAmount: amount, how });
+  S.tx = S.tx.filter(t => t.refundId !== r.id);
+  S.tx.push({ id: uid(), type: 'expense', kind: orig?.kind || 'variable', cat: orig?.cat || r.cat || '기타', merchant: r.merchant, name: '환불 · ' + (r.name || r.merchant), amount: -Math.abs(amount), date, methodId: how === '카드 승인 취소' ? (r.methodId || orig?.methodId || '') : '', need: orig?.need || 'must', tags: orig?.tags || [], split: orig?.split ? Object.fromEntries(Object.entries(orig.split).map(([k, v]) => [k, -Math.abs(v) * amount / (orig.amount || amount)])) : null, source: 'home', refundId: r.id, fromSaving: orig?.fromSaving });
+}
+
+function refundSheet(r0) {
+  const isNew = !r0.id;
+  const t = isNew ? S.tx.find(x => x.id === r0.txId) : S.tx.find(x => x.id === r0.txId);
+  const r = isNew ? { txId: t?.id || '', name: t?.name || '', merchant: t?.merchant || t?.name || '', amount: t?.amount || 0, methodId: t?.methodId || '', cat: t?.cat || '', reason: '반품', reqDate: todayS(), expectDays: 7, status: 'waiting', memo: '' } : r0;
+  const D = { ...r };
+  const sh = openSheet('<div id="rfB" class="col" style="gap:14px"></div>'), B = $('#rfB', sh);
+  const draw = () => {
+    B.innerHTML = `${sheetHead(isNew ? '환불·취소 요청' : '환불 확인', t ? `${md(t.date)} · ${esc(t.name || t.merchant)} · ${fmt(t.amount)}원` : '')}
+    ${!t ? `<label class="f">어디서 산 것?<input class="in" id="rfN" value="${esc(D.name)}" placeholder="예: 쿠팡 운동화"></label>` : ''}
+    <div class="col"><div class="s" style="font-weight:700">왜?</div><div class="chips">${REASONS.map(x => `<button class="chip ${D.reason === x ? 'mon' : ''}" data-r="reason" data-v="${x}">${x}</button>`).join('')}</div></div>
+    <div class="grid2"><label class="f">돌려받을 금액<input class="in n" id="rfA" inputmode="numeric" value="${fmt(D.amount)}"></label><label class="f">요청한 날<input class="in" type="date" id="rfD" value="${D.reqDate}"></label></div>
+    <div class="col"><div class="s" style="font-weight:700">언제쯤 들어올까요?</div><div class="opt">${[[3, '3일'], [7, '1주'], [14, '2주'], [30, '한 달']].map(([v, l]) => `<button class="${Number(D.expectDays) === v ? 'on' : ''}" data-r="exp" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="xs">${md(addDays(D.reqDate, Number(D.expectDays)))}까지 안 들어오면 홈에 빨갛게 알려줘요</div></div>
+    <label class="f">결제수단<select class="in" id="rfM">${methodOptions(D.methodId)}</select></label>
+    <label class="f">메모<input class="in" id="rfMe" value="${esc(D.memo || '')}" placeholder="예: 반품 송장번호, 고객센터 통화 내용"></label>
+    ${isNew ? '<button class="btn" data-r="save">환불 대기에 넣기</button>' : `
+    <div class="card mint" style="border:0"><b>환불이 들어왔나요?</b>
+      <div class="chips">${HOWS.map(x => `<button class="chip ${D.how === x ? 'mon' : ''}" data-r="how" data-v="${x}">${x}</button>`).join('')}</div>
+      <div class="grid2"><label class="f">들어온 금액<input class="in n" id="rfDA" inputmode="numeric" value="${fmt(D.doneAmount ?? D.amount)}"></label><label class="f">들어온 날<input class="in" type="date" id="rfDD" value="${D.doneDate || todayS()}"></label></div>
+      <button class="btn m" data-r="done">${D.status === 'done' ? '환불 내용 수정' : '환불 확인 완료'}</button></div>
+    <div class="grid2"><button class="btn red" data-r="del">지우기</button><button class="btn ghost" data-r="save">${D.status === 'done' ? '메모 저장' : '대기 내용 저장'}</button></div>
+    ${D.status === 'done' ? '<button class="link" data-r="undo" style="align-self:center">다시 환불 대기로</button>' : ''}`}`;
+  };
+  const read = () => { const g = id => $('#' + id, B); if (g('rfN')) D.name = D.merchant = g('rfN').value; D.amount = num(g('rfA').value); D.reqDate = g('rfD').value; D.methodId = g('rfM').value; D.memo = g('rfMe').value; if (g('rfDA')) { D.doneAmount = num(g('rfDA').value); D.doneDate = g('rfDD').value; } };
+  draw();
+  B.addEventListener('click', e => {
+    const b = e.target.closest('[data-r]'); if (!b) return; e.preventDefault(); read();
+    const k = b.dataset.r, v = b.dataset.v;
+    if (k === 'reason') { D.reason = v; if (v === '부분 환불' && t && D.amount === t.amount) D.amount = 0; }
+    else if (k === 'exp') D.expectDays = Number(v);
+    else if (k === 'how') D.how = v;
+    else if (k === 'save') {
+      if (!D.amount) return toast('돌려받을 금액을 넣어 주세요');
+      if (isNew) { S.refunds = S.refunds || []; S.refunds.push({ ...D, id: uid() }); } else Object.assign(r, D);
+      closeAllSheets(); commit(); toast(isNew ? '환불 대기에 넣었어요. 들어오면 체크해 주세요' : '저장했어요'); return;
+    }
+    else if (k === 'done') {
+      if (!D.doneAmount) return toast('들어온 금액을 넣어 주세요');
+      Object.assign(r, D); refundComplete(r, D.doneAmount, D.doneDate, D.how || '카드 승인 취소');
+      closeAllSheets(); commit();
+      toast(D.doneAmount < D.amount ? `덜 들어왔어요 (${fmt(D.amount - D.doneAmount)}원 차이) · 메모에 적어 두세요` : '환불 확인! 지출에서 빼 뒀어요'); return;
+    }
+    else if (k === 'undo') { r.status = 'waiting'; delete r.doneDate; delete r.doneAmount; S.tx = S.tx.filter(x => x.refundId !== r.id); closeAllSheets(); commit(); return; }
+    else if (k === 'del') return confirmBox('이 환불 기록을 지울까요? (환불로 빼 둔 금액도 함께 지워져요)', () => { S.refunds = S.refunds.filter(x => x !== r); S.tx = S.tx.filter(x => x.refundId !== r.id); closeAllSheets(); commit(); }, '지우기');
+    draw();
+  });
+}
+ACT.refundNew = el => { closeAllSheets(); refundSheet({ txId: el.dataset.id || '' }); };
+ACT.refundOpen = el => refundSheet(S.refunds.find(r => r.id === el.dataset.id));
+
+/* 카드 취소 문자 → 대기 중 환불과 맞추기 */
+function matchCancel(p) {
+  const m = normMerchant(p.merchant);
+  const w = refundWaiting().find(r => Math.abs(r.amount - p.amount) < 1 && (!m || normMerchant(r.merchant) === m || (r.name || '').includes(m)));
+  if (w) return { kind: 'refund', r: w };
+  const t = S.tx.filter(x => x.type === 'expense' && x.amount === p.amount && normMerchant(x.merchant) === m && x.date <= p.date && !refundOfTx(x.id)).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  if (t) return { kind: 'tx', t };
+  return null;
+}
+function applyCancel(p, methodId) {
+  const m = matchCancel(p);
+  if (m && m.kind === 'refund') { refundComplete(m.r, p.amount, p.date, '카드 승인 취소'); return '대기 환불 확인'; }
+  const t = m?.t;
+  const r = { id: uid(), txId: t?.id || '', name: t?.name || normMerchant(p.merchant), merchant: normMerchant(p.merchant), amount: p.amount, methodId: methodId || t?.methodId || '', cat: t?.cat || p.cat, reason: '결제 취소', reqDate: p.date, expectDays: 0, status: 'waiting', memo: '카드 취소 문자로 확인' };
+  S.refunds.push(r); refundComplete(r, p.amount, p.date, '카드 승인 취소');
+  return t ? '원래 결제와 연결' : '환불로 기록';
+}
+
+/* 가계부 › 지출 › 환불 */
+function refundView() {
+  const W = refundWaiting(), done = (S.refunds || []).filter(r => r.status === 'done').sort((a, b) => a.doneDate < b.doneDate ? 1 : -1);
+  const late = W.filter(refundLate);
+  const card = r => {
+    const age = refundAge(r), lt = refundLate(r);
+    return `<button class="item ${lt ? 'coral' : ''}" style="${lt ? 'border-color:var(--c200)' : ''};align-items:flex-start" data-a="refundOpen" data-id="${r.id}">
+      <span class="dday n" style="color:${lt ? 'var(--ct)' : 'var(--lt)'};${lt ? '' : 'background:var(--l50)'}">D+${age}</span>
+      <div class="grow"><div style="font-size:14px;font-weight:700">${esc(r.name || r.merchant)} <span class="tag ${lt ? 't-c' : 't-l'}">${esc(r.reason)}</span></div>
+      <div class="xs">${md(r.reqDate)} 요청 · ${lt ? `<b class="neg">${md(refundDue(r))} 예정일 지남</b>` : `${md(refundDue(r))}쯤 예정`}${r.methodId ? ' · ' + esc(methodName(r.methodId)) : ''}</div>${r.memo ? `<div class="xs">${esc(r.memo)}</div>` : ''}</div>
+      <b class="n">${won(r.amount)}</b></button>`;
+  };
+  return `<section class="hero lav"><div class="between" style="align-items:flex-end"><div><div class="s" style="color:var(--lt);font-weight:700">돌려받을 돈 · ${W.length}건</div><div class="big">${won(sum(W, r => r.amount))}<span style="font-size:16px">원</span></div></div>${late.length ? `<span class="tag t-c" style="font-size:12px;padding:6px 10px">${late.length}건 늦어요</span>` : ''}</div>
+    <div class="xs" style="line-height:1.5">환불이 들어오기 전에는 지출에 그대로 있어요. '환불 확인'을 누르면 그때 지출에서 빠져요.</div></section>
+  <div class="between"><h2 class="h2">환불 대기</h2><button class="btn sm" data-a="refundPick">+ 환불 요청</button></div>
+  ${W.length ? W.map(card).join('') : '<div class="empty">기다리는 환불이 없어요. 반품·취소한 결제를 누르고 \'환불·취소 요청\'을 누르거나, 위 버튼으로 추가해 주세요.</div>'}
+  ${late.length ? '<div class="xs gray" style="border-radius:12px;padding:10px 12px;line-height:1.6">예정일이 지났다면: 카드사 앱 › 이용내역에서 \'승인 취소\'를 확인하고, 없으면 판매처에 취소 처리 여부를 물어보세요. 카드 승인 취소는 카드사에 따라 영업일로 3~7일, 더 걸리기도 해요.</div>' : ''}
+  <section class="col"><div class="between"><h2 class="h2">환불 완료</h2><span class="xs">최근 ${Math.min(done.length, 20)}건</span></div>
+  ${done.length ? `<div class="card" style="gap:0;padding:2px 14px">${done.slice(0, 20).map(r => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="refundOpen" data-id="${r.id}"><div class="grow"><div style="font-weight:600">${esc(r.name || r.merchant)} <span class="tag t-m">✓ ${esc(r.how || '')}</span>${r.doneAmount < r.amount ? ' <span class="tag t-c">덜 들어옴</span>' : ''}</div><div class="xs">${md(r.reqDate)} 요청 → ${md(r.doneDate)} 입금 · ${diffDays(r.reqDate, r.doneDate)}일 걸림</div></div><b class="n pos">+${won(r.doneAmount)}</b></button>`).join('')}</div>` : '<div class="empty">아직 없어요</div>'}</section>`;
+}
+ACT.refundPick = () => {
+  const recent = S.tx.filter(t => t.type === 'expense' && t.amount > 0 && isHouseExp(t) && !refundOfTx(t.id) && t.date >= addDays(todayS(), -60)).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 40);
+  openSheet(`${sheetHead('어떤 결제를 환불받나요?', '최근 60일 지출')}
+   <button class="btn ghost" data-a="refundNew">목록에 없어요 · 직접 입력</button>
+   ${recent.length ? `<div class="card" style="gap:0;padding:2px 14px">${recent.map(t => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="refundNew" data-id="${t.id}"><span class="grow"><b style="font-weight:600">${esc(t.name || t.merchant || t.cat)}</b><div class="xs">${md(t.date)} · ${esc(t.cat)}${t.methodId ? ' · ' + esc(methodName(t.methodId)) : ''}</div></span><b class="n">${won(t.amount)}</b></button>`).join('')}</div>` : ''}`);
+};
+function refundHomeCard() {
+  const W = refundWaiting(); if (!W.length) return '';
+  const late = W.filter(refundLate), oldest = W[0];
+  return `<button class="item ${late.length ? 'coral' : 'lav'}" style="border-color:${late.length ? 'var(--c200)' : 'transparent'}" data-a="go" data-tab="book" data-sub="spend" data-kind="refund">
+    <span class="ibtn" style="background:#fff">${svgI('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>', late.length ? '#C24E36' : '#6A4FC8', 20)}</span>
+    <div class="grow"><b style="font-size:14px">환불 대기 ${W.length}건</b><div class="xs">${late.length ? `<b class="neg">${late.length}건 예정일 지남</b> · ` : ''}가장 오래된 건 ${esc(oldest.name || oldest.merchant)} D+${refundAge(oldest)}</div></div><b class="n">${won(sum(W, r => r.amount))}</b></button>`;
+}
+
+/* 앱 열 때 환불 확인 알림 (하루 한 번) */
+function refundAlertList() { const t = todayS(); return refundWaiting().filter(r => t >= refundDue(r) && !(r.snooze && r.snooze > t)); }
+function refundAlertMaybe(force) {
+  const t = todayS(), L = refundAlertList();
+  if (!L.length || (!force && S.settings.refundAlertDay === t) || sheetStack.length || $('.lock')) return;
+  S.settings.refundAlertDay = t; save(true);
+  const sh = openSheet(`<div class="col" style="gap:6px;align-items:center;text-align:center;padding-top:4px">
+     <span class="ibtn" style="width:56px;height:56px;border-radius:18px;background:var(--c50)">${svgI('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>', '#C24E36', 28)}</span>
+     <h1 style="font-size:19px">환불 들어왔나요?</h1><div class="s">예정일이 된 환불 ${L.length}건 · ${fmt(sum(L, r => r.amount))}원</div></div>
+   ${L.map(r => `<div class="card" style="gap:8px"><div class="between"><b style="font-size:14px">${esc(r.name || r.merchant)} <span class="tag ${refundLate(r) ? 't-c' : 't-l'}">${esc(r.reason)}</span></b><b class="n">${won(r.amount)}</b></div>
+     <div class="xs">${md(r.reqDate)} 요청 · D+${refundAge(r)}${r.methodId ? ' · ' + esc(methodName(r.methodId)) : ''} · 카드사 앱 이용내역에서 '승인 취소'를 확인해 보세요</div>
+     <div class="grid2"><button class="btn sm ghost" data-ra="later" data-id="${r.id}">아직이에요 · 2일 뒤</button><button class="btn sm m" data-ra="got" data-id="${r.id}">들어왔어요</button></div></div>`).join('')}
+   <button class="btn ghost" data-a="close">나중에 볼게요</button>`);
+  sh.addEventListener('click', e => {
+    const b = e.target.closest('[data-ra]'); if (!b) return;
+    const r = S.refunds.find(x => x.id === b.dataset.id);
+    if (b.dataset.ra === 'later') { r.snooze = addDays(todayS(), 2); save(); b.closest('.card').remove(); toast('2일 뒤에 다시 알려줄게요'); if (!$('[data-ra]', sh)) closeSheet(); rerender(); }
+    else { closeSheet(); refundSheet(r); }
+  });
+}
+window.onUnlocked = () => setTimeout(() => refundAlertMaybe(), 250);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { autoSavings(); setTimeout(() => { if (!$('.lock')) refundAlertMaybe(); }, 400); } });
 
 /* ===== PC·휴대폰 연동 (Firebase) ===== */
 window.Sync = (() => {
@@ -1942,8 +2208,9 @@ window.Sync = (() => {
 })();
 
 /* ===== 시작 ===== */
+autoSavings();
 render();
-if (S.settings.pinHash) showLock('unlock');
+if (S.settings.pinHash) showLock('unlock'); else setTimeout(() => refundAlertMaybe(), 300);
 Sync.boot();
 </script>
 </body>
