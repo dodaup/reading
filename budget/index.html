@@ -1277,7 +1277,7 @@ ACT.addTax = () => {
 };
 
 /* ----- 이체 내역 ----- */
-const XFER_KINDS = [['save', '저축에 넣음', '#5ECBB9'], ['out', '저축에서 꺼냄', '#9FD9F0'], ['loan', '대출·마통 갚음', '#A893EC'], ['card', '카드 대금', '#F2C46D'], ['draw', '마통에서 꺼냄', '#E8735A']];
+const XFER_KINDS = [['save', '저축에 넣음', '#5ECBB9'], ['out', '저축에서 꺼냄', '#9FD9F0'], ['loan', '대출·마통 갚음', '#A893EC'], ['draw', '마통에서 꺼냄', '#E8735A'], ['card', '카드 대금', '#F2C46D']];
 function xferKindOf(t) { return t.cardBill ? 'card' : t.loanId ? 'loan' : t.toSaving ? 'save' : t.lineDir === 'draw' ? 'draw' : t.fromSaving ? 'out' : 'save'; }
 function xferFromTo(t) {
   const from = t.lineDir === 'draw' ? (S.loans.find(l => l.id === t.lineId)?.name || '마이너스통장') : t.fromSaving ? (S.savings.find(x => x.id === t.fromSaving)?.name || '저축') : '월급·생활비 통장';
