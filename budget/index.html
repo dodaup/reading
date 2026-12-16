@@ -105,12 +105,6 @@ table.t{width:100%;border-collapse:separate;border-spacing:0;border:1px solid va
 .legend span{display:flex;align-items:center;gap:5px}.legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
 @media(min-width:900px){body{padding:20px 0}#app{border-radius:26px;box-shadow:0 10px 40px rgba(0,0,0,.06);min-height:calc(100vh - 40px)}}
 
-.ro-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#fff;padding:10px 6px;border-radius:12px;cursor:grab;transition:box-shadow .15s,background .15s}
-.ro-row.drag{position:relative;z-index:5;background:var(--sel);box-shadow:0 8px 22px rgba(40,60,70,.18);cursor:grabbing;transition:none}
-.ro-grip{font-size:20px;color:#A9B4BA;padding:0 4px;line-height:1}
-.ro-dragging{overflow:hidden!important}
-.ro-hint{background:var(--bg2);border-radius:10px;padding:8px 10px;line-height:1.5}
-
 </style>
 </head>
 <body>
@@ -228,11 +222,6 @@ const keyLabel = key => { const [y, m] = key.split('-').map(Number); return `${y
 const inRange = (s, [a, b]) => s >= a && s <= b;
 
 /* ===== 거래 조회 ===== */
-// 날짜는 최근 것부터, 같은 날은 정한 순서(없으면 입력한 순서)대로
-function sortTx(list, asc) {
-  const ix = new Map(S.tx.map((t, i) => [t.id, i])), k = t => t.ord != null ? t.ord : 1e6 + (ix.get(t.id) || 0);
-  return list.sort((a, b) => a.date !== b.date ? ((a.date < b.date) !== !!asc ? 1 : -1) : k(a) - k(b));
-}
 const txIn = (range, f = () => true) => S.tx.filter(t => inRange(t.date, range) && f(t));
 const isHouseExp = t => t.type === 'expense' && (!t.source || t.source === 'home');
 function shareOf(t, memberId) {
@@ -1176,11 +1165,11 @@ function txListView(filter, all) {
   const F = UI.listFilter;
   let list = txIn(range, t => (all ? true : isHouseExp(t)) && filter(t));
   if (F) list = list.filter(t => (F.type === 'cat' ? t.cat === F.v : F.type === 'merchant' ? normMerchant(t.merchant) === F.v : F.type === 'method' ? t.methodId === F.v : F.type === 'member' ? (t.tags || []).includes(F.v) : true));
-  sortTx(list);
+  list.sort((a, b) => a.date < b.date ? 1 : -1);
   const byDay = groupBy(list, t => t.date);
   const total = sum(list.filter(t => t.type === 'expense'), t => t.amount);
   const filt = `<div class="between"><span class="s">${list.length}건 · 지출 ${won(total)}원</span><button class="link" data-a="listFilter">${F ? `걸러보기: ${esc(F.label)} ✕` : '카드·지출처·가족별 ▾'}</button></div>`;
-  return filt + (list.length ? Object.keys(byDay).map(d => `<section><div class="between xs" style="padding:6px 2px;font-weight:700"><span>${mdw(d)}</span><span class="row" style="gap:8px">${dayTxs(d).length > 1 ? `<button class="link xs" style="font-weight:700" data-a="orderDay" data-d="${d}">⇅ 순서</button>` : ''}<span>${won(sum(byDay[d].filter(t => t.type === 'expense'), t => t.amount))}</span></span></div><div class="card" style="gap:0;padding:2px 14px">${byDay[d].map(txLine).join('')}</div></section>`).join('') : '<div class="empty">기록이 없어요. 아래 ＋를 눌러 입력해 주세요.</div>');
+  return filt + (list.length ? Object.keys(byDay).map(d => `<section><div class="between xs" style="padding:6px 2px;font-weight:700"><span>${mdw(d)}</span><span>${won(sum(byDay[d].filter(t => t.type === 'expense'), t => t.amount))}</span></div><div class="card" style="gap:0;padding:2px 14px">${byDay[d].map(txLine).join('')}</div></section>`).join('') : '<div class="empty">기록이 없어요. 아래 ＋를 눌러 입력해 주세요.</div>');
 }
 ACT.listFilter = () => {
   if (UI.listFilter) { UI.listFilter = null; return rerender(); }
@@ -1192,7 +1181,7 @@ ACT.listFilter = () => {
 ACT.setFilter = el => { UI.listFilter = { type: el.dataset.type, v: el.dataset.v, label: el.dataset.l }; closeSheet(); rerender(); };
 function specialView() {
   const y = pd(periodRange(curKey())[0]).getFullYear(), yr = [`${y}-01-01`, `${y}-12-31`];
-  const list = sortTx(S.tx.filter(t => isHouseExp(t) && t.kind === 'special' && inRange(t.date, yr)));
+  const list = S.tx.filter(t => isHouseExp(t) && t.kind === 'special' && inRange(t.date, yr)).sort((a, b) => a.date < b.date ? 1 : -1);
   const byCat = groupBy(list, t => t.cat), tot = sum(list, t => t.amount);
   const colors = ['#E8735A', '#F6C1B4', '#A893EC', '#C9D3D8', '#5ECBB9', '#F2C46D'];
   const res = S.savings.find(s => s.id === 'sv_res');
@@ -1310,7 +1299,7 @@ function xferFromTo(t) {
 }
 function transferView() {
   const range = periodRange(curKey());
-  const all = sortTx(txIn(range, t => t.type === 'transfer' && !t.skip));
+  const all = txIn(range, t => t.type === 'transfer' && !t.skip).sort((a, b) => a.date < b.date ? 1 : -1);
   const F = UI.xferFilter;
   const list = F ? all.filter(t => xferKindOf(t) === F) : all;
   const tot = k => sum(all.filter(t => xferKindOf(t) === k), t => t.amount);
@@ -1376,7 +1365,7 @@ function calendarView() {
     cells += `<div style="display:flex;flex-direction:column;justify-content:center;align-items:flex-end"><b class="n" style="font-size:11px;${over ? 'color:var(--ct)' : ''}">${tot ? manS(tot) : '-'}</b>${over ? '<span style="font-size:9px;color:var(--ct);font-weight:700">변동 초과</span>' : ''}</div>`;
   }
   // 고른 날
-  const dayTx = sortTx(S.tx.filter(t => t.date === sel && (isHouseExp(t) || t.type === 'income')));
+  const dayTx = S.tx.filter(t => t.date === sel && (isHouseExp(t) || t.type === 'income')).sort((a, b) => b.amount - a.amount);
   const dayEv = ev[sel] || [];
   const dd = diffDays(t0, sel);
   const evLine = e => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" ${e.kind === 'refund' ? `data-a="refundOpen" data-id="${e.id}"` : e.kind === 'income' ? `data-a="gotIncome" data-id="${e.id}" data-due="${sel}"` : `data-a="payItem" data-kind="${e.kind}" data-id="${e.id}" data-date="${sel}" data-year="${e.year || ''}"`}>
@@ -1393,7 +1382,7 @@ function calendarView() {
   <div class="legend"><span>쓴 돈 <i style="width:10px;height:10px;background:#F1FAF8;border:1px solid var(--line)"></i><i style="width:10px;height:10px;background:#DDF4EF"></i><i style="width:10px;height:10px;background:#B9E9DF"></i><i style="width:10px;height:10px;background:#8FDCCD"></i> 많이</span><span><i style="border-radius:50%;background:#A893EC"></i>고정·대출·저축</span><span><i style="border-radius:50%;background:#E8735A"></i>세금·카드</span><span><i style="border-radius:50%;background:#5ECBB9"></i>수입</span><span>↩ 환불</span><span><i style="width:10px;height:10px;border:2px solid var(--btn)"></i>오늘</span></div>
   ${showAlert ? `<section class="row coral" style="border-radius:16px;padding:12px 14px"><b style="font-size:20px;color:var(--ct)">!</b><div class="grow"><b style="font-size:13px">${md(best.d)} ~ ${md(addDays(best.d, 4) < range[1] ? addDays(best.d, 4) : range[1])}, 큰돈이 몰려요</b><div class="xs">${esc([...new Set(best.win.map(e => e.name))].slice(0, 4).join(' · '))} 합계 <b style="color:var(--ink)">${fmt(best.s)}원</b>${nextInc ? ` · 다음 수입 ${md(nextInc)}` : ''}</div></div></section>` : ''}
   <section class="card" style="border:2px solid var(--l400);gap:2px">
-    <div class="between" style="margin-bottom:4px"><b style="font-size:16px">${mdw(sel)} <span class="xs" style="font-weight:500">· ${dd === 0 ? '오늘' : dd > 0 ? 'D-' + dd : dd + '일'}</span></b><span class="row" style="gap:10px">${dayTx.length > 1 ? `<button class="link" data-a="orderDay" data-d="${sel}">⇅ 순서</button>` : ''}<button class="link" data-a="calInput" data-d="${sel}">+ 이 날짜로 입력</button></span></div>
+    <div class="between" style="margin-bottom:4px"><b style="font-size:16px">${mdw(sel)} <span class="xs" style="font-weight:500">· ${dd === 0 ? '오늘' : dd > 0 ? 'D-' + dd : dd + '일'}</span></b><button class="link" data-a="calInput" data-d="${sel}">+ 이 날짜로 입력</button></div>
     ${dayEv.map(evLine).join('')}
     ${dayTx.map(txLine).join('')}
     ${!dayEv.length && !dayTx.length ? `<div class="xs" style="padding:8px 0">${sel <= t0 ? '이날은 기록이 없어요' : '이날 예정된 일정이 없어요'}</div>` : ''}
@@ -1867,7 +1856,7 @@ ACT.anSet = el => { UI[el.dataset.k] = el.dataset.v; UI.rankAll = false; rerende
 ACT.rankAll = () => { UI.rankAll = true; rerender(); };
 ACT.rankOpen = el => {
   const k = el.dataset.k, r = anRange(UI.anPer), b = UI.anBasis;
-  const list = txIn(r, t => isHouseExp(t) && (b === 'cat' || b === 'merchant' ? t.kind === 'variable' : true)).filter(t => b === 'cat' || b === 'group' ? t.cat === k : b === 'merchant' ? (normMerchant(t.merchant) || t.name) === k : b === 'method' ? (t.methodId ? methodName(t.methodId) : '미지정') === k : b === 'member' ? (t.tags || []).some(id => memName(id) === k) || (k === '지정 안 함' && !(t.tags || []).length) : true); sortTx(list);
+  const list = txIn(r, t => isHouseExp(t) && (b === 'cat' || b === 'merchant' ? t.kind === 'variable' : true)).filter(t => b === 'cat' || b === 'group' ? t.cat === k : b === 'merchant' ? (normMerchant(t.merchant) || t.name) === k : b === 'method' ? (t.methodId ? methodName(t.methodId) : '미지정') === k : b === 'member' ? (t.tags || []).some(id => memName(id) === k) || (k === '지정 안 함' && !(t.tags || []).length) : true).sort((a, c) => a.date < c.date ? 1 : -1);
   openSheet(`${sheetHead(esc(k), `${list.length}건 · ${fmt(sum(list, t => t.amount))}원`)}<div class="card" style="gap:0;padding:2px 14px">${list.map(t => txLine(t).replace('data-a="editTx"', 'data-a="editTxClose"')).join('')}</div>`);
 };
 ACT.editTxClose = el => { closeAllSheets(); editTx(el.dataset.id); };
@@ -1947,8 +1936,8 @@ function anWallet() {
   <div class="chips">${kids().map(m => `<button class="chip ${m.id === k ? 'lon' : ''}" data-a="walletKid" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div>
   <div class="xs gray" style="border-radius:12px;padding:10px 12px;line-height:1.5">아이가 받은 용돈은 <b style="color:var(--ink)">우리집 수입이 아니에요.</b> 아이 지갑에만 쌓이고, 아이 돈으로 쓴 것도 우리집 지출과 따로 계산해요.</div>
   <div class="grid2">
-   <button class="card mint" style="border:0;gap:4px;text-align:left" data-a="walletHist" data-k="${k}" data-wal="allowance"><div class="s pos" style="font-weight:700">정기 용돈 지갑 ›</div><div class="xs">부모님께 받는 돈</div><b class="n" style="font-size:22px;margin-top:6px">${won(sum(al, w => w.amount))}원</b><div class="xs">이번 달 받음 <b class="pos">${won(sum(alM.filter(w => w.amount > 0), w => w.amount))}</b><br>이번 달 씀 <b class="neg">${won(-sum(alM.filter(w => w.amount < 0), w => w.amount))}</b></div><div class="xs" style="color:var(--mt);font-weight:700;margin-top:4px">전체 내역 보기</div></button>
-   <button class="card lav" style="border:0;gap:4px;text-align:left" data-a="walletHist" data-k="${k}" data-wal="saving"><div class="s" style="font-weight:700;color:var(--lt)">아이 저축 ›</div><div class="xs">친척에게 받아 모은 돈</div><b class="n" style="font-size:22px;margin-top:6px">${won(sum(sv, w => w.amount))}원</b><div class="xs">올해 받음 <b class="pos">${won(sum(sv.filter(w => w.amount > 0 && w.date.startsWith(String(y))), w => w.amount))}</b><br>올해 큰 지출 <b class="neg">${won(-sum(sv.filter(w => w.amount < 0 && w.date.startsWith(String(y))), w => w.amount))}</b></div><div class="xs" style="color:var(--lt);font-weight:700;margin-top:4px">전체 내역 보기</div></button>
+   <button class="card mint" style="border:0;gap:4px;text-align:left" data-a="walletHist" data-k="${k}" data-w="allowance"><div class="s pos" style="font-weight:700">정기 용돈 지갑 ›</div><div class="xs">부모님께 받는 돈</div><b class="n" style="font-size:22px;margin-top:6px">${won(sum(al, w => w.amount))}원</b><div class="xs">이번 달 받음 <b class="pos">${won(sum(alM.filter(w => w.amount > 0), w => w.amount))}</b><br>이번 달 씀 <b class="neg">${won(-sum(alM.filter(w => w.amount < 0), w => w.amount))}</b></div><div class="xs" style="color:var(--mt);font-weight:700;margin-top:4px">전체 내역 보기</div></button>
+   <button class="card lav" style="border:0;gap:4px;text-align:left" data-a="walletHist" data-k="${k}" data-w="saving"><div class="s" style="font-weight:700;color:var(--lt)">아이 저축 ›</div><div class="xs">친척에게 받아 모은 돈</div><b class="n" style="font-size:22px;margin-top:6px">${won(sum(sv, w => w.amount))}원</b><div class="xs">올해 받음 <b class="pos">${won(sum(sv.filter(w => w.amount > 0 && w.date.startsWith(String(y))), w => w.amount))}</b><br>올해 큰 지출 <b class="neg">${won(-sum(sv.filter(w => w.amount < 0 && w.date.startsWith(String(y))), w => w.amount))}</b></div><div class="xs" style="color:var(--lt);font-weight:700;margin-top:4px">전체 내역 보기</div></button>
   </div>
   <div class="grid2"><button class="btn m" data-a="walletAdd" data-dir="in">+ 용돈 받음</button><button class="btn" data-a="walletAdd" data-dir="out">− 아이 돈 씀</button></div>
   <section class="col"><div class="between"><b class="pos">정기 용돈 · ${keyLabel(curKey())} 내역</b><div class="row" style="gap:4px"><button class="ibtn" style="background:var(--bg2);width:34px;height:34px" data-a="month" data-d="-1" aria-label="이전 달">‹</button><button class="ibtn" style="background:var(--bg2);width:34px;height:34px" data-a="month" data-d="1" aria-label="다음 달">›</button></div></div><div class="card" style="gap:0;padding:2px 14px">${alM.length ? alM.slice().sort((a, b) => a.date < b.date ? 1 : -1).map(line).join('') : '<div class="xs" style="padding:12px 0">이 달은 기록이 없어요 · 위 카드를 누르면 전체 내역을 볼 수 있어요</div>'}</div></section>
@@ -1962,7 +1951,7 @@ ACT.walletEdit = el => {
   if (w.txId && S.tx.find(t => t.id === w.txId)) { closeAllSheets(); toast('우리집 지출에서 준 용돈이라 그 지출을 고치면 지갑도 함께 바뀌어요'); return editTx(w.txId); }
   closeAllSheets(); walletSheet(w);
 };
-ACT.walletHist = el => walletHistSheet(el.dataset.k, el.dataset.wal);
+ACT.walletHist = el => walletHistSheet(el.dataset.k, el.dataset.w);
 function walletHistSheet(kidId, wal) {
   const list = S.wallet.filter(w => w.kidId === kidId && w.wallet === wal).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   let bal = 0; const withBal = list.map(w => ({ w, bal: (bal += w.amount) }));
@@ -2449,66 +2438,17 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { au
 /* ===== 순서 바꾸기 ===== */
 // rowsFn(): [{key, label, sub, head}]  move(key, dir): 배열에서 자리 바꾸기
 function reorderSheet(title, sub, rowsFn, move, extra = '') {
-  const sh = openSheet(`${sheetHead(title, sub || '꾹 눌러서 위아래로 끌어 옮겨요')}${extra}<div class="xs ro-hint">줄을 꾹 누르고 있으면 들려요. 그대로 위아래로 끌어 원하는 자리에 놓으세요.</div><div id="roL" class="card" style="gap:0;padding:2px 8px"></div><button class="btn" data-a="close">완료</button>`);
-  const L = $('#roL', sh);
-  const keys = () => rowsFn().filter(r => !r.head).map(r => r.key).join('|');
+  const sh = openSheet(`${sheetHead(title, sub)}${extra}<div id="roL" class="card" style="gap:0;padding:2px 12px"></div><button class="btn" data-a="close">완료</button>`);
   const draw = () => {
     const rows = rowsFn();
-    L.innerHTML = rows.map(r => r.head ? `<div class="xs ro-head" style="padding:12px 4px 4px;font-weight:700;color:var(--lt)">${esc(r.head)}</div>` : `<div class="li ro-row" data-key="${esc(r.key)}"><span class="grow"><b style="font-weight:600">${esc(r.label)}</b>${r.sub ? `<div class="xs">${esc(r.sub)}</div>` : ''}</span>${r.right ? `<b class="n s">${esc(r.right)}</b>` : ''}<span class="ro-grip" aria-hidden="true">≡</span></div>`).join('') || '<div class="empty" style="margin:8px 0">항목이 없어요</div>';
+    $('#roL', sh).innerHTML = rows.map((r, i) => r.head ? `<div class="xs" style="padding:12px 2px 4px;font-weight:700;color:var(--lt)">${esc(r.head)}</div>` : `<div class="li" style="padding:6px 0"><span class="grow"><b style="font-weight:600">${esc(r.label)}</b>${r.sub ? `<div class="xs">${esc(r.sub)}</div>` : ''}</span>
+      <button class="ibtn" style="background:var(--bg2);width:40px;height:40px;${r.first ? 'opacity:.3' : ''}" data-mv="${esc(r.key)}" data-d="-1" aria-label="위로" ${r.first ? 'disabled' : ''}>▲</button>
+      <button class="ibtn" style="background:var(--bg2);width:40px;height:40px;${r.last ? 'opacity:.3' : ''}" data-mv="${esc(r.key)}" data-d="1" aria-label="아래로" ${r.last ? 'disabled' : ''}>▼</button></div>`).join('') || '<div class="empty" style="margin:8px 0">항목이 없어요</div>';
   };
   draw();
-  const rowEl = k => [...L.querySelectorAll('.ro-row')].find(r => r.dataset.key === k);
-  let st = null;
-  const begin = (target, y) => {
-    const r = target.closest && target.closest('.ro-row'); if (!r) return;
-    st = { key: r.dataset.key, y0: y, y, active: false };
-    st.timer = setTimeout(() => { if (!st) return; st.active = true; sh.classList.add('ro-dragging'); rowEl(st.key)?.classList.add('drag'); try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} }, 350);
-  };
-  const moveTo = y => {
-    if (!st) return false;
-    st.y = y;
-    if (!st.active) { if (Math.abs(y - st.y0) > 8) { clearTimeout(st.timer); st = null; } return false; }
-    for (let guard = 0; guard < 30; guard++) {
-      const r = rowEl(st.key); if (!r) break;
-      const dy = y - st.y0, prev = r.previousElementSibling, next = r.nextElementSibling;
-      let dir = 0, nb = null;
-      if (dy < 0 && prev && prev.classList.contains('ro-row') && -dy > prev.offsetHeight / 2) { dir = -1; nb = prev; }
-      else if (dy > 0 && next && next.classList.contains('ro-row') && dy > next.offsetHeight / 2) { dir = 1; nb = next; }
-      if (!dir) break;
-      const before = keys(), h = nb.offsetHeight;
-      move(st.key, dir);
-      if (keys() === before) break;
-      save(); if (dir < 0) L.insertBefore(r, nb); else L.insertBefore(nb, r); st.y0 += dir * h;
-    }
-    const r = rowEl(st.key);
-    if (r) {
-      let t = y - st.y0; const isRow = el => el && el.classList.contains('ro-row');
-      if (t < 0 && !isRow(r.previousElementSibling)) t = Math.max(t, -10);
-      if (t > 0 && !isRow(r.nextElementSibling)) t = Math.min(t, 10);
-      r.classList.add('drag'); r.style.transform = `translateY(${t}px)`;
-    }
-    // 가장자리에서 자동 스크롤
-    const box = sh.getBoundingClientRect();
-    if (y < box.top + 60) sh.scrollTop -= 8; else if (y > box.bottom - 60) sh.scrollTop += 8;
-    return true;
-  };
-  const finish = () => {
-    if (!st) return; clearTimeout(st.timer);
-    const was = st.active; st = null; sh.classList.remove('ro-dragging');
-    if (was) { draw(); sh.dataset.justDragged = '1'; setTimeout(() => delete sh.dataset.justDragged, 50); }
-  };
-  L.addEventListener('touchstart', e => begin(e.target, e.touches[0].clientY), { passive: true });
-  // 옮기는 중에 줄이 다시 그려져도 손가락 움직임을 놓치지 않게 화면 전체에서 받기
-  const tm = e => { if (st && moveTo(e.touches[0].clientY)) e.preventDefault(); };
-  window.addEventListener('touchmove', tm, { passive: false });
-  window.addEventListener('touchend', finish); window.addEventListener('touchcancel', finish);
-  L.addEventListener('mousedown', e => { if (e.button === 0) begin(e.target, e.clientY); });
-  const mm = e => { if (st) { if (moveTo(e.clientY)) e.preventDefault(); } }, mu = () => finish();
-  window.addEventListener('mousemove', mm); window.addEventListener('mouseup', mu);
-  L.addEventListener('contextmenu', e => e.preventDefault());
-  const cleanup = () => { window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); window.removeEventListener('touchmove', tm); window.removeEventListener('touchend', finish); window.removeEventListener('touchcancel', finish); };
-  sh.parentElement.addEventListener('click', e => { if (e.target === sh.parentElement) { cleanup(); rerender(); } });
-  $$('[data-a="close"]', sh).forEach(b => b.addEventListener('click', () => { cleanup(); setTimeout(rerender, 0); }));
+  sh.addEventListener('click', e => { const b = e.target.closest('[data-mv]'); if (!b || b.disabled) return; move(b.dataset.mv, Number(b.dataset.d)); save(); draw(); });
+  sh.parentElement.addEventListener('click', e => { if (e.target === sh.parentElement) rerender(); });
+  $$('[data-a="close"]', sh).forEach(b => b.addEventListener('click', () => setTimeout(rerender, 0)));
   return sh;
 }
 // 배열 안에서 조건이 같은 이웃과 자리 바꾸기
@@ -2529,7 +2469,7 @@ function openOrderFixed(mode) {
     if (mode === 'groups') swapIn(S.fixedGroups, S.fixedGroups.indexOf(key), d);
     else { const i = S.fixed.findIndex(f => f.id === key), g = S.fixed[i].group; swapIn(S.fixed, i, d, f => f.group === g); }
   };
-  const sh = reorderSheet('고정지출 순서', '', rowsFn, move, `<div class="seg"><button class="${mode === 'items' ? 'on' : ''}" data-om="items">묶음 안 항목</button><button class="${mode === 'groups' ? 'on' : ''}" data-om="groups">묶음 순서</button></div>`);
+  const sh = reorderSheet('고정지출 순서', '▲▼로 옮겨요', rowsFn, move, `<div class="seg"><button class="${mode === 'items' ? 'on' : ''}" data-om="items">묶음 안 항목</button><button class="${mode === 'groups' ? 'on' : ''}" data-om="groups">묶음 순서</button></div>`);
   $$('[data-om]', sh).forEach(b => b.onclick = () => { if (b.dataset.om === mode) return; closeSheet(); openOrderFixed(b.dataset.om); });
 }
 ACT.orderIncome = () => reorderSheet('정기수입 순서', '', () => firstLast(S.incomes.map(i => ({ key: i.id, label: i.name, sub: `매달 ${i.day}일 · ${fmt(i.amount)}원` }))), (k, d) => swapIn(S.incomes, S.incomes.findIndex(i => i.id === k), d));
@@ -2540,19 +2480,6 @@ ACT.orderLoans = () => {
   $('#lsT', sh).onclick = e => { S.settings.loanSort = S.settings.loanSort === 'custom' ? 'rate' : 'custom'; e.currentTarget.classList.toggle('on', S.settings.loanSort !== 'custom'); save(); };
 };
 ACT.orderMembers = () => reorderSheet('가족 순서', '태그·통계에 이 순서로 보여요', () => firstLast(S.members.map(m => ({ key: m.id, label: m.name, sub: m.role === 'kid' ? '아이' : m.role === 'mom' ? '엄마' : '아빠' }))), (k, d) => swapIn(S.members, S.members.findIndex(m => m.id === k), d));
-
-/* 같은 날짜 안 내역 순서 */
-function dayTxs(date) { return sortTx(S.tx.filter(t => t.date === date && !t.skip)); }
-function moveDayTx(date, key, d) {
-  const list = dayTxs(date), i = list.findIndex(t => t.id === key), j = i + d;
-  if (i < 0 || j < 0 || j >= list.length) return;
-  [list[i], list[j]] = [list[j], list[i]];
-  list.forEach((t, n) => { t.ord = n; });
-}
-ACT.orderDay = el => {
-  const date = el.dataset.d;
-  reorderSheet(`${mdw(date)} 내역 순서`, '', () => dayTxs(date).map(t => ({ key: t.id, label: t.name || t.merchant || t.cat, sub: t.type === 'income' ? '수입' : t.type === 'transfer' ? '이체' : t.cat, right: (t.type === 'income' ? '+' : '') + fmt(Math.abs(t.amount)) })), (k, d) => moveDayTx(date, k, d));
-};
 
 /* ===== PC·휴대폰 연동 (Firebase) ===== */
 window.Sync = (() => {
