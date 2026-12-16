@@ -333,6 +333,12 @@ function cardBillInfo(m, refDate = todayS()) {
   return { bill, start, end, amount };
 }
 
+// 이 날짜에 낸 대금이 어느 결제일 몫인지 (가장 가까운 결제일)
+function nearestBill(m, date) {
+  const d = pd(date), bd = Number(m.billDay) || 14;
+  const cands = [-1, 0, 1].map(k => mkDate(d.getFullYear(), d.getMonth() + 1 + k, bd));
+  return cands.sort((a, b) => Math.abs(diffDays(date, a)) - Math.abs(diffDays(date, b)))[0];
+}
 /* ===== 세금 ===== */
 function taxDates(t, year) {
   const start = mkDate(year, t.sm, t.sd);
@@ -916,7 +922,7 @@ function saveInput(F, body) {
     if (fk === 'ln') Object.assign(t, { lineId: fid, lineDir: 'draw' });
     if (tk === 'sv') t.toSaving = tid;
     if (tk === 'loan') Object.assign(t, { loanId: tid, loanPart: 'principal', extra: true });
-    if (tk === 'card') Object.assign(t, { cardBill: tid, due: cardBillInfo(method(tid)).bill });
+    if (tk === 'card') Object.assign(t, { cardBill: tid, due: nearestBill(method(tid), F.date) });
   }
   S.tx.push(t);
   closeAllSheets(); commit(); toast('저장했어요');
@@ -1594,20 +1600,29 @@ function payLoanSheet(l, due) {
     closeSheet(); commit(); toast('기록했어요');
   };
 }
-function payCardSheet(m) {
-  const c = cardBillInfo(m), L = lines();
-  const el = openSheet(`${sheetHead(esc(m.name) + ' 카드 대금', `${mdw(c.bill)} 결제 · ${md(c.start)}~${md(c.end)} 사용분`)}
-   <label class="f">청구 금액 (전체)<input class="in n" id="pcA" inputmode="numeric" value="${fmt(c.amount)}"></label>
+function payCardSheet(m, past) {
+  // past: 앱을 쓰기 전 사용분처럼 기록이 없는 지난 대금을 직접 적기
+  const t0 = todayS(), lastBill = (() => { const b = nearestBill(m, t0); return b <= t0 ? b : nearestBill(m, addDays(b, -28)); })();
+  let c = past ? cardBillInfo(m, lastBill) : cardBillInfo(m), L = lines();
+  const el = openSheet(`${sheetHead(esc(m.name) + ' 카드 대금', past ? '지난 대금 직접 기록' : `${mdw(c.bill)} 결제 · ${md(c.start)}~${md(c.end)} 사용분`)}
+   ${past ? `<div class="xs gray" style="border-radius:12px;padding:10px 12px;line-height:1.55">앱을 쓰기 전에 쓴 카드값처럼 사용 기록이 없어도, <b style="color:var(--ink)">통장에서 빠진 금액</b>만 적으면 통장 기준 현금흐름에 들어가요. 지출로는 잡히지 않아요.</div>
+   <label class="f">통장에서 빠진 날<input class="in" type="date" id="pcD" value="${lastBill}"></label><div class="xs" id="pcInfo"></div>` : ''}
+   <label class="f">${past ? '빠져나간 금액' : '청구 금액 (전체)'}<input class="in n" id="pcA" inputmode="numeric" value="${c.amount ? fmt(c.amount) : ''}" placeholder="카드 명세서 금액"></label>
    ${L.length ? `<div class="card gray" style="border:0"><div class="s" style="font-weight:700">그중 마이너스통장에서 빠진 돈 <span style="font-weight:500">(모자라서 일부만 마통을 썼다면)</span></div>
      <div class="grid2"><select class="in" id="pcF">${L.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select><input class="in n" id="pcL" inputmode="numeric" placeholder="0" value="${m.payFrom ? fmt(c.amount) : ''}"></div>
      <div class="xs" id="pcSplit"></div></div>` : ''}
    <div class="xs" style="line-height:1.5">카드로 쓴 돈은 쓴 날 지출로 이미 잡혀 있어요. 대금이 빠지는 건 '이체'로 기록돼서 두 번 계산되지 않아요.</div>
    <button class="btn m" id="pcOk">대금 납부 완료</button>`);
   const split = () => { if (!$('#pcL', el)) return; const tot = num($('#pcA', el).value), ln = Math.min(tot, num($('#pcL', el).value)); $('#pcSplit', el).innerHTML = ln ? `월급·생활비 통장 <b>${fmt(tot - ln)}원</b> + 마통 <b class="neg">${fmt(ln)}원</b> · 마통 사용액이 ${fmt(ln)}원 늘어요` : '모두 월급·생활비 통장에서 빠졌으면 비워 두세요'; };
+  const info = () => { if (!past) return; const d = $('#pcD', el).value || t0; c = cardBillInfo(m, nearestBill(m, d)); const dup = S.tx.find(t => t.cardBill === m.id && t.due === c.bill);
+    $('#pcInfo', el).innerHTML = `${mdw(c.bill)} 결제분 · 보통 ${md(c.start)}~${md(c.end)} 사용분${c.amount ? ` · 앱에 기록된 사용액 ${fmt(c.amount)}원` : ' · 앱에 사용 기록 없음'}${dup ? `<br><b class="neg">이 결제분은 이미 ${fmt(sum(S.tx.filter(t => t.cardBill === m.id && t.due === c.bill), t => t.amount))}원 기록돼 있어요</b>` : ''}`; };
+  if (past) { $('#pcD', el).addEventListener('change', info); info(); }
   el.addEventListener('input', split); split();
   $('#pcOk', el).onclick = () => {
     const tot = num($('#pcA', el).value), ln = $('#pcL', el) ? Math.min(tot, num($('#pcL', el).value)) : 0, lineId = $('#pcF', el) ? $('#pcF', el).value : '';
-    const base = { type: 'transfer', date: todayS(), due: c.bill, cardBill: m.id };
+    if (!tot) return toast('금액을 적어 주세요');
+    const date = past ? ($('#pcD', el).value || t0) : t0;
+    const base = { type: 'transfer', date, due: past ? nearestBill(m, date) : c.bill, cardBill: m.id, ...(past ? { manual: true } : {}) };
     if (tot - ln > 0) S.tx.push({ ...base, id: uid(), name: `월급·생활비 통장 → ${m.name} 카드 대금`, amount: tot - ln });
     if (ln > 0) S.tx.push({ ...base, id: uid(), name: `${S.loans.find(l => l.id === lineId)?.name || '마이너스통장'} → ${m.name} 카드 대금`, amount: ln, lineId, lineDir: 'draw' });
     if (ln >= tot && ln) m.payFrom = lineId; else delete m.payFrom;
@@ -1900,24 +1915,31 @@ ACT.editTxClose = el => { closeAllSheets(); editTx(el.dataset.id); };
 /* ----- 흐름 ----- */
 ACT.flowCash = () => { UI.flowBasis = 'cash'; UI.tab = 'chart'; UI.an = 'flow'; render(); };
 ACT.flowBasis = el => { UI.flowBasis = el.dataset.v; rerender(); };
+function flowYear() { return UI.flowYear || Number(curKey().slice(0, 4)); }
+function flowKeys() { const y = flowYear(); return Array.from({ length: 12 }, (_, i) => `${y}-${pad2(i + 1)}`); }
+ACT.flowYear = el => { UI.flowYear = flowYear() + Number(el.dataset.d); rerender(); };
+function flowYearNav(title) {
+  return `<div class="between"><h2 class="h2">${title}</h2><div class="row" style="gap:4px"><button class="ibtn" style="background:var(--bg2);width:34px;height:34px" data-a="flowYear" data-d="-1" aria-label="전년도">‹</button><b class="n" style="min-width:58px;text-align:center">${flowYear()}년</b><button class="ibtn" style="background:var(--bg2);width:34px;height:34px" data-a="flowYear" data-d="1" aria-label="다음 해">›</button></div></div>`;
+}
+const monLbl = k => `${Number(k.slice(5))}월`;
 function flowToggle() {
   return `<div class="seg">${[['spend', '쓴 돈 기준'], ['cash', '통장 기준']].map(([k, l]) => `<button class="${(UI.flowBasis || 'spend') === k ? 'on' : ''}" data-a="flowBasis" data-v="${k}">${l}</button>`).join('')}</div>
   <div class="xs gray" style="border-radius:12px;padding:10px 12px;line-height:1.55">${UI.flowBasis === 'cash' ? '<b style="color:var(--ink)">통장 기준</b> · 월급·생활비 통장에서 실제로 나간 돈이에요. 카드로 쓴 돈은 쓴 달이 아니라 <b style="color:var(--ink)">카드 대금이 빠져나간 달</b>에 들어가요. 돈이 모자라지 않은지 볼 때 써요.' : '<b style="color:var(--ink)">쓴 돈 기준</b> · 카드든 현금이든 <b style="color:var(--ink)">쓴 날짜의 달</b>에 넣어요. 예산 관리·절약을 볼 때 써요. 카드 대금은 이체라서 여기엔 안 들어가요.'}</div>`;
 }
 function anFlowCash() {
-  const keys = []; for (let i = 5; i >= 0; i--) keys.push(shiftKey(curKey(), -i));
+  const keys = flowKeys();
   const data = keys.map(k => ({ k, C: cashSummary(k) }));
   const mx = Math.max(1, ...data.map(d => Math.max(d.C.inflow, d.C.outflow)));
   const H = 150, C = cashSummary(curKey());
   const segs = [['카드 대금', C.cardPaid, '#E8735A'], ['통장·현금 지출', C.acctExp, '#A893EC'], ['대출 원금', C.principal, '#D9CFF7'], ['저축', C.saved, '#9FD9F0']];
   const kindName = { fixed: '고정지출', loan: '대출', saving: '저축', card: '카드 대금', tax: '세금' };
-  return `<section class="card"><h2 class="h2">최근 6개월 · 통장 기준</h2>
-   <div class="vbars" style="height:${H + 22}px">${data.map(({ k, C }) => `<div><div style="display:flex;gap:3px;align-items:flex-end;height:${H}px;width:100%;justify-content:center">
-     <div style="width:40%;height:${C.inflow / mx * H}px;background:var(--m100);border-radius:5px 5px 0 0"></div>
-     <div style="width:40%;display:flex;flex-direction:column-reverse;height:${C.outflow / mx * H}px;border-radius:5px 5px 0 0;overflow:hidden"><i style="flex:${C.acctExp};background:#A893EC"></i><i style="flex:${C.cardPaid};background:#E8735A"></i><i style="flex:${C.principal};background:#D9CFF7"></i><i style="flex:${C.saved};background:#9FD9F0"></i></div>
-   </div><span class="xs">${Number(k.slice(5))}월</span></div>`).join('')}</div>
+  return `<section class="card">${flowYearNav('통장 기준')}
+   <div class="vbars" style="height:${H + 22}px;gap:3px">${data.map(({ k, C }) => `<div><div style="display:flex;gap:1px;align-items:flex-end;height:${H}px;width:100%;justify-content:center">
+     <div style="width:46%;height:${C.inflow / mx * H}px;background:var(--m100);border-radius:5px 5px 0 0"></div>
+     <div style="width:46%;display:flex;flex-direction:column-reverse;height:${C.outflow / mx * H}px;border-radius:5px 5px 0 0;overflow:hidden"><i style="flex:${C.acctExp};background:#A893EC"></i><i style="flex:${C.cardPaid};background:#E8735A"></i><i style="flex:${C.principal};background:#D9CFF7"></i><i style="flex:${C.saved};background:#9FD9F0"></i></div>
+   </div><span style="font-size:10px;color:var(--sub)">${Number(k.slice(5))}</span></div>`).join('')}</div>
    <div class="legend"><span><i style="background:var(--m100)"></i>들어온 돈</span><span><i style="background:#A893EC"></i>통장·현금 지출</span><span><i style="background:#E8735A"></i>카드 대금</span><span><i style="background:#D9CFF7"></i>대출 원금</span><span><i style="background:#9FD9F0"></i>저축</span></div></section>
-  <table class="t"><thead><tr><th>월</th><th>들어옴</th><th>나감</th><th>남음</th><th>카드로 씀</th></tr></thead><tbody>${data.map(({ k, C }) => `<tr><th>${Number(k.slice(5))}월</th><td class="n">${fmt(C.inflow)}</td><td class="n">${fmt(C.outflow)}</td><td class="n ${C.net < 0 ? 'neg' : 'pos'}">${fmt(C.net)}</td><td class="n" style="color:var(--mt)">${fmt(C.cardUsed)}</td></tr>`).join('')}</tbody></table>
+  <table class="t"><thead><tr><th>월</th><th>들어옴</th><th>나감</th><th>남음</th><th>카드로 씀</th></tr></thead><tbody>${data.map(({ k, C }) => `<tr style="${k === curKey() ? 'background:var(--m50);' : ''}${!C.inflow && !C.outflow && !C.cardUsed ? 'opacity:.35' : ''}"><th>${Number(k.slice(5))}월</th><td class="n">${fmt(C.inflow)}</td><td class="n">${fmt(C.outflow)}</td><td class="n ${C.net < 0 ? 'neg' : 'pos'}">${fmt(C.net)}</td><td class="n" style="color:var(--mt)">${fmt(C.cardUsed)}</td></tr>`).join('')}${(() => { const I = sum(data, d => d.C.inflow), O = sum(data, d => d.C.outflow), U = sum(data, d => d.C.cardUsed); return `<tr style="border-top:2px solid var(--line2)"><th>합계</th><td class="n"><b>${fmt(I)}</b></td><td class="n"><b>${fmt(O)}</b></td><td class="n ${I - O < 0 ? 'neg' : 'pos'}"><b>${fmt(I - O)}</b></td><td class="n" style="color:var(--mt)"><b>${fmt(U)}</b></td></tr>`; })()}</tbody></table>
   <div class="xs">'카드로 씀'은 그달에 카드로 쓴 돈이에요. 이 돈이 다음 달 '나감'의 카드 대금이 돼요.</div>
   <section class="card"><h2 class="h2">${keyLabel(curKey()).slice(5)} 통장에서 나간 돈</h2>
    <div style="display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--bg2)">${segs.map(s => `<div style="width:${s[1] / Math.max(1, C.outflow) * 100}%;background:${s[2]}"></div>`).join('')}</div>
@@ -1925,6 +1947,7 @@ function anFlowCash() {
    <div class="between s" style="border-top:1px solid var(--line);padding-top:8px"><b>나감 합계</b><b class="n">${won(C.outflow)}</b></div>
    <div class="between s"><span>들어옴 (수입${C.fromSav ? '·저축에서 꺼냄' : ''}${C.lineIn ? '·마통에서 꺼냄' : ''})</span><b class="n pos">${won(C.inflow)}</b></div>
    <div class="between s"><b>지금 남음</b><b class="n ${C.net < 0 ? 'neg' : 'pos'}">${won(C.net)}</b></div></section>
+  ${S.methods.some(m => m.type === 'card') ? `<section class="card coral" style="border:0;gap:8px"><b style="font-size:14px;color:var(--ct)">이번 달 빠져나간 카드 대금, 기록했나요?</b><div class="xs" style="line-height:1.5">앱을 쓰기 전에 쓴 카드값이라 사용 기록이 없어도, 통장에서 빠진 금액만 적으면 여기 '카드 대금'에 들어가요.</div><div class="chips">${S.methods.filter(m => m.type === 'card').map(m => { const paid = sum(txIn(C.range, t => t.cardBill === m.id && !t.lineId), t => t.amount); return `<button class="chip" style="background:#fff" data-a="payCardPast" data-id="${m.id}">${esc(m.name)}${paid ? ` ✓ ${fmt(paid)}` : ' + 기록'}</button>`; }).join('')}</div></section>` : ''}
   ${C.pending.length ? `<section class="card"><div class="between"><h2 class="h2">이번 달 더 나갈 예정</h2><b class="n">${won(C.pendingAmt)}</b></div>
    ${C.pending.map(e => `<div class="between s"><span>${md(e.date)} ${esc(e.name)} <span class="xs">${kindName[e.kind] || ''}</span></span><b class="n">${e.amount ? won(e.amount) : '금액 미정'}</b></div>`).join('')}
    <div class="between" style="background:var(--l50);border-radius:12px;padding:10px 12px"><b style="font-size:14px">이번 달 끝 예상 남음</b><b class="n ${C.net - C.pendingAmt < 0 ? 'neg' : 'pos'}" style="font-size:17px">${won(C.net - C.pendingAmt)}원</b></div>
@@ -1933,20 +1956,20 @@ function anFlowCash() {
 }
 function anFlow() {
   if (UI.flowBasis === 'cash') return `${anBack('돈의 흐름')}${flowToggle()}${anFlowCash()}`;
-  const keys = []; for (let i = 5; i >= 0; i--) keys.push(shiftKey(curKey(), -i));
+  const keys = flowKeys();
   const data = keys.map(k => { const M = monthSummary(k); return { k, inc: M.income, fixed: M.fixedSpent, vari: M.varSpent, spec: M.special, save: M.saved + M.principal }; });
   const mx = Math.max(1, ...data.map(d => Math.max(d.inc, d.fixed + d.vari + d.spec + d.save)));
   const H = 150;
   const cats = catSpent(periodRange(curKey())), tot = sum(Object.values(cats)) || 1;
   const cols = ['#5ECBB9', '#A893EC', '#F2C46D', '#E8735A', '#9FD9F0', '#C9D3D8', '#F6C1B4', '#CDEFE8', '#E2DAF8', '#FFF1D6'];
   return `${anBack('돈의 흐름')}${flowToggle()}
-  <section class="card"><h2 class="h2">최근 6개월 · 쓴 돈 기준</h2>
-   <div class="vbars" style="height:${H + 22}px">${data.map(d => `<div><div style="display:flex;gap:3px;align-items:flex-end;height:${H}px;width:100%;justify-content:center">
-     <div title="수입" style="width:40%;height:${d.inc / mx * H}px;background:var(--m100);border-radius:5px 5px 0 0"></div>
-     <div style="width:40%;display:flex;flex-direction:column-reverse;height:${(d.fixed + d.vari + d.spec + d.save) / mx * H}px;border-radius:5px 5px 0 0;overflow:hidden"><i style="flex:${d.fixed};background:#A893EC"></i><i style="flex:${d.save};background:#9FD9F0"></i><i style="flex:${d.vari};background:#5ECBB9"></i><i style="flex:${d.spec};background:#F6C1B4"></i></div>
-   </div><span class="xs">${Number(d.k.slice(5))}월</span></div>`).join('')}</div>
+  <section class="card">${flowYearNav('쓴 돈 기준')}
+   <div class="vbars" style="height:${H + 22}px;gap:3px">${data.map(d => `<div><div style="display:flex;gap:1px;align-items:flex-end;height:${H}px;width:100%;justify-content:center">
+     <div title="수입" style="width:46%;height:${d.inc / mx * H}px;background:var(--m100);border-radius:5px 5px 0 0"></div>
+     <div style="width:46%;display:flex;flex-direction:column-reverse;height:${(d.fixed + d.vari + d.spec + d.save) / mx * H}px;border-radius:5px 5px 0 0;overflow:hidden"><i style="flex:${d.fixed};background:#A893EC"></i><i style="flex:${d.save};background:#9FD9F0"></i><i style="flex:${d.vari};background:#5ECBB9"></i><i style="flex:${d.spec};background:#F6C1B4"></i></div>
+   </div><span style="font-size:10px;color:var(--sub)">${Number(d.k.slice(5))}</span></div>`).join('')}</div>
    <div class="legend"><span><i style="background:var(--m100)"></i>수입</span><span><i style="background:#A893EC"></i>고정</span><span><i style="background:#9FD9F0"></i>저축·원금</span><span><i style="background:#5ECBB9"></i>변동</span><span><i style="background:#F6C1B4"></i>특별</span></div></section>
-  <table class="t"><thead><tr><th>월</th><th>수입</th><th>지출</th><th>저축·원금</th><th>남음</th></tr></thead><tbody>${data.map(d => { const ex = d.fixed + d.vari + d.spec, left = d.inc - ex - d.save; return `<tr><th>${Number(d.k.slice(5))}월</th><td class="n">${fmt(d.inc)}</td><td class="n">${fmt(ex)}</td><td class="n">${fmt(d.save)}</td><td class="n ${left < 0 ? 'neg' : 'pos'}">${sgn(left)}</td></tr>`; }).join('')}</tbody></table>
+  <table class="t"><thead><tr><th>월</th><th>수입</th><th>지출</th><th>저축·원금</th><th>남음</th></tr></thead><tbody>${data.map(d => { const ex = d.fixed + d.vari + d.spec, left = d.inc - ex - d.save; return `<tr style="${d.k === curKey() ? 'background:var(--m50);' : ''}${!d.inc && !ex && !d.save ? 'opacity:.35' : ''}"><th>${Number(d.k.slice(5))}월</th><td class="n">${fmt(d.inc)}</td><td class="n">${fmt(ex)}</td><td class="n">${fmt(d.save)}</td><td class="n ${left < 0 ? 'neg' : 'pos'}">${sgn(left)}</td></tr>`; }).join('')}${(() => { const I = sum(data, d => d.inc), E = sum(data, d => d.fixed + d.vari + d.spec), V = sum(data, d => d.save), L = I - E - V; return `<tr style="border-top:2px solid var(--line2)"><th>합계</th><td class="n"><b>${fmt(I)}</b></td><td class="n"><b>${fmt(E)}</b></td><td class="n"><b>${fmt(V)}</b></td><td class="n ${L < 0 ? 'neg' : 'pos'}"><b>${sgn(L)}</b></td></tr>`; })()}</tbody></table>
   <section class="card"><h2 class="h2">${keyLabel(curKey()).slice(5)} 변동지출 비중</h2>
    <div style="display:flex;height:14px;border-radius:99px;overflow:hidden">${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([c, v], i) => `<div style="width:${v / tot * 100}%;background:${cols[i % 10]}"></div>`).join('')}</div>
    <div class="legend">${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([c, v], i) => `<span><i style="background:${cols[i % 10]}"></i>${esc(c)} ${Math.round(v / tot * 100)}%</span>`).join('') || '<span>기록 없음</span>'}</div></section>`;
@@ -2151,6 +2174,7 @@ ACT.settleDone = el => {
 
 /* ----- 카드별 대금 납부 내역 ----- */
 const cardPays = id => S.tx.filter(t => t.type === 'transfer' && t.cardBill === id).sort((a, b) => a.date < b.date ? 1 : -1);
+ACT.payCardPast = el => payCardSheet(method(el.dataset.id), true);
 ACT.cardDetail = el => {
   const m = method(el.dataset.id), c = cardBillInfo(m), pays = cardPays(m.id);
   const y = String(pd(todayS()).getFullYear()), yearSum = sum(pays.filter(t => t.date.startsWith(y)), t => t.amount);
@@ -2158,6 +2182,7 @@ ACT.cardDetail = el => {
   openSheet(`${sheetHead(esc(m.name) + ' 카드 대금', m.last4 ? '··' + esc(m.last4) + ` · 매달 ${m.billDay}일 결제` : `매달 ${m.billDay}일 결제`)}
    <div class="grid2"><div class="card lav" style="border:0;gap:2px"><div class="xs">다음 결제 ${md(c.bill)} · ${ddayLabel(c.bill)}</div><b class="n" style="font-size:18px">${won(c.amount)}원</b><div class="xs">${md(c.start)}~${md(c.end)} 사용분</div></div><div class="card gray" style="border:0;gap:2px"><div class="xs">${y}년 낸 대금</div><b class="n" style="font-size:18px">${won(yearSum)}원</b><div class="xs">${pays.filter(t => t.date.startsWith(y)).length}번 납부</div></div></div>
    ${c.amount && diffDays(todayS(), c.bill) <= 10 && !S.tx.find(t => t.cardBill === m.id && t.due === c.bill) ? `<button class="btn m" data-a="payItem" data-kind="card" data-id="${m.id}">${md(c.bill)} 대금 납부 기록하기</button>` : ''}
+   <button class="btn ghost" data-a="payCardPast" data-id="${m.id}">+ 지난 대금 직접 기록</button>
    <div class="col" style="gap:4px"><div class="s" style="font-weight:700">납부 내역 <span class="xs">(누르면 고치기)</span></div>
    ${pays.length ? `<div class="card" style="gap:0;padding:2px 14px">${pays.map(t => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="editTxClose" data-id="${t.id}"><div class="grow"><div style="font-weight:600">${md(t.date)} 납부${t.due ? ` <span class="xs">· ${md(t.due)} 결제분</span>` : ''}</div><div class="xs">${esc(fromName(t))}에서${t.lineId ? ' <span class="tag t-c">마통</span>' : ''}${t.memo ? ' · ' + esc(t.memo) : ''}</div></div><b class="n">${won(t.amount)}</b><span class="xs">›</span></button>`).join('')}</div>` : '<div class="empty">아직 납부 기록이 없어요. 결제일에 홈 \'다가오는 결제\'에서 체크하거나, 입력 › 이체에서 \'어디로: 카드 대금\'을 고르면 쌓여요.</div>'}</div>
    <button class="btn ghost" data-a="editMethod" data-id="${m.id}">카드 정보 수정</button>`);
