@@ -161,7 +161,7 @@ function defaultState() {
       { id: 'mom', name: '엄마', role: 'mom' }, { id: 'dad', name: '아빠', role: 'dad' }],
     cats: ['식비', '생활용품', '외식·배달', '아이', '아이 용돈', '의류', '의료', '교통', '문화·여가', '기타'],
     specialCats: ['경조사', '가전·가구', '여행', '의료', '기타'],
-    fixedGroups: ['보험', '통신', '구독', '교육비', '주거·공과금', '기타'],
+    fixedGroups: ['보험', '통신', '구독', '교육비', '아이 용돈', '주거·공과금', '기타'],
     incomeCats: ['급여', '상여', '수당', '환급', '중고 판매', '이자·배당', '기타'],
     methods: [],
     tx: [],
@@ -193,6 +193,7 @@ function migrate(d) {
   const base = defaultState();
   for (const k of Object.keys(base)) if (d[k] === undefined) d[k] = base[k];
   d.settings = { ...base.settings, ...d.settings };
+  if (!d.settings.allowGroupAdded) { if (!d.fixedGroups.includes('아이 용돈')) d.fixedGroups.splice(Math.max(0, d.fixedGroups.indexOf('교육비') + 1), 0, '아이 용돈'); d.settings.allowGroupAdded = true; }
   for (const p of TAX_PRESETS) if (!d.taxes.find(t => t.id === p.id)) d.taxes.push({ ...p, on: false, years: {} });
   return d;
 }
@@ -338,6 +339,14 @@ function nearestBill(m, date) {
   const d = pd(date), bd = Number(m.billDay) || 14;
   const cands = [-1, 0, 1].map(k => mkDate(d.getFullYear(), d.getMonth() + 1 + k, bd));
   return cands.sort((a, b) => Math.abs(diffDays(date, a)) - Math.abs(diffDays(date, b)))[0];
+}
+// 고정지출 '아이 용돈' 묶음을 결제하면 아이 정기 용돈 지갑에도 넣기 (지출과 연결)
+function syncAllowanceWallet(t) {
+  S.wallet = S.wallet.filter(w => w.txId !== t.id);
+  if (t.type !== 'expense' || t.cat !== '아이 용돈') return;
+  const kidsT = (t.tags || []).filter(x => mem(x)?.role === 'kid'); if (!kidsT.length) return;
+  const each = Math.floor(t.amount / kidsT.length);
+  kidsT.forEach((k, i) => S.wallet.push({ id: uid(), kidId: k, wallet: 'allowance', date: t.date, amount: i === 0 ? t.amount - each * (kidsT.length - 1) : each, memo: t.name || '부모님 용돈', txId: t.id }));
 }
 /* ===== 세금 ===== */
 function taxDates(t, year) {
@@ -638,12 +647,14 @@ function payFixedSheet(f, due) {
    <div class="grid2">${paid ? `<button class="btn red" id="pfU">완료 취소</button>` : `<button class="btn ghost" data-a="editFixed" data-id="${f.id}">항목 수정</button>`}<button class="btn m" id="pfOk">${paid ? '수정 저장' : '결제 완료'}</button></div>`);
   $('#pfOk', el).onclick = () => {
     const amount = num($('#pfA', el).value), date = $('#pfD', el).value, methodId = $('#pfM', el).value;
+    let t = paid;
     if (paid) Object.assign(paid, { amount, date, methodId });
-    else S.tx.push({ id: uid(), type: 'expense', kind: 'fixed', cat: f.group, name: f.name, merchant: f.name, amount, date, due, fixedId: f.id, methodId, tags: f.tags || [], need: 'must', source: 'home', by: 'mom' });
+    else S.tx.push(t = { id: uid(), type: 'expense', kind: 'fixed', cat: f.group, name: f.name, merchant: f.name, amount, date, due, fixedId: f.id, methodId, tags: f.tags || [], need: 'must', source: 'home', by: 'mom' });
+    if (f.group === '아이 용돈' || paid?.cat === '아이 용돈') syncAllowanceWallet(t);
     if (f.variable) f.amount = amount;
     closeSheet(); commit(); toast(paid ? '수정했어요' : '결제 완료로 기록했어요');
   };
-  if (paid) $('#pfU', el).onclick = () => { S.tx = S.tx.filter(t => t !== paid); closeSheet(); commit(); };
+  if (paid) $('#pfU', el).onclick = () => { S.tx = S.tx.filter(t => t !== paid); S.wallet = S.wallet.filter(w => w.txId !== paid.id); closeSheet(); commit(); };
 }
 
 /* ===== 지출처 정리·자동 분류 ===== */
@@ -925,6 +936,7 @@ function saveInput(F, body) {
     if (tk === 'card') Object.assign(t, { cardBill: tid, due: nearestBill(method(tid), F.date) });
   }
   S.tx.push(t);
+  if (t.type === 'expense' && t.kind === 'fixed' && t.cat === '아이 용돈') syncAllowanceWallet(t);
   closeAllSheets(); commit(); toast('저장했어요');
 }
 function smsHtml(F) {
