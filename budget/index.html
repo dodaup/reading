@@ -1063,7 +1063,7 @@ function budgetView() {
   const t = todayS(), pace = inRange(t, range) ? (diffDays(range[0], t) + 1) / (diffDays(range[0], range[1]) + 1) * 100 : t > range[1] ? 100 : 0;
   const assigned = sum(Object.values(b.cats || {}));
   const catsShown = S.cats.filter(c => (b.cats || {})[c] || spent[c]);
-  const row = (label, sub, v, k) => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="editBudgetLine" data-k="${k}"><span class="grow">${label} <span class="xs">${sub}</span></span><b class="n">− ${won(v)}</b></button>`;
+  const row = (label, sub, v, k) => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="editBudgetLine" data-k="${k}"><span class="grow">${label} <span class="xs">${sub}</span>${(b[k] || 0) !== budgetBreakdown(key, k).total ? ' <span class="tag t-c">계산값과 다름</span>' : ''}</span><b class="n">− ${won(v)}</b></button>`;
   const weekStart = addDays(t, -((pd(t).getDay() + 6) % 7));
   const weekSpent = sum(S.tx.filter(x => budgetable(x) && x.kind === 'variable' && x.date >= weekStart && x.date <= t), x => x.amount);
   const weekBudget = vb * 7 / (diffDays(range[0], range[1]) + 1);
@@ -1075,7 +1075,7 @@ function budgetView() {
       ${row('① 먼저 떼는 저축·투자', '', b.save, 'save')}${row('② 대출 상환', '원금+이자', b.loan, 'loan')}${row('③ 고정지출', '보험·통신·교육 등', b.fixed, 'fixed')}${row('④ 특별 비상금·세금 통장', '', b.reserve, 'reserve')}
     </div>
     <div class="between mint" style="border-radius:12px;padding:12px"><b class="pos">= 변동지출 예산</b><b class="n" style="font-size:20px">${won(vb)}원</b></div>
-    <div class="xs" style="line-height:1.5">금액을 누르면 고칠 수 있어요. '자동 채우기'는 등록한 수입·저축·대출·고정지출로 계산하고, 항목 예산은 지난 3개월 평균으로 채워요.</div>
+    <div class="xs" style="line-height:1.5">금액을 누르면 어떤 항목으로 계산됐는지 보고 고칠 수 있어요. '자동 채우기'는 등록한 수입·저축·대출·고정지출로 계산하고, 항목 예산은 지난 3개월 평균으로 채워요.</div>
   </section>
   <section class="col" style="gap:12px">
     <div class="between"><h2 class="h2">계획 대비 사용</h2><span class="xs">한 달의 <b style="color:var(--ink)">${Math.round(pace)}%</b> 지남</span></div>
@@ -1099,12 +1099,38 @@ function budgetView() {
     <button class="card" style="background:var(--btn);color:#fff;border:0;text-align:left;gap:4px" data-a="go" data-tab="chart" data-an="settle"><div class="xs" style="color:var(--m100);font-weight:700">월말 결산</div><b style="font-size:15px">${keyLabel(key).slice(5)} 결산하기 ›</b><div class="xs" style="color:var(--m100)">${md(range[1])} 마감</div></button>
   </div>`;
 }
+// 예산 큰 칸이 어떤 항목으로 계산됐는지 (autoBudget과 같은 계산)
+function budgetBreakdown(key, k) {
+  const range = periodRange(key), rows = [], skip = [];
+  if (k === 'income') S.incomes.forEach(i => rows.push({ name: i.name, sub: `매달 ${i.day}일`, amt: i.amount }));
+  if (k === 'save') S.savings.filter(s => s.type !== 'reserve').forEach(s => rows.push({ name: s.name, sub: '매달 넣는 금액', amt: s.monthly || 0 }));
+  if (k === 'reserve') S.savings.filter(s => s.type === 'reserve').forEach(s => rows.push({ name: s.name, sub: '매달 넣는 금액', amt: s.monthly || 0 }));
+  if (k === 'fixed') S.fixed.forEach(f => { const n = fixedDueIn(f, range).length; if (n) rows.push({ name: f.name, sub: `${f.group || ''} · ${fixedDueIn(f, range).map(md).join(', ')}${n > 1 ? ` (${n}번)` : ''}`, amt: n * fixedAmt(f) }); else skip.push({ name: f.name, why: '이번 달 결제일 없음' }); });
+  if (k === 'loan') S.loans.forEach(l => {
+    const dues = loanDue(l, range);
+    if (loanBalance(l) <= 0) return skip.push({ name: l.name, why: '다 갚음' });
+    if (!dues.length) return skip.push({ name: l.name, why: `이번 달(${md(range[0])}~${md(range[1])})에 납부일 없음` });
+    dues.forEach(d => { const p = loanPayAt(l, d); rows.push({ name: l.name, sub: `${mdw(d)} · ${l.method === 'line' ? '마이너스통장: 이자만' : `원금 ${fmt(p.principal)} + 이자 ${fmt(p.interest)}`}${l.schedule && l.schedule.length ? ' · 상환스케줄' : ''}`, amt: p.total, p }); });
+  });
+  return { rows, skip, total: sum(rows, r => r.amt) };
+}
 ACT.editBudgetLine = el => {
   const key = curKey(), b = budgetFor(key), k = el.dataset.k;
-  const names = { income: '정기수입', save: '저축·투자', loan: '대출 상환', fixed: '고정지출', reserve: '특별 비상금·세금 통장' };
-  const auto = autoBudget(key)[k];
-  const sh = openSheet(`${sheetHead(names[k], keyLabel(key))}<label class="f">금액<input class="in n" id="bl" inputmode="numeric" value="${fmt(b[k])}"></label><button class="link" id="blAuto" style="align-self:flex-start">등록된 항목으로 계산: ${fmt(auto)}원 넣기</button><button class="btn" id="blOk">저장</button>`);
-  $('#blAuto', sh).onclick = () => $('#bl', sh).value = fmt(auto);
+  const names = { income: '정기수입', save: '저축·투자', loan: '대출 상환 (원금+이자)', fixed: '고정지출', reserve: '특별 비상금·세금 통장' };
+  const B = budgetBreakdown(key, k), auto = B.total, diff = (b[k] || 0) - auto;
+  const P = k === 'loan' ? { p: sum(B.rows, r => r.p ? r.p.principal : 0), i: sum(B.rows, r => r.p ? r.p.interest : 0) } : null;
+  const sh = openSheet(`${sheetHead(names[k], `${keyLabel(key)} · ${md(periodRange(key)[0])}~${md(periodRange(key)[1])}`)}
+   <label class="f">예산 금액<input class="in n" id="bl" inputmode="numeric" value="${fmt(b[k])}"></label>
+   <section class="col" style="gap:6px"><div class="between"><b class="s">등록된 항목으로 계산한 내역</b><b class="n">${won(auto)}원</b></div>
+    <div class="card" style="gap:0;padding:2px 14px">${B.rows.map(r => `<div class="li"><span class="grow"><span style="font-weight:600">${esc(r.name)}</span><div class="xs">${esc(r.sub)}</div></span><b class="n">${fmt(r.amt)}</b></div>`).join('') || '<div class="xs" style="padding:12px 0">계산에 들어간 항목이 없어요</div>'}
+     ${B.skip.map(r => `<div class="li" style="opacity:.55"><span class="grow">${esc(r.name)}<div class="xs">${esc(r.why)} · 빠짐</div></span><b class="n">0</b></div>`).join('')}</div>
+    ${P ? `<div class="grid2"><div class="gray" style="border-radius:12px;padding:10px"><div class="xs">원금 합계</div><b class="n">${won(P.p)}</b></div><div class="gray" style="border-radius:12px;padding:10px"><div class="xs">이자 합계</div><b class="n">${won(P.i)}</b></div></div>` : ''}
+    ${diff ? `<div class="between ${diff > 0 ? 'lav' : 'coral'}" style="border-radius:12px;padding:10px 12px"><span class="s">지금 예산 ${won(b[k])}원은 계산값과 <b>${won(Math.abs(diff))}원 ${diff > 0 ? '많아요' : '적어요'}</b></span></div>
+     <div class="xs" style="line-height:1.5">예산은 한 번 짜면 저장돼서, 나중에 ${k === 'loan' ? '대출 정보(잔액·금리·상환스케줄)' : '항목'}을 바꿔도 자동으로 바뀌지 않아요. 지난달 예산을 이어받았을 수도 있어요.</div>` : '<div class="xs" style="color:var(--mt);font-weight:700">✓ 지금 예산과 계산값이 같아요</div>'}
+    ${k === 'loan' ? '<div class="xs" style="line-height:1.5">금액이 은행과 다르면 자산 › 대출에서 잔액·금리·남은 기간을 확인하거나, 은행 상환스케줄 엑셀을 불러오면 정확해져요.</div>' : ''}</section>
+   ${diff ? `<button class="btn ghost" id="blAuto">계산값 ${won(auto)}원으로 맞추기</button>` : ''}
+   <button class="btn" id="blOk">저장</button>`);
+  if ($('#blAuto', sh)) $('#blAuto', sh).onclick = () => { b[k] = auto; closeSheet(); save(); rerender(); toast('계산값으로 맞췄어요'); };
   $('#blOk', sh).onclick = () => { b[k] = num($('#bl', sh).value); closeSheet(); save(); rerender(); };
 };
 ACT.editCatBudget = el => {
