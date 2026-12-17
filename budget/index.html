@@ -369,7 +369,7 @@ function autoFixed() {
   if (n) save();
   return n;
 }
-// 고정지출 '아이 용돈' 묶음을 결제하면 아이 정기 용돈 지갑에도 넣기 (지출과 연결)
+// 고정지출 '아이 용돈' 묶음을 결제하면 아이 용돈 지갑에도 넣기 (지출과 연결)
 function syncAllowanceWallet(t) {
   S.wallet = S.wallet.filter(w => w.txId !== t.id);
   if (t.type !== 'expense' || t.cat !== '아이 용돈') return;
@@ -925,7 +925,7 @@ function fieldsFor(F) {
   <div class="col"><div class="s" style="font-weight:700">누구를 위한 지출? <span style="font-weight:500">(여러 명 선택 가능)</span></div>
     <div class="chips">${S.members.map(m => `<button class="chip ${F.tags.includes(m.id) ? 'lon' : ''}" data-i="tag" data-v="${m.id}">${F.tags.includes(m.id) ? '✓ ' : ''}${esc(m.name)}</button>`).join('')}</div>
     ${split ? `<div class="between lav" style="border-radius:12px;padding:8px 12px"><span class="s">${F.tags.length}명 · ${split}</span><button class="link" data-i="split">직접 나누기 ›</button></div>` : ''}
-    ${F.cat === '아이 용돈' && F.tags.filter(t => mem(t)?.role === 'kid').length === 1 ? `<div class="between"><span class="s">${esc(memName(F.tags.find(t => mem(t)?.role === 'kid')))} 용돈 지갑에도 넣기</span><button class="tog ${F.toWallet ? 'on' : ''}" data-i="toWallet"></button></div>` : ''}</div>` : ''}
+    ${F.cat === '아이 용돈' && F.tags.some(t => mem(t)?.role === 'kid') ? `<div class="between"><span class="s">${F.tags.filter(t => mem(t)?.role === 'kid').map(t => esc(memName(t))).join('·')} 용돈 지갑에도 넣기${F.tags.filter(t => mem(t)?.role === 'kid').length > 1 ? ' <span class="xs">(똑같이 나눠서)</span>' : ''}</span><button class="tog ${F.toWallet ? 'on' : ''}" data-i="toWallet"></button></div>` : ''}</div>` : ''}
   ${dateMeth}${memo}${saveBtns}`;
 }
 function splitSheet(F, redraw) {
@@ -951,7 +951,6 @@ function saveInput(F, body) {
     if (F.kind === 'special' && F.fromReserve) t.fromSaving = 'sv_res';
     if (F.merchant && F.kind === 'variable') S.merchantMap[normMerchant(F.merchant)] = F.cat;
     if (F.methodId) S.settings.lastMethod = F.methodId;
-    if (F.cat === '아이 용돈' && F.toWallet) { const k = F.tags.filter(x => mem(x)?.role === 'kid'); if (k.length === 1) S.wallet.push({ id: uid(), kidId: k[0], wallet: 'allowance', date: F.date, amount, memo: '부모님 용돈', txId: id }); }
   } else if (F.type === 'income') {
     t = { id, type: 'income', incomeKind: F.incomeKind, cat: F.incomeCat, name: F.incomeCat, amount, date: F.date, who: F.who, memo: F.memo };
     if (old && old.type === 'income' && old.incomeId && F.incomeKind !== 'irregular') Object.assign(t, { incomeId: old.incomeId, due: old.due, name: old.name });
@@ -966,7 +965,8 @@ function saveInput(F, body) {
     if (tk === 'card') Object.assign(t, { cardBill: tid, due: nearestBill(method(tid), F.date) });
   }
   S.tx.push(t);
-  if (t.type === 'expense' && t.kind === 'fixed' && t.cat === '아이 용돈') syncAllowanceWallet(t);
+  if (t.type === 'expense' && t.cat === '아이 용돈' && (F.toWallet || t.kind === 'fixed')) syncAllowanceWallet(t);
+  else S.wallet = S.wallet.filter(w => w.txId !== t.id);
   closeAllSheets(); commit(); toast('저장했어요');
 }
 function smsHtml(F) {
@@ -2145,11 +2145,12 @@ function anWallet() {
   <div class="chips">${kids().map(m => `<button class="chip ${m.id === k ? 'lon' : ''}" data-a="walletKid" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div>
   <div class="xs gray" style="border-radius:12px;padding:10px 12px;line-height:1.5">아이가 받은 용돈은 <b style="color:var(--ink)">우리집 수입이 아니에요.</b> 아이 지갑에만 쌓이고, 아이 돈으로 쓴 것도 우리집 지출과 따로 계산해요.</div>
   <div class="grid2">
-   <button class="card mint" style="border:0;gap:4px;text-align:left" data-a="walletHist" data-k="${k}" data-wal="allowance"><div class="s pos" style="font-weight:700">정기 용돈 지갑 ›</div><div class="xs">부모님께 받는 돈</div><b class="n" style="font-size:22px;margin-top:6px">${won(sum(al, w => w.amount))}원</b><div class="xs">이번 달 받음 <b class="pos">${won(sum(alM.filter(w => w.amount > 0), w => w.amount))}</b><br>이번 달 씀 <b class="neg">${won(-sum(alM.filter(w => w.amount < 0), w => w.amount))}</b></div><div class="xs" style="color:var(--mt);font-weight:700;margin-top:4px">전체 내역 보기</div></button>
+   <button class="card mint" style="border:0;gap:4px;text-align:left" data-a="walletHist" data-k="${k}" data-wal="allowance"><div class="s pos" style="font-weight:700">용돈 지갑 ›</div><div class="xs">부모님께 받는 돈</div><b class="n" style="font-size:22px;margin-top:6px">${won(sum(al, w => w.amount))}원</b><div class="xs">이번 달 받음 <b class="pos">${won(sum(alM.filter(w => w.amount > 0), w => w.amount))}</b><br>이번 달 씀 <b class="neg">${won(-sum(alM.filter(w => w.amount < 0), w => w.amount))}</b></div><div class="xs" style="color:var(--mt);font-weight:700;margin-top:4px">전체 내역 보기</div></button>
    <button class="card lav" style="border:0;gap:4px;text-align:left" data-a="walletHist" data-k="${k}" data-wal="saving"><div class="s" style="font-weight:700;color:var(--lt)">아이 저축 ›</div><div class="xs">친척에게 받아 모은 돈</div><b class="n" style="font-size:22px;margin-top:6px">${won(sum(sv, w => w.amount))}원</b><div class="xs">올해 받음 <b class="pos">${won(sum(sv.filter(w => w.amount > 0 && w.date.startsWith(String(y))), w => w.amount))}</b><br>올해 큰 지출 <b class="neg">${won(-sum(sv.filter(w => w.amount < 0 && w.date.startsWith(String(y))), w => w.amount))}</b></div><div class="xs" style="color:var(--lt);font-weight:700;margin-top:4px">전체 내역 보기</div></button>
   </div>
   <div class="grid2"><button class="btn m" data-a="walletAdd" data-dir="in">+ 용돈 받음</button><button class="btn" data-a="walletAdd" data-dir="out">− 아이 돈 씀</button></div>
-  <section class="col"><div class="between"><b class="pos">정기 용돈 · ${keyLabel(curKey())} 내역</b><div class="row" style="gap:4px"><button class="ibtn" style="background:var(--bg2);width:34px;height:34px" data-a="month" data-d="-1" aria-label="이전 달">‹</button><button class="ibtn" style="background:var(--bg2);width:34px;height:34px" data-a="month" data-d="1" aria-label="다음 달">›</button></div></div><div class="card" style="gap:0;padding:2px 14px">${alM.length ? alM.slice().sort((a, b) => a.date < b.date ? 1 : -1).map(line).join('') : '<div class="xs" style="padding:12px 0">이 달은 기록이 없어요 · 위 카드를 누르면 전체 내역을 볼 수 있어요</div>'}</div></section>
+  ${(() => { const n = S.wallet.filter(w => w.kidId === k && w.wallet === 'allowance' && w.amount > 0 && !w.txId); return n.length ? `<button class="card coral" style="border:0;text-align:left;gap:4px" data-a="walletToHouse" data-k="${k}"><b class="s" style="color:var(--ct)">우리집 지출에 없는 받은 용돈 ${n.length}건 · ${fmt(sum(n, w => w.amount))}원 ›</b><div class="xs">'+ 받음'으로만 적은 돈은 우리집 돈에서 빠지지 않아요. 엄마·아빠가 준 돈이면 눌러서 한 번에 옮겨요.</div></button>` : ''; })()}
+  <section class="col"><div class="between"><b class="pos">용돈 지갑 · ${keyLabel(curKey())} 내역</b><div class="row" style="gap:4px"><button class="ibtn" style="background:var(--bg2);width:34px;height:34px" data-a="month" data-d="-1" aria-label="이전 달">‹</button><button class="ibtn" style="background:var(--bg2);width:34px;height:34px" data-a="month" data-d="1" aria-label="다음 달">›</button></div></div><div class="card" style="gap:0;padding:2px 14px">${alM.length ? alM.slice().sort((a, b) => a.date < b.date ? 1 : -1).map(line).join('') : '<div class="xs" style="padding:12px 0">이 달은 기록이 없어요 · 위 카드를 누르면 전체 내역을 볼 수 있어요</div>'}</div></section>
   ${(() => {
     const got = sv.filter(w => w.amount > 0), who = w => (w.from || '').trim() || '적지 않음';
     const yrs = [...new Set(got.map(w => w.date.slice(0, 4)))].sort().reverse();
@@ -2182,14 +2183,32 @@ function walletHistSheet(kidId, wal) {
   const list = S.wallet.filter(w => w.kidId === kidId && w.wallet === wal).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   let bal = 0; const withBal = list.map(w => ({ w, bal: (bal += w.amount) }));
   const byM = groupBy(withBal.slice().reverse(), x => x.w.date.slice(0, 7));
-  const name = wal === 'saving' ? '아이 저축' : '정기 용돈 지갑';
+  const name = wal === 'saving' ? '아이 저축' : '용돈 지갑';
   openSheet(`${sheetHead(esc(memName(kidId)) + ' · ' + name, `지금 ${fmt(bal)}원 · 모두 ${list.length}건`)}
+   ${(() => { const n = wal === 'allowance' ? S.wallet.filter(w => w.kidId === kidId && w.wallet === 'allowance' && w.amount > 0 && !w.txId) : []; return n.length ? `<button class="card coral" style="border:0;text-align:left;gap:4px" data-a="walletToHouse" data-k="${kidId}"><b class="s" style="color:var(--ct)">우리집 지출에 없는 받은 용돈 ${n.length}건 · ${fmt(sum(n, w => w.amount))}원 ›</b><div class="xs">'+ 받음'으로만 적은 돈이에요. 엄마·아빠가 준 돈이면 눌러서 우리집 지출로 옮겨요.</div></button>` : ''; })()}
    <div class="grid2"><button class="btn sm m" data-a="walletAddIn" data-k="${kidId}" data-w="${wal}">+ 받음</button><button class="btn sm" data-a="walletAddOut" data-k="${kidId}" data-w="${wal}">− 씀</button></div>
    ${list.length ? Object.keys(byM).map(m => { const rows = byM[m], got = sum(rows.filter(x => x.w.amount > 0), x => x.w.amount), used = -sum(rows.filter(x => x.w.amount < 0), x => x.w.amount);
      return `<section class="col" style="gap:4px"><div class="between xs" style="font-weight:700;padding:0 2px"><span>${m.replace('-', '년 ')}월</span><span><span class="pos">받음 ${fmt(got)}</span> · <span class="neg">씀 ${fmt(used)}</span></span></div>
        <div class="card" style="gap:0;padding:2px 14px">${rows.map(({ w, bal }) => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="walletEdit" data-id="${w.id}"><span class="xs" style="width:38px">${md(w.date)}</span><span class="grow">${esc(w.memo || (w.amount > 0 ? '받음' : '씀'))}${w.from ? ` <span class="xs">· ${esc(w.from)}</span>` : ''}${w.txId ? ' <span class="tag t-m">지출에서 자동</span>' : ''}<div class="xs">남은 돈 ${fmt(bal)}원</div></span><b class="n ${w.amount > 0 ? 'pos' : 'neg'}">${w.amount > 0 ? '+' : '−'}${fmt(Math.abs(w.amount))}</b><span class="xs">›</span></button>`).join('')}</div></section>`; }).join('') : '<div class="empty">아직 기록이 없어요</div>'}
    <div class="xs" style="line-height:1.5">줄을 누르면 고치거나 지울 수 있어요. '지출에서 자동'은 가계부에 '아이 용돈'으로 입력한 지출에서 들어온 돈이라, 그 지출을 고치면 함께 바뀌어요.</div>`);
 }
+// 용돈 지갑에만 적힌 받은 돈을 우리집 지출('아이 용돈')로도 기록하고 서로 연결
+function walletToExpense(w) {
+  if (w.txId || w.amount <= 0) return;
+  const t = { id: uid(), type: 'expense', kind: 'variable', cat: '아이 용돈', merchant: w.memo || '아이 용돈', name: w.memo || '아이 용돈', amount: w.amount, date: w.date, methodId: '', need: 'must', tags: [w.kidId], split: null, memo: '용돈 지갑에서 기록', source: 'home', by: 'mom' };
+  S.tx.push(t); w.txId = t.id;
+}
+ACT.walletToHouse = el => {
+  const kidId = el.dataset.k, list = S.wallet.filter(w => w.kidId === kidId && w.wallet === 'allowance' && w.amount > 0 && !w.txId).sort((a, b) => a.date < b.date ? -1 : 1);
+  closeAllSheets();
+  const sh = openSheet(`${sheetHead('우리집 지출로 옮기기', esc(memName(kidId)) + ' · 용돈 지갑에만 적힌 받은 돈')}
+   <div class="xs gray" style="border-radius:12px;padding:10px 12px;line-height:1.55">체크한 기록이 가계부에 <b style="color:var(--ink)">'아이 용돈' 변동지출</b>(결제수단: 현금·계좌)로 들어가서 우리집 돈에서 빠져요. 다시 적을 필요 없어요. 지갑 금액은 그대로예요. 할머니·친척이 준 돈은 체크를 빼 주세요.</div>
+   <div class="card" style="gap:0;padding:2px 14px">${list.map(w => `<label class="li" style="cursor:pointer"><input type="checkbox" class="wtx" value="${w.id}" checked style="width:20px;height:20px;accent-color:var(--m400)"><span class="xs" style="width:40px">${md(w.date)}</span><span class="grow">${esc(w.memo || '받음')}${w.from ? ` <span class="xs">· ${esc(w.from)}</span>` : ''}</span><b class="n">${fmt(w.amount)}</b></label>`).join('')}</div>
+   <button class="btn" id="wtxOk">우리집 지출로 기록</button>`);
+  const upd = () => { const ids = $$('.wtx:checked', sh).map(x => x.value); $('#wtxOk', sh).textContent = `${ids.length}건 · ${fmt(sum(list.filter(w => ids.includes(w.id)), w => w.amount))}원 우리집 지출로 기록`; };
+  sh.addEventListener('change', upd); upd();
+  $('#wtxOk', sh).onclick = () => { const ids = $$('.wtx:checked', sh).map(x => x.value); if (!ids.length) return toast('옮길 기록을 골라 주세요'); list.filter(w => ids.includes(w.id)).forEach(walletToExpense); closeSheet(); commit(); toast(`${ids.length}건을 우리집 지출에 기록했어요`); };
+};
 ACT.walletAddIn = el => { UI.walletKid = el.dataset.k; closeAllSheets(); walletSheet({ dir: 'in', wallet: el.dataset.w }); };
 ACT.walletAddOut = el => { UI.walletKid = el.dataset.k; closeAllSheets(); walletSheet({ dir: 'out', wallet: el.dataset.w }); };
 function walletSheet(w0) {
@@ -2197,17 +2216,19 @@ function walletSheet(w0) {
   const dir = isNew ? w0.dir : w.amount >= 0 ? 'in' : 'out';
   let wal = w.wallet;
   const sh = openSheet(`${sheetHead(dir === 'in' ? '용돈 받음' : '아이 돈 씀', esc(memName(w.kidId)))}
-   <div class="opt"><button class="${wal === 'allowance' ? 'on' : ''}" data-w="allowance">정기 용돈 지갑</button><button class="${wal === 'saving' ? 'on' : ''}" data-w="saving">아이 저축</button></div>
+   <div class="opt"><button class="${wal === 'allowance' ? 'on' : ''}" data-w="allowance">용돈 지갑</button><button class="${wal === 'saving' ? 'on' : ''}" data-w="saving">아이 저축</button></div>
    <label class="f">금액<input class="in n" id="wA" inputmode="numeric" value="${w.amount ? fmt(Math.abs(w.amount)) : ''}"></label>
    ${dir === 'in' ? `<label class="f">누가 줬나요?<input class="in" id="wF" list="wFL" value="${esc(w.from || '')}" placeholder="예: 엄마, 할머니, 큰아빠"></label>${(() => { const g = [...new Set(S.wallet.filter(x => x.from && x.amount > 0).map(x => x.from.trim()))]; return g.length ? `<div class="chips" style="margin-top:-6px">${g.slice(0, 12).map(n => `<button type="button" class="chip" style="padding:4px 10px;font-size:12px" onclick="document.getElementById('wF').value=this.textContent">${esc(n)}</button>`).join('')}</div>` : ''; })()}` : ''}
    <div class="grid2"><label class="f">날짜<input class="in" type="date" id="wD" value="${w.date}"></label><label class="f">${dir === 'in' ? '무슨 일' : '어디에'}<input class="in" id="wM" value="${esc(w.memo || '')}" placeholder="${dir === 'in' ? '설날, 생일, 주간 용돈' : '문구점, 자전거'}"></label></div>
-   ${dir === 'in' ? '<div class="xs">부모님이 주는 용돈은 지출 입력에서 \'아이 용돈\'으로 넣으면 여기 자동으로 들어와요.</div>' : ''}
+   ${dir === 'in' && !w.txId ? `<div class="card mint" id="wHouseBox" style="border:0;gap:6px;${wal === 'allowance' ? '' : 'display:none'}"><div class="between"><b class="s">우리집 돈에서 준 용돈</b><button class="tog ${isNew ? 'on' : ''}" id="wHouse" aria-label="우리집 지출로 기록"></button></div><div class="xs" style="line-height:1.5">켜면 가계부에 '아이 용돈' 변동지출로도 기록돼서 우리집 돈에서 빠져요. 할머니·친척이 준 돈이면 끄세요.</div></div>` : ''}
    <div class="${isNew ? 'col' : 'grid2'}">${isNew ? '' : '<button class="btn red" id="wDel">지우기</button>'}<button class="btn" id="wOk">저장</button></div>`);
-  $$('[data-w]', sh).forEach(b => b.onclick = () => { wal = b.dataset.w; $$('[data-w]', sh).forEach(x => x.classList.toggle('on', x === b)); });
+  $$('[data-w]', sh).forEach(b => b.onclick = () => { wal = b.dataset.w; $$('[data-w]', sh).forEach(x => x.classList.toggle('on', x === b)); if ($('#wHouseBox', sh)) $('#wHouseBox', sh).style.display = wal === 'allowance' ? '' : 'none'; });
+  if ($('#wHouse', sh)) $('#wHouse', sh).onclick = e => e.currentTarget.classList.toggle('on');
   $('#wOk', sh).onclick = () => {
     const a = num($('#wA', sh).value); if (!a) return toast('금액을 넣어 주세요');
     const d = { kidId: w.kidId, wallet: wal, date: $('#wD', sh).value, amount: dir === 'in' ? a : -a, memo: $('#wM', sh).value, from: $('#wF', sh) ? $('#wF', sh).value.trim() : '' };
-    if (isNew) S.wallet.push({ ...d, id: uid() }); else Object.assign(w, d);
+    let rec = w; if (isNew) S.wallet.push(rec = { ...d, id: uid() }); else Object.assign(w, d);
+    if (wal === 'allowance' && dir === 'in' && $('#wHouse', sh)?.classList.contains('on')) walletToExpense(rec);
     closeSheet(); commit();
   };
   if (!isNew) $('#wDel', sh).onclick = () => { S.wallet = S.wallet.filter(x => x !== w); closeSheet(); commit(); };
