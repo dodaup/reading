@@ -940,6 +940,7 @@ function saveInput(F, body) {
     if (F.cat === '아이 용돈' && F.toWallet) { const k = F.tags.filter(x => mem(x)?.role === 'kid'); if (k.length === 1) S.wallet.push({ id: uid(), kidId: k[0], wallet: 'allowance', date: F.date, amount, memo: '부모님 용돈', txId: id }); }
   } else if (F.type === 'income') {
     t = { id, type: 'income', incomeKind: F.incomeKind, cat: F.incomeCat, name: F.incomeCat, amount, date: F.date, who: F.who, memo: F.memo };
+    if (old && old.type === 'income' && old.incomeId && F.incomeKind !== 'irregular') Object.assign(t, { incomeId: old.incomeId, due: old.due, name: old.name });
   } else {
     const err = xferError(F); if (err) return toast(err);
     t = { id, type: 'transfer', amount, date: F.date, memo: F.memo, name: `${xferName(F.from, 'from')} → ${xferName(F.to, 'to')}` };
@@ -1277,22 +1278,34 @@ ACT.addContact = () => {
 /* ----- 수입 ----- */
 function incomeView() {
   const key = curKey(), range = periodRange(key);
-  const inc = txIn(range, t => t.type === 'income');
-  const reg = sum(inc.filter(t => t.incomeKind !== 'irregular'), t => t.amount), irr = inc.filter(t => t.incomeKind === 'irregular');
+  const inc = sortTx(txIn(range, t => t.type === 'income'));
+  const isIrr = t => t.incomeKind === 'irregular';
+  const reg = sum(inc.filter(t => !isIrr(t)), t => t.amount), irr = inc.filter(isIrr);
   const plan = sum(S.incomes, i => i.amount);
-  return `<section class="hero mint"><div class="s" style="color:var(--mt);font-weight:700">${keyLabel(key).slice(5)} 수입</div><div class="big">${won(reg + sum(irr, t => t.amount))}<span style="font-size:16px">원</span></div>
+  const F = UI.incF || 'all', shown = inc.filter(t => F === 'all' || (F === 'irr') === isIrr(t));
+  const y = Number(key.slice(0, 4)), months = Array.from({ length: 12 }, (_, i) => `${y}-${pad2(i + 1)}`).map(k => { const l = txIn(periodRange(k), t => t.type === 'income'); return { k, r: sum(l.filter(t => !isIrr(t)), t => t.amount), i: sum(l.filter(isIrr), t => t.amount) }; });
+  const row = t => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="editTxClose" data-id="${t.id}"><span class="xs" style="width:40px">${md(t.date)}</span><span class="grow"><span style="font-weight:600">${esc(t.name || t.cat)}</span> <span class="tag ${isIrr(t) ? 't-l' : 't-m'}">${isIrr(t) ? '비정기' : '정기'}</span><div class="xs">${esc(t.cat || '')}${t.who ? ' · ' + esc(memName(t.who)) : ''}${t.memo ? ' · ' + esc(t.memo) : ''}</div></span><b class="n pos">+${fmt(t.amount)}</b><span class="xs">›</span></button>`;
+  return `<section class="hero mint"><div class="between"><div class="s" style="color:var(--mt);font-weight:700">${keyLabel(key)} 수입</div></div><div class="big">${won(reg + sum(irr, t => t.amount))}<span style="font-size:16px">원</span></div>
+    <div class="xs" style="color:var(--mt)">${md(range[0])}~${md(range[1])}</div>
     <div class="grid2"><div style="background:#fff;border-radius:12px;padding:10px 12px"><div class="xs">정기 · 계획 대비</div><b class="n">${won(reg)}</b> <span class="xs">/ ${won(plan)}</span></div><div style="background:#fff;border-radius:12px;padding:10px 12px"><div class="xs">비정기</div><b class="n" style="color:var(--lt)">${won(sum(irr, t => t.amount))}</b></div></div></section>
   <section class="col"><div class="between"><h2 class="h2">정기수입</h2><div class="row" style="gap:12px">${S.incomes.length > 1 ? '<button class="link" style="color:var(--sub)" data-a="orderIncome">순서</button>' : ''}<button class="link" data-a="editIncome">+ 추가</button></div></div>
   ${S.incomes.length ? `<div class="card" style="gap:0;padding:2px 14px">${S.incomes.map(i => {
     const due = fixedDueIn({ day: i.day, cycle: 'monthly' }, range)[0], got = S.tx.find(t => t.incomeId === i.id && t.due === due);
-    return `<div class="li"><button class="chk ${got ? 'on' : ''}" data-a="gotIncome" data-id="${i.id}" data-due="${due}">${got ? '✓' : ''}</button><button class="grow" style="border:0;background:none;text-align:left;padding:0" data-a="editIncome" data-id="${i.id}"><div style="font-weight:600">${esc(i.name)}</div><div class="xs">매달 ${i.day}일${i.who ? ' · ' + esc(memName(i.who)) : ''}</div></button><b class="n">${won(got ? got.amount : i.amount)}</b></div>`;
+    return `<div class="li"><button class="chk ${got ? 'on' : ''}" data-a="gotIncome" data-id="${i.id}" data-due="${due}">${got ? '✓' : ''}</button><button class="grow" style="border:0;background:none;text-align:left;padding:0" data-a="editIncome" data-id="${i.id}"><div style="font-weight:600">${esc(i.name)}</div><div class="xs">매달 ${i.day}일${i.who ? ' · ' + esc(memName(i.who)) : ''}</div></button>${got ? `<button class="n" style="border:0;background:var(--m50);border-radius:8px;padding:4px 8px;font-weight:700" data-a="editTxClose" data-id="${got.id}">${won(got.amount)} ›</button>` : `<span class="n xs">예정 ${won(i.amount)}</span>`}</div>`;
   }).join('')}</div>` : '<div class="empty">급여, 아동수당처럼 매달 들어오는 돈을 등록해 주세요</div>'}
   <div class="xs gray" style="border-radius:10px;padding:8px 10px">한 달 시작일: 매달 ${S.settings.monthStart}일 · 설정에서 바꿀 수 있어요</div></section>
-  <section class="col"><div class="between"><h2 class="h2">비정기수입</h2><button class="link" data-a="addIrregular">+ 추가</button></div>
-  ${irr.length ? `<div class="card" style="gap:0;padding:2px 14px">${irr.map(txLine).join('')}</div>` : '<div class="empty">상여, 환급, 중고 판매처럼 가끔 들어오는 돈</div>'}</section>
+  <section class="col"><div class="between"><h2 class="h2">수입 내역 <span class="xs">${inc.length}건</span></h2><button class="link" data-a="addIrregular">+ 비정기 추가</button></div>
+  <div class="chips">${[['all', '전체'], ['reg', '정기'], ['irr', '비정기']].map(([k, l]) => `<button class="chip ${F === k ? 'on' : ''}" data-a="incF" data-v="${k}">${l} ${fmt(sum(inc.filter(t => k === 'all' || (k === 'irr') === isIrr(t)), t => t.amount))}</button>`).join('')}</div>
+  ${shown.length ? `<div class="card" style="gap:0;padding:2px 14px">${shown.map(row).join('')}</div>` : `<div class="empty">${F === 'irr' ? '상여, 환급, 중고 판매처럼 가끔 들어오는 돈' : '이 달에 기록된 수입이 없어요. 정기수입은 위에서 ○를 눌러 입금 체크해요.'}</div>`}
+  <div class="xs">줄을 누르면 금액·날짜·구분(정기/비정기)을 고치거나 지울 수 있어요.</div></section>
   ${irr.length ? `<section class="card lav" style="border:0"><b>비정기수입 ${won(sum(irr, t => t.amount))}원, 어디로 보낼까요?</b><div class="xs" style="line-height:1.5">생활비에 섞이면 사라지기 쉬워요. 들어온 날 바로 보낼 곳을 정해요.</div>
-  <div class="grid2">${S.savings.slice().sort((a, c) => (a.type === 'reserve') - (c.type === 'reserve')).slice(0, 3).map(s => `<button class="btn sm ghost" style="background:#fff" data-a="sendIrr" data-to="${s.id}">${esc(s.name)}</button>`).join('')}${S.loans.length ? '<button class="btn sm ghost" style="background:#fff" data-a="sendIrr" data-to="loan">대출 추가 상환</button>' : ''}</div></section>` : ''}`;
+  <div class="grid2">${S.savings.slice().sort((a, c) => (a.type === 'reserve') - (c.type === 'reserve')).slice(0, 3).map(s => `<button class="btn sm ghost" style="background:#fff" data-a="sendIrr" data-to="${s.id}">${esc(s.name)}</button>`).join('')}${S.loans.length ? '<button class="btn sm ghost" style="background:#fff" data-a="sendIrr" data-to="loan">대출 추가 상환</button>' : ''}</div></section>` : ''}
+  <section class="col"><div class="between"><h2 class="h2">${y}년 월별 수입</h2><div class="row" style="gap:4px"><button class="ibtn" style="background:var(--bg2);width:34px;height:34px" data-a="month" data-d="-12" aria-label="전년도">‹</button><button class="ibtn" style="background:var(--bg2);width:34px;height:34px" data-a="month" data-d="12" aria-label="다음 해">›</button></div></div>
+  <table class="t"><thead><tr><th>월</th><th>정기</th><th>비정기</th><th>합계</th></tr></thead><tbody>${months.map(m => `<tr data-a="incMonth" data-k="${m.k}" style="cursor:pointer;${m.k === key ? 'background:var(--m50);' : ''}${!m.r && !m.i ? 'opacity:.35' : ''}"><th>${Number(m.k.slice(5))}월</th><td class="n">${fmt(m.r)}</td><td class="n" style="color:var(--lt)">${fmt(m.i)}</td><td class="n"><b>${fmt(m.r + m.i)}</b></td></tr>`).join('')}<tr style="border-top:2px solid var(--line2)"><th>합계</th><td class="n"><b>${fmt(sum(months, m => m.r))}</b></td><td class="n" style="color:var(--lt)"><b>${fmt(sum(months, m => m.i))}</b></td><td class="n"><b>${fmt(sum(months, m => m.r + m.i))}</b></td></tr></tbody></table>
+  <div class="xs">달을 누르면 그 달 수입 내역으로 이동해요.</div></section>`;
 }
+ACT.incF = el => { UI.incF = el.dataset.v; rerender(); };
+ACT.incMonth = el => { UI.key = el.dataset.k; rerender(); window.scrollTo(0, 0); };
 ACT.addIrregular = () => openInput({ type: 'income', incomeKind: 'irregular', incomeCat: '상여' });
 ACT.sendIrr = el => { const to = el.dataset.to; if (to === 'loan') openInput({ type: 'transfer', xferKind: 'loan', target: S.loans[0]?.id }); else openInput({ type: 'transfer', xferKind: 'saving', target: to }); };
 ACT.editIncome = el => {
