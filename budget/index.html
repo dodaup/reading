@@ -193,6 +193,11 @@ function migrate(d) {
   const base = defaultState();
   for (const k of Object.keys(base)) if (d[k] === undefined) d[k] = base[k];
   d.settings = { ...base.settings, ...d.settings };
+  if (!d.settings.refundSameMonthFix) {
+    for (const r of d.refunds || []) { if (r.status !== 'done') continue; const orig = (d.tx || []).find(t => t.id === r.txId), rt = (d.tx || []).find(t => t.refundId === r.id);
+      if (orig && rt && orig.date && rt.date !== orig.date && periodKeyOfWith(d, orig.date) === periodKeyOfWith(d, rt.date)) { rt.billDate = rt.billDate || rt.date; rt.date = orig.date; } }
+    d.settings.refundSameMonthFix = true;
+  }
   if (!d.settings.allowGroupAdded) { if (!d.fixedGroups.includes('아이 용돈')) d.fixedGroups.splice(Math.max(0, d.fixedGroups.indexOf('교육비') + 1), 0, '아이 용돈'); d.settings.allowGroupAdded = true; }
   for (const p of TAX_PRESETS) if (!d.taxes.find(t => t.id === p.id)) d.taxes.push({ ...p, on: false, years: {} });
   return d;
@@ -213,6 +218,12 @@ const method = id => S.methods.find(m => m.id === id);
 const methodName = id => method(id)?.name || (id === 'cash' ? '현금' : '');
 
 /* ===== 기간(한 달 시작일) ===== */
+function periodKeyOfWith(st0, dateS) {
+  const d = pd(dateS), st = st0.settings?.monthStart || 1;
+  let y = d.getFullYear(), m = d.getMonth() + 1;
+  if (st > 1 && d.getDate() >= st) { m++; if (m > 12) { m = 1; y++; } }
+  return `${y}-${pad2(m)}`;
+}
 function periodKeyOf(dateS) {
   const d = pd(dateS), st = S.settings.monthStart || 1;
   let y = d.getFullYear(), m = d.getMonth() + 1;
@@ -1282,7 +1293,7 @@ function txListView(filter, all) {
   const byDay = groupBy(list, t => t.date);
   const total = sum(list.filter(t => t.type === 'expense'), t => t.amount);
   const filt = `<div class="between"><span class="s">${list.length}건 · 지출 ${won(total)}원</span><button class="link" data-a="listFilter">${F ? `걸러보기: ${esc(F.label)} ✕` : '카드·지출처·가족별 ▾'}</button></div>`;
-  return filt + (list.length ? Object.keys(byDay).map(d => `<section><div class="between xs" style="padding:6px 2px;font-weight:700"><span>${mdw(d)}</span><span class="row" style="gap:8px">${dayTxs(d).length > 1 ? `<button class="link xs" style="font-weight:700" data-a="orderDay" data-d="${d}">⇅ 순서</button>` : ''}<span>${won(sum(byDay[d].filter(t => t.type === 'expense'), t => t.amount))}</span></span></div><div class="card" style="gap:0;padding:2px 14px">${byDay[d].map(txLine).join('')}</div></section>`).join('') : '<div class="empty">기록이 없어요. 아래 ＋를 눌러 입력해 주세요.</div>');
+  return filt + (list.length ? Object.keys(byDay).map(d => `<section><div class="between xs" style="padding:6px 2px;font-weight:700"><span>${mdw(d)}</span><span class="row" style="gap:8px">${dayTxs(d).length > 1 ? `<button class="link xs" style="font-weight:700" data-a="orderDay" data-d="${d}">⇅ 순서</button>` : ''}${(() => { const v = sum(byDay[d].filter(t => t.type === 'expense'), t => t.amount); return v < 0 ? `<span class="pos">환불 +${fmt(-v)}</span>` : `<span>${won(v)}</span>`; })()}</span></div><div class="card" style="gap:0;padding:2px 14px">${byDay[d].map(txLine).join('')}</div></section>`).join('') : '<div class="empty">기록이 없어요. 아래 ＋를 눌러 입력해 주세요.</div>');
 }
 ACT.listFilter = () => {
   if (UI.listFilter) { UI.listFilter = null; return rerender(); }
@@ -2079,13 +2090,73 @@ function anFlow() {
      <div title="수입" style="width:46%;height:${d.inc / mx * H}px;background:var(--m100);border-radius:5px 5px 0 0"></div>
      <div style="width:46%;display:flex;flex-direction:column-reverse;height:${(d.fixed + d.vari + d.spec + d.save) / mx * H}px;border-radius:5px 5px 0 0;overflow:hidden"><i style="flex:${d.fixed};background:#A893EC"></i><i style="flex:${d.save};background:#9FD9F0"></i><i style="flex:${d.vari};background:#5ECBB9"></i><i style="flex:${d.spec};background:#F6C1B4"></i></div>
    </div><span style="font-size:10px;color:var(--sub)">${Number(d.k.slice(5))}</span></div>`).join('')}</div>
-   <div class="legend"><span><i style="background:var(--m100)"></i>수입</span><span><i style="background:#A893EC"></i>고정</span><span><i style="background:#9FD9F0"></i>저축·원금</span><span><i style="background:#5ECBB9"></i>변동</span><span><i style="background:#F6C1B4"></i>특별</span></div></section>
-  <table class="t"><thead><tr><th>월</th><th>수입</th><th>지출</th><th>저축·원금</th><th>남음</th></tr></thead><tbody>${data.map(d => { const ex = d.fixed + d.vari + d.spec, left = d.inc - ex - d.save; return `<tr style="${d.k === curKey() ? 'background:var(--m50);' : ''}${!d.inc && !ex && !d.save ? 'opacity:.35' : ''}"><th>${Number(d.k.slice(5))}월</th><td class="n">${fmt(d.inc)}</td><td class="n">${fmt(ex)}</td><td class="n">${fmt(d.save)}</td><td class="n ${left < 0 ? 'neg' : 'pos'}">${sgn(left)}</td></tr>`; }).join('')}${(() => { const I = sum(data, d => d.inc), E = sum(data, d => d.fixed + d.vari + d.spec), V = sum(data, d => d.save), L = I - E - V; return `<tr style="border-top:2px solid var(--line2)"><th>합계</th><td class="n"><b>${fmt(I)}</b></td><td class="n"><b>${fmt(E)}</b></td><td class="n"><b>${fmt(V)}</b></td><td class="n ${L < 0 ? 'neg' : 'pos'}"><b>${sgn(L)}</b></td></tr>`; })()}</tbody></table>
+   <div class="legend">${[['inc', 'var(--m100)', '수입'], ['fixed', '#A893EC', '고정'], ['save', '#9FD9F0', '저축·원금'], ['vari', '#5ECBB9', '변동'], ['spec', '#F6C1B4', '특별']].map(([k, c, l]) => `<button style="border:0;background:none;padding:0;display:inline-flex;align-items:center;gap:4px;font:inherit;color:inherit" data-a="spendDetail" data-k="${k}"><i style="background:${c}"></i>${l} ›</button>`).join('')}</div>
+   <div class="xs">표의 숫자나 색 이름을 누르면 그 합계에 들어간 내역이 보여요.</div></section>
+  <table class="t"><thead><tr><th>월</th><th>수입</th><th>지출</th><th>저축·원금</th><th>남음</th></tr></thead><tbody>${data.map(d => { const ex = d.fixed + d.vari + d.spec, left = d.inc - ex - d.save; const cell = (k, v, cls = '') => `<td class="n ${cls}" data-a="spendDetail" data-k="${k}" data-m="${d.k}" style="cursor:pointer;text-decoration:underline dotted var(--line2);text-underline-offset:3px">${v}</td>`; return `<tr style="${d.k === curKey() ? 'background:var(--m50);' : ''}${!d.inc && !ex && !d.save ? 'opacity:.35' : ''}"><th>${Number(d.k.slice(5))}월</th>${cell('inc', fmt(d.inc))}${cell('exp', fmt(ex))}${cell('save', fmt(d.save))}${cell('left', sgn(left), left < 0 ? 'neg' : 'pos')}</tr>`; }).join('')}${(() => { const I = sum(data, d => d.inc), E = sum(data, d => d.fixed + d.vari + d.spec), V = sum(data, d => d.save), L = I - E - V; return `<tr style="border-top:2px solid var(--line2)"><th>합계</th><td class="n"><b>${fmt(I)}</b></td><td class="n"><b>${fmt(E)}</b></td><td class="n"><b>${fmt(V)}</b></td><td class="n ${L < 0 ? 'neg' : 'pos'}"><b>${sgn(L)}</b></td></tr>`; })()}</tbody></table>
   <section class="card"><h2 class="h2">${keyLabel(curKey()).slice(5)} 변동지출 비중</h2>
    <div style="display:flex;height:14px;border-radius:99px;overflow:hidden">${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([c, v], i) => `<div style="width:${v / tot * 100}%;background:${cols[i % 10]}"></div>`).join('')}</div>
-   <div class="legend">${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([c, v], i) => `<span><i style="background:${cols[i % 10]}"></i>${esc(c)} ${Math.round(v / tot * 100)}%</span>`).join('') || '<span>기록 없음</span>'}</div></section>`;
+   <div class="legend">${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([c, v], i) => `<button style="border:0;background:none;padding:0;display:inline-flex;align-items:center;gap:4px;font:inherit;color:inherit" data-a="spendDetail" data-k="cat" data-c="${esc(c)}"><i style="background:${cols[i % 10]}"></i>${esc(c)} ${Math.round(v / tot * 100)}%</button>`).join('') || '<span>기록 없음</span>'}</div></section>`;
 }
 
+/* 쓴 돈 기준 숫자 → 세부 내역 (monthSummary와 같은 기준) */
+function spendLists(key) {
+  const tx = sortTx(txIn(periodRange(key)));
+  return {
+    inc: tx.filter(t => t.type === 'income'),
+    fixed: tx.filter(t => budgetable(t) && t.kind === 'fixed'),
+    vari: tx.filter(t => budgetable(t) && t.kind === 'variable'),
+    spec: tx.filter(t => isHouseExp(t) && t.kind === 'special'),
+    saved: tx.filter(t => t.type === 'transfer' && t.toSaving),
+    principal: tx.filter(t => t.loanPart === 'principal'),
+  };
+}
+ACT.spendDetail = el => spendDetailSheet(el.dataset.k, el.dataset.m || curKey(), el.dataset.c);
+function spendDetailSheet(kind, key, catName) {
+  let K = kind, M = key; const C = catName;
+  const sh = openSheet('<div id="sdB" class="col" style="gap:14px"></div>'), B = $('#sdB', sh);
+  const kindLbl = t => t.kind === 'fixed' ? '고정지출' : t.kind === 'special' ? '특별지출' : '변동지출';
+  const sName = id => S.savings.find(s => s.id === id)?.name || '저축', lName = id => S.loans.find(l => l.id === id)?.name || '대출';
+  const TABS = [['inc', '수입'], ['exp', '지출'], ['fixed', '고정'], ['vari', '변동'], ['spec', '특별'], ['save', '저축·원금'], ['left', '남음']];
+  const draw = () => {
+    const L = spendLists(M), r = periodRange(M);
+    const exp = [...L.fixed, ...L.vari, ...L.spec];
+    const defs = {
+      inc: ['수입', L.inc, t => t.incomeKind === 'irregular' ? '비정기수입' : '정기수입'],
+      exp: ['지출 (고정+변동+특별)', exp, kindLbl],
+      fixed: ['고정지출', L.fixed, t => t.cat || '기타'],
+      vari: ['변동지출', L.vari, t => t.cat || '기타'],
+      spec: ['특별지출', L.spec, t => t.cat || '기타'],
+      save: ['저축·대출 원금', [...L.saved, ...L.principal], t => t.toSaving ? '저축 · ' + sName(t.toSaving) : '원금 · ' + lName(t.loanId)],
+      cat: [`변동지출 · ${C}`, L.vari.filter(t => t.cat === C), t => normMerchant(t.merchant) || t.name || t.cat],
+    };
+    const nav = `<div class="between"><button class="ibtn" style="background:var(--bg2);width:36px;height:36px" data-sd="prev" aria-label="이전 달">‹</button><div style="text-align:center"><b>${keyLabel(M)}</b><div class="xs">${md(r[0])}~${md(r[1])}</div></div><button class="ibtn" style="background:var(--bg2);width:36px;height:36px" data-sd="next" aria-label="다음 달">›</button></div>`;
+    const tabs = K === 'cat' ? '' : `<div class="chips" style="flex-wrap:nowrap;overflow-x:auto">${TABS.map(([k, l]) => `<button class="chip ${K === k ? 'on' : ''}" style="flex:none" data-sd="tab" data-v="${k}">${l}</button>`).join('')}</div>`;
+    if (K === 'left') {
+      const inc = sum(L.inc, t => t.amount), ex = sum(exp, t => t.amount), sv = sum([...L.saved, ...L.principal], t => t.amount), left = inc - ex - sv;
+      const line = (k, l, v, cls = '') => `<button class="between" style="width:100%;background:none;border:0;padding:10px 0;border-bottom:1px solid var(--line);text-align:left" data-sd="tab" data-v="${k}"><span class="s">${l}</span><span><b class="n ${cls}">${v}</b> <span class="xs">›</span></span></button>`;
+      B.innerHTML = `${sheetHead('남은 돈 계산', '쓴 돈 기준')}${nav}${tabs}
+       <div class="card" style="gap:0;padding:4px 14px">${line('inc', '수입', won(inc), 'pos')}${line('exp', '− 지출 (고정+변동+특별)', won(ex))}${line('save', '− 저축·대출 원금', won(sv))}
+        <div class="between" style="padding:12px 0"><b>= 남음</b><b class="n ${left < 0 ? 'neg' : 'pos'}" style="font-size:18px">${sgn(left)}원</b></div></div>
+       <div class="xs" style="line-height:1.5">쓴 돈 기준이라 카드로 쓴 돈도 쓴 달에 들어가요. 통장에 실제로 남은 돈은 '통장 기준'에서 볼 수 있어요.</div>`;
+    } else {
+      const [title, list, g] = defs[K], tot = sum(list, t => t.amount);
+      const groups = groupBy(list, g), names = Object.keys(groups).sort((x, y) => sum(groups[y], t => t.amount) - sum(groups[x], t => t.amount));
+      const tone = K === 'inc' ? 'mint' : 'lav';
+      B.innerHTML = `${sheetHead(title, `쓴 돈 기준 · ${list.length}건`)}${nav}${tabs}
+       <div class="between ${tone}" style="border-radius:12px;padding:12px 14px"><b class="s">합계</b><b class="n" style="font-size:18px">${won(tot)}원</b></div>
+       ${names.length > 1 ? `<div class="card" style="gap:6px">${names.map(n => { const v = sum(groups[n], t => t.amount); return `<div class="col" style="gap:3px"><div class="between s"><b>${esc(n)} <span class="xs">${groups[n].length}건</span></b><b class="n">${won(v)}</b></div><div style="height:6px;border-radius:99px;background:var(--bg2)"><div style="height:100%;width:${Math.max(0, v) / Math.max(1, tot) * 100}%;background:${K === 'inc' ? 'var(--m400)' : '#A893EC'};border-radius:99px"></div></div></div>`; }).join('')}</div>` : ''}
+       ${names.length ? names.map(n => `<section class="col" style="gap:4px"><div class="between xs" style="font-weight:700;padding:0 2px"><span>${esc(n)}</span><span>${fmt(sum(groups[n], t => t.amount))}</span></div>
+         <div class="card" style="gap:0;padding:2px 14px">${groups[n].map(t => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="editTxClose" data-id="${t.id}"><span class="xs" style="width:40px">${md(t.date)}</span><span class="grow"><span style="font-weight:600">${esc(t.name || t.merchant || t.cat)}</span>${t.amount < 0 ? ' <span class="tag t-m">환불</span>' : ''}<div class="xs">${esc([K === 'exp' ? t.cat : '', t.methodId ? method(t.methodId)?.name : '', (t.tags || []).map(memName).join('·')].filter(Boolean).join(' · '))}</div></span><b class="n ${t.amount < 0 || K === 'inc' ? 'pos' : ''}">${t.amount < 0 ? '+' + fmt(-t.amount) : fmt(t.amount)}</b></button>`).join('')}</div></section>`).join('') : '<div class="empty">이 달에 기록이 없어요</div>'}
+       <div class="xs">줄을 누르면 고칠 수 있어요. 환불(+)은 지출에서 빠진 금액이에요.</div>`;
+    }
+  };
+  B.addEventListener('click', e => {
+    const b = e.target.closest('[data-sd]'); if (!b) return;
+    if (b.dataset.sd === 'prev') M = shiftKey(M, -1); else if (b.dataset.sd === 'next') M = shiftKey(M, 1); else K = b.dataset.v;
+    draw(); sh.scrollTop = 0;
+  });
+  draw();
+}
 /* ----- 카드별 ----- */
 function anCards() {
   const cards = S.methods.filter(m => m.type === 'card'), others = S.methods.filter(m => m.type !== 'card');
@@ -2563,8 +2634,10 @@ function refundLate(r) { return todayS() > refundDue(r); }
 function refundComplete(r, amount, date, how, attr) {
   const orig = S.tx.find(t => t.id === r.txId);
   attr = attr || r.attr || S.settings.refundAttr || 'refund';
-  const usePurchase = attr === 'purchase' && orig && orig.date;
-  Object.assign(r, { status: 'done', doneDate: date, doneAmount: amount, how, attr: usePurchase ? 'purchase' : 'refund' });
+  // 산 날과 환불 받은 날이 같은 가계부 달이면 어느 쪽이든 합계가 같으니, 헷갈리지 않게 산 날 옆에 붙여요
+  const sameMonth = orig && orig.date && periodKeyOf(orig.date) === periodKeyOf(date);
+  const usePurchase = !!(orig && orig.date && (attr === 'purchase' || sameMonth));
+  Object.assign(r, { status: 'done', doneDate: date, doneAmount: amount, how, attr: attr === 'purchase' ? 'purchase' : 'refund' });
   S.tx = S.tx.filter(t => t.refundId !== r.id);
   S.tx.push({ id: uid(), type: 'expense', kind: orig?.kind || 'variable', cat: orig?.cat || r.cat || '기타', merchant: r.merchant, name: '환불 · ' + (r.name || r.merchant), amount: -Math.abs(amount), date: usePurchase ? orig.date : date, billDate: date, memo: usePurchase ? `${md(date)} 환불 입금 · 산 달에서 뺌` : '', methodId: how === '카드 승인 취소' ? (r.methodId || orig?.methodId || '') : '', need: orig?.need || 'must', tags: orig?.tags || [], split: orig?.split ? Object.fromEntries(Object.entries(orig.split).map(([k, v]) => [k, -Math.abs(v) * amount / (orig.amount || amount)])) : null, source: 'home', refundId: r.id, fromSaving: orig?.fromSaving });
 }
@@ -2587,7 +2660,7 @@ function refundSheet(r0) {
     ${isNew ? '<button class="btn" data-r="save">환불 대기에 넣기</button>' : `
     <div class="card mint" style="border:0"><b>환불이 들어왔나요?</b>
       <div class="chips">${HOWS.map(x => `<button class="chip ${D.how === x ? 'mon' : ''}" data-r="how" data-v="${x}">${x}</button>`).join('')}</div>
-      <div class="col" style="gap:6px"><div class="s" style="font-weight:700">어느 달 지출에서 뺄까요?</div>
+      <div class="col" style="gap:6px"><div class="s" style="font-weight:700">어느 달 지출에서 뺄까요?</div>${t && periodKeyOf(t.date) === periodKeyOf(D.doneDate || todayS()) ? `<div class="xs mint" style="border-radius:10px;padding:8px 10px;line-height:1.5">산 날(${md(t.date)})과 같은 달이라 어느 쪽을 골라도 <b style="color:var(--ink)">산 날 옆에</b> 환불이 기록돼요. 오늘 지출로 따로 생기지 않아요.</div>` : ''}
         <div class="opt"><button class="${(D.attr || S.settings.refundAttr || 'refund') === 'refund' ? 'on' : ''}" data-r="attr" data-v="refund">환불받은 달</button><button class="${(D.attr || S.settings.refundAttr || 'refund') === 'purchase' ? 'on' : ''}" data-r="attr" data-v="purchase" ${t ? '' : 'disabled style="opacity:.4"'}>산 달${t ? ` (${pd(t.date).getMonth() + 1}월)` : ''}</button></div>
         <div class="xs">${(D.attr || S.settings.refundAttr || 'refund') === 'purchase' ? '산 달의 카테고리 지출이 정확해져요. 카드 청구액은 실제 취소된 날짜 기준으로 계산돼요.' + (t && S.settings.monthStart && S.settles[periodKeyOf(t.date)]?.done ? ' <b class="neg">이미 결산한 달이라 결산 숫자가 바뀌어요.</b>' : '') : '실제 돈이 들어온 달에서 빠져요. 카드 청구액·통장 흐름과 맞아요.'}${t ? '' : ' (원래 결제 기록이 없어서 환불받은 달에서만 뺄 수 있어요)'}</div></div>
       <div class="grid2"><label class="f">들어온 금액<input class="in n" id="rfDA" inputmode="numeric" value="${fmt(D.doneAmount ?? D.amount)}"></label><label class="f">들어온 날<input class="in" type="date" id="rfDD" value="${D.doneDate || todayS()}"></label></div>
