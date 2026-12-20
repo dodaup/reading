@@ -613,6 +613,7 @@ SCREENS.home = () => {
   const used = sum(segs, s => s[1]);
   const empty = !S.tx.length && !S.fixed.length && !S.incomes.length;
   return `${monthNav()}
+  ${refundDupeCard()}
   ${refundWaiting().some(refundLate) ? refundHomeCard() : ''}
   ${empty ? `<div class="card lav" style="border:0"><b>처음 오셨네요!</b><div class="s" style="line-height:1.6">① 설정에서 한 달 시작일·카드를 등록하고 ② 가계부 › 수입에 급여, 지출 › 고정에 보험·학원비 등을 넣은 뒤 ③ 예산을 짜면 홈이 채워져요. 먼저 둘러보려면 설정 › '예시 데이터 넣기'를 눌러 보세요.</div><div class="grid2"><button class="btn sm l" data-a="go" data-tab="settings">설정 열기</button><button class="btn sm ghost" data-a="go" data-tab="book" data-sub="budget">예산 짜기</button></div></div>` : ''}
   <section class="hero mint">
@@ -734,7 +735,7 @@ function parseSms(text) {
     const amts = [...flat.matchAll(/([\d,]{1,13})\s*원/g)].filter(m => !/누적|잔액|한도/.test(flat.slice(Math.max(0, m.index - 6), m.index)));
     if (!amts.length) continue;
     const amount = num(amts[0][1]); if (!amount) continue;
-    const cancel = /취소/.test(flat);
+    const cancel = /취소|환불/.test(flat);
     const dm = flat.match(/(\d{1,2})[\/.\-월]\s?(\d{1,2})일?/);
     let date = todayS();
     if (dm) { let y = now.getFullYear(); const mo = Number(dm[1]), d = Number(dm[2]); if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) { date = mkDate(y, mo, d); if (date > todayS()) date = mkDate(y - 1, mo, d); } }
@@ -842,7 +843,7 @@ function openInput(preset = {}) {
     else if (k === 'tgt') F.target = v;
     else if (k === 'toWallet') F.toWallet = !F.toWallet;
     else if (k === 'fromReserve') F.fromReserve = !F.fromReserve;
-    else if (k === 'parse') { F.smsText = $('#smsT', body).value; F.parsed = parseSms(F.smsText).map(p => ({ ...p, on: true, cat: guessCat(p.merchant), methodId: matchMethod(p.card, p.last4)?.id || '' })); }
+    else if (k === 'parse') { F.smsText = $('#smsT', body).value; F.parsed = parseSms(F.smsText).map(p => ({ ...p, on: !(p.cancel && cancelDone(p)), dup: p.cancel && cancelDone(p), cat: guessCat(p.merchant), methodId: matchMethod(p.card, p.last4)?.id || '' })); }
     else if (k === 'pOn') { const p = (F.parsed || F.sheetRows)[Number(v)]; p.on = !p.on; }
     else if (k === 'saveBatch') return saveBatch(F, body);
     else if (k === 'save') return saveInput(F, body);
@@ -869,10 +870,13 @@ function openInput(preset = {}) {
 function buildSheetRows(F) {
   const { head, di, ai, mi } = F.sheetCols, rows = F.sheetRaw.slice(head + 1);
   F.sheetRows = rows.map(r => {
-    const date = normDate(r[di]), amount = num(r[ai]), merchant = mi >= 0 ? String(r[mi] || '').trim() : '';
-    if (!date || !amount) return null;
-    const dup = S.tx.some(t => t.date === date && t.amount === amount && normMerchant(t.merchant) === normMerchant(merchant));
-    return { date, amount, merchant, cat: guessCat(merchant), on: !dup && amount > 0, dup };
+    const date = normDate(r[di]), raw = num(r[ai]), merchant = mi >= 0 ? String(r[mi] || '').trim() : '';
+    if (!date || !raw) return null;
+    // 카드사 엑셀의 취소·환불 줄: 금액이 마이너스이거나, 상태 칸에 '취소/환불'이 적혀 있음
+    const cancel = raw < 0 || r.some((x, j) => j !== mi && /취소|환불|반품/.test(String(x)));
+    const amount = Math.abs(raw);
+    const dup = cancel ? cancelDone({ date, amount, merchant }) : S.tx.some(t => t.date === date && t.amount === amount && normMerchant(t.merchant) === normMerchant(merchant));
+    return { date, amount, merchant, cat: guessCat(merchant), cancel, on: !dup, dup };
   }).filter(Boolean);
 }
 function readFields(F, body) {
@@ -999,7 +1003,7 @@ function batchList(F, arr) {
   return `<label class="f">결제수단 (모두 같으면 선택)<select class="in" id="bMeth">${methodOptions(F.batchMethod || '', true)}</select></label>
   <div class="col" style="gap:6px">${arr.map((p, i) => `<div class="item" style="padding:10px 12px;${p.on ? '' : 'opacity:.5'}">
     <button class="chk ${p.on ? 'on' : ''}" data-i="pOn" data-v="${i}" aria-label="선택">${p.on ? '✓' : ''}</button>
-    <div class="grow"><div style="font-size:14px;font-weight:700">${esc(p.merchant || '(지출처 없음)')}${p.cancel ? ` <span class="tag t-m">취소 → ${matchCancel(p)?.kind === 'refund' ? '대기 환불 확인' : '환불로 기록'}</span>` : ''}${p.dup ? ' <span class="tag t-g">이미 있음</span>' : ''}</div><div class="xs">${md(p.date)}${p.time ? ' ' + p.time : ''}${p.card ? ' · ' + esc(p.card) : ''}</div></div>
+    <div class="grow"><div style="font-size:14px;font-weight:700">${esc(p.merchant || '(지출처 없음)')}${p.cancel ? (p.dup ? ' <span class="tag t-g">이미 환불됨 · 건너뜀</span>' : ` <span class="tag t-m">취소 → ${matchCancel(p)?.kind === 'refund' ? '대기 환불 확인' : '환불로 기록'}</span>`) : ''}${p.dup ? ' <span class="tag t-g">이미 있음</span>' : ''}</div><div class="xs">${md(p.date)}${p.time ? ' ' + p.time : ''}${p.card ? ' · ' + esc(p.card) : ''}</div></div>
     <div style="text-align:right"><b class="n">${fmt(p.amount)}</b><select data-pc="${i}" style="display:block;border:0;background:none;font-size:12px;color:var(--lt);font-weight:700;margin-top:2px">${S.cats.map(c => `<option ${c === p.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div></div>`).join('')}</div>
   <button class="btn" data-i="saveBatch">${on.length}건 저장 · ${fmt(sum(on, p => p.cancel ? -p.amount : p.amount))}원</button>`;
 }
@@ -1184,6 +1188,7 @@ ACT.moveBudget = () => {
 function spendView() {
   const k = UI.spendKind;
   return `<div class="chips">${[['fixed', '고정'], ['variable', '변동'], ['special', '특별'], ['refund', '환불' + (refundWaiting().length ? ' ' + refundWaiting().length : '')], ['xfer', '이체'], ['all', '전체 내역']].map(([v, l]) => `<button class="chip ${k === v ? 'on' : ''}" data-a="go" data-kind="${v}">${l}</button>`).join('')}</div>
+  ${refundDupeCard()}
   ${({ fixed: fixedView, variable: () => txListView(t => t.kind === 'variable'), special: specialView, refund: refundView, xfer: transferView, all: () => txListView(() => true, true) })[k]()}`;
 }
 function fixedView() {
@@ -2697,6 +2702,37 @@ ACT.refundNew = el => { closeAllSheets(); refundSheet({ txId: el.dataset.id || '
 ACT.refundOpen = el => refundSheet(S.refunds.find(r => r.id === el.dataset.id));
 
 /* 카드 취소 문자 → 대기 중 환불과 맞추기 */
+// 이 취소가 이미 환불로 기록돼 있나? (같은 금액·가맹점, 날짜 ±5일)
+function cancelDone(p) {
+  const m = normMerchant(p.merchant);
+  return (S.refunds || []).some(r => r.status === 'done' && Math.abs((r.doneAmount ?? r.amount) - p.amount) < 1 && (!m || normMerchant(r.merchant) === m || (r.name || '').includes(m)) && Math.abs(diffDays(r.doneDate || p.date, p.date)) <= 5);
+}
+// 환불된 결제가 '지출'로 한 번 더 기록된 것으로 보이는 기록 (취소 문자·엑셀 줄이 지출로 들어간 경우)
+function refundDupes() {
+  const out = [];
+  for (const r of (S.refunds || []).filter(r => r.status === 'done')) {
+    const orig = S.tx.find(t => t.id === r.txId), amt = r.doneAmount ?? r.amount, m = normMerchant(r.merchant || orig?.merchant || '');
+    for (const t of S.tx) {
+      if (t.type !== 'expense' || t.amount <= 0 || t.refundId || t.id === r.txId || out.some(o => o.t === t)) continue;
+      if (Math.abs(t.amount - amt) >= 1 || (m && normMerchant(t.merchant) !== m)) continue;
+      if (Math.abs(diffDays(r.doneDate || t.date, t.date)) > 5 || (orig && t.date <= orig.date)) continue;
+      out.push({ t, r, orig });
+    }
+  }
+  return out;
+}
+ACT.refundDupes = () => {
+  const D = refundDupes();
+  const sh = openSheet(`${sheetHead('환불이 지출로 한 번 더 기록됐어요', D.length + '건')}
+   <div class="xs gray" style="border-radius:12px;padding:10px 12px;line-height:1.55">환불(취소)된 결제와 <b style="color:var(--ink)">같은 가게·같은 금액</b>이 환불받은 날 근처에 <b style="color:var(--ink)">지출(+)</b>로 또 들어가 있어요. 카드 취소 문자나 카드사 엑셀의 취소 줄이 지출로 저장된 경우예요. 환불은 이미 −로 빠져 있으니 이 기록은 지우면 돼요.</div>
+   <div class="card" style="gap:0;padding:2px 14px">${D.map(({ t, orig }) => `<label class="li" style="cursor:pointer"><input type="checkbox" class="rdx" value="${t.id}" checked style="width:20px;height:20px;accent-color:var(--m400)"><span class="grow"><span style="font-weight:600">${md(t.date)} ${esc(t.name || t.merchant)}</span><div class="xs">${orig ? `원래 결제 ${md(orig.date)} · ` : ''}${esc(method(t.methodId)?.name || '')}</div></span><b class="n">${fmt(t.amount)}</b></label>`).join('')}</div>
+   <button class="btn" id="rdOk">체크한 기록 지우기</button>`);
+  $('#rdOk', sh).onclick = () => { const ids = $$('.rdx:checked', sh).map(x => x.value); if (!ids.length) return closeSheet(); S.tx = S.tx.filter(t => !ids.includes(t.id)); S.wallet = S.wallet.filter(w => !ids.includes(w.txId)); closeSheet(); commit(); toast(`${ids.length}건을 지웠어요`); };
+};
+function refundDupeCard() {
+  const D = refundDupes(); if (!D.length) return '';
+  return `<button class="card coral" style="border:0;text-align:left;gap:4px" data-a="refundDupes"><b class="s" style="color:var(--ct)">⚠️ 환불된 결제가 지출로 한 번 더 기록된 것 같아요 · ${D.length}건 ›</b><div class="xs">${D.slice(0, 2).map(d => `${md(d.t.date)} ${esc(d.t.name || d.t.merchant)} ${fmt(d.t.amount)}원`).join(', ')}${D.length > 2 ? ' 외' : ''} — 눌러서 확인하고 지워요</div></button>`;
+}
 function matchCancel(p) {
   const m = normMerchant(p.merchant);
   const w = refundWaiting().find(r => Math.abs(r.amount - p.amount) < 1 && (!m || normMerchant(r.merchant) === m || (r.name || '').includes(m)));
@@ -2706,6 +2742,7 @@ function matchCancel(p) {
   return null;
 }
 function applyCancel(p, methodId) {
+  if (cancelDone(p)) return '이미 환불됨';
   const m = matchCancel(p);
   if (m && m.kind === 'refund') { refundComplete(m.r, p.amount, p.date, '카드 승인 취소'); return '대기 환불 확인'; }
   const t = m?.t;
