@@ -440,9 +440,9 @@ async function rdWrite(sh,key,obj){const F=FB.F;await F.setDoc(F.doc(FB.db,'fam'
 async function rdNewItem(title,cat,lib,extra){const it={id:uid('t'),type:cat==='heul'?'video':'book',title,author:'',pages:0,cover:'',isbn:'',lang:cat==='kor'?'ko':'en',ar:'',lexile:'',il:'',jstage:'',area:'',kind:'',hold:lib?'lib':'own',folder:'',due:lib?addD(today(),+(RD.settings.loanDays||14)):'',series:'',seriesNo:'',link:'',memo:'아이가 추가함 · 확인 필요',created:now(),upd:now(),...(extra||{})};
  if(cat==='heul'){it.platform='etc';it.genre='';it.hold='none';it.due=''}
  await rdWrite('items_'+(hashR(it.id)%32),'items~'+it.id,it);RD.items[it.id]=it;return it.id}
-async function rdLog(pid,cat,itemId,date,min,done,pages){let e=Object.values(RD.entries).find(x=>x.pid===pid&&x.cat===cat&&x.itemId===itemId&&(cat==='heul'?true:x.status==='reading'));
+async function rdLog(pid,cat,itemId,date,min,done,pg){let e=Object.values(RD.entries).find(x=>x.pid===pid&&x.cat===cat&&x.itemId===itemId&&(cat==='heul'?true:x.status==='reading'));
  e=e?JSON.parse(JSON.stringify(e)):{id:uid('e'),pid,cat,itemId,status:cat==='heul'?'log':'reading',created:now(),doneAt:'',rating:0,memo:'',logs:[]};
- const lid=uid('l');e.logs=(e.logs||[]).concat([{id:lid,date,min,pages:+pages||0}]);let wasDone=false;if(done&&e.status==='reading'){e.status='done';e.doneAt=date;wasDone=true}e.upd=now();
+ const lid=uid('l');e.logs=(e.logs||[]).concat([Object.assign({id:lid,date,min,pages:0},pg||{})]);let wasDone=false;if(done&&e.status==='reading'){e.status='done';e.doneAt=date;wasDone=true}e.upd=now();
  await rdWrite('ent_'+pid+'_'+ds(new Date(e.created||0)).slice(0,7),'entries~'+e.id,e);RD.entries[e.id]=e;return{eid:e.id,lid,wasDone}}
 async function rdUnlog(eid,lid,wasDone){const e0=RD.entries[eid];if(!e0)return;const e=JSON.parse(JSON.stringify(e0));e.logs=(e.logs||[]).filter(l=>l.id!==lid);if(wasDone&&e.status==='done'){e.status='reading';e.doneAt=''}e.upd=now();if(!e.logs.length){e.del=1}
  await rdWrite('ent_'+e.pid+'_'+ds(new Date(e.created||0)).slice(0,7),'entries~'+e.id,e);if(e.del)delete RD.entries[e.id];else RD.entries[e.id]=e}
@@ -1112,10 +1112,18 @@ const covImg=(b,w,h,r=6)=>{const s=covSrc(b),kc=KIND_COL[kindOf(b)]||KIND_COL['�
 function bookBtn(b,badge){const on=P.rd.some(r=>r.id===b.id);return `<button class="bk${on?' on':''}" style="width:100px;flex-shrink:0;scroll-snap-align:start" data-a="rdPick" data-id="${b.id}">${covImg(b,52,70)}<span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${on?'✓ ':''}${esc(b.title)}</span>${badge?`<span class="badge" style="background:${/빌린/.test(badge)?'#FFF1C9;color:#7A5B00':'#FBE3EC;color:#8A3A57'}">${esc(badge)}</span>`:''}</button>`}
 const rdResH=it=>rdSearch(P.q||'',it.rcat).map(b=>bookBtn(b,'')).join('');
 /* 이어 읽기: 이 책을 지난번에 읽은 마지막 쪽 (아이·독서 종류별). 다 읽은 책을 다시 읽으면 1쪽부터 */
+/* 독서앱에 넘길 쪽 번호 · 시작 시각 */
+function rdPgLog(r,st){const o={t:hm2(minOf(st)|0)};const a=+r.sp||0,b=+r.ep||0;if(b){if(a){o.p1=a;o.pages=b-a+1}o.p2=b}else if(a&&!r.auto)o.p1=a;return o}
 function rdLastPg(k,cat,id,before,skip){const L=vals(S.sess).filter(s=>s.kid===k.id&&s.id!==skip&&s.st<before&&(item(s.it)||{}).rcat===cat).sort((a,b)=>b.st-a.st);
- for(const s of L){const x=(s.books||[]).find(b=>b.id===id);if(x&&(x.done||+x.ep))return x.done?{done:1}:{ep:+x.ep}}return null}
+ for(const s of L){const x=(s.books||[]).find(b=>b.id===id);if(x&&(x.done||+x.ep))return x.done?{done:1,at:s.date+hm2(minOf(s.st)|0)}:{ep:+x.ep,at:s.date+hm2(minOf(s.st)|0)}}return null}
 function rdStartPg(id){const k=kid(),cat=(item(P.it)||{}).rcat,b=RD.items[id]||{};if(b.type==='video'||cat==='heul')return '';
- const L=rdLastPg(k,cat,id,P.st,P.edit);if(L)return L.done||(+b.pages&&L.ep>=+b.pages)?'1':String(L.ep+1);
+ let L=rdLastPg(k,cat,id,P.st,P.edit);
+ /* 독서앱에서 엄마가 넣은 기록이 더 나중이면 그 마지막 쪽부터 이어요 */
+ const E=Object.values(RD.entries).filter(e=>e.pid===k.rp&&e.cat===cat&&e.itemId===id),cur=E.find(e=>e.status==='reading'),old=P.edit&&S.sess[P.edit],own=new Set(((old&&old.rds)||[]).map(x=>x.lid)),lim=dateOf(P.st)+hm2(minOf(P.st)|0);
+ if(!P.edit&&E.length&&!cur)return '1';
+ const key=l=>l.date+(l.t||'');let sum=0;if(cur)for(const l of (cur.logs||[]).filter(l=>!own.has(l.id)&&key(l)<=lim).sort((a,b)=>key(a).localeCompare(key(b)))){sum=+l.p2||sum+(+l.pages||0);if(+l.p2&&(!L||key(l)>L.at))L={ep:+l.p2,at:key(l)}}
+ if(!L&&sum)L={ep:sum};
+ if(L)return L.done||(+b.pages&&L.ep>=+b.pages)?'1':String(L.ep+1);
  /* 쪽수 없이 읽던 책은 어디부터인지 몰라서 비워 둬요 */
  return Object.values(RD.entries).some(e=>e.pid===k.rp&&e.cat===cat&&e.itemId===id&&e.status==='reading'&&(e.logs||[]).length)?'':'1'}
 function rdAdd(id,done){const sp=rdStartPg(id);P.rd.push({id,done:!!done,sp,ep:'',auto:!!sp})}
@@ -1168,7 +1176,7 @@ async function saveSess(){const k=kid(),it=item(P.it);if(!it)return;const date=d
   if(old)await unlinkSess(old);
   s.rds=[];s.rd=null;s.mt=null;
   if(it.rcat&&k.rp&&RD.ok&&rdSel.length){const each=Math.floor(n/rdSel.length),rest=Math.round(n)-each*rdSel.length;const ts=[];
-   for(let i=0;i<rdSel.length;i++){const r=rdSel[i];const m=each+(i<rest?1:0);const res=await rdLog(k.rp,it.rcat,r.id,date,m,r.done&&it.rcat!=='heul',it.rcat!=='heul'&&+r.sp&&+r.ep?+r.ep-+r.sp+1:0);s.rds.push({...res,id:r.id});ts.push((RD.items[r.id]||{}).title||'')}
+   for(let i=0;i<rdSel.length;i++){const r=rdSel[i];const m=each+(i<rest?1:0);const res=await rdLog(k.rp,it.rcat,r.id,date,m,r.done&&it.rcat!=='heul',it.rcat==='heul'?null:rdPgLog(r,s.st));s.rds.push({...res,id:r.id});ts.push((RD.items[r.id]||{}).title||'')}
    s.rdT=ts.length>1?ts[0]+' 외 '+(ts.length-1)+'권':ts[0]}else s.rdT='';
   if(it.math&&k.mk&&MT.ok&&mtSel){const r=await mtLog(k.mk,mtSel,date,n,{unitId:s.mUid||'',sp:s.msp||'',ep:s.mep||'',unitT:s.mUid?'':(s.mu||'')});s.mt=r;s.mtT=mtSel==='@calc'?'연산':mtSel==='@ex'?'기타':((MT.books.find(b=>b.id===mtSel)||{}).name||'')}else s.mtT='';
   put('sess',s);if(!U.view&&U.tab==='today'&&!document.querySelector('#sheet.on'))render();
