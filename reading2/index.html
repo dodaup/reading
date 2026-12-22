@@ -61,6 +61,7 @@ main{padding:0 12px}
 .cv{border-radius:5px;overflow:hidden;position:relative;flex-shrink:0;display:flex;align-items:flex-end;padding:3px;font-size:10px;line-height:1.15;font-weight:600;color:#fff}
 .cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cv span{position:relative;word-break:break-all}
+.cv img+span{visibility:hidden}
 .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:7px;background:var(--soft);color:var(--t2);margin:2px 3px 0 0}
 #nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
 #nav .in{display:flex;max-width:720px;width:100%}
@@ -379,8 +380,9 @@ const curPids=()=>U.pid==='all'?profs().map(p=>p.id):[U.pid];
 function av(p,sz){const c=pc(p);sz=sz||34;return `<span class="av" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.4)}px;background:${c.bg};color:${c.fg}">${esc((p.name||'?').charAt(0))}</span>`}
 const olCover=isbn=>isbn?'https://covers.openlibrary.org/b/isbn/'+String(isbn).replace(/[^0-9X]/gi,'')+'-M.jpg?default=false':'';
 const covSrc=it=>it.cover||(it.type!=='video'?olCover(it.isbn):'');
-function cover(it,w){const col=COVC[hash(it.id||'x')%COVC.length];const h=Math.round(w*1.36);const src=covSrc(it);return `<div class="cv" style="width:${w}px;height:${h}px;background:${col}">${src?`<img src="${esc(src)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span>${esc((it.title||'').slice(0,24))}</span></div>`}
-function gridCover(it){const col=COVC[hash(it.id||'x')%COVC.length],src=covSrc(it);return `<div class="cv" style="background:${col}">${src?`<img src="${esc(src)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span>${esc((it.title||'').slice(0,30))}</span></div>`}
+/* 표지 사진이 있으면 표지 위 제목을 숨겨요 (.cv img+span). 사진이 없거나 못 불러오면 제목이 보여요 */
+function cover(it,w){const col=COVC[hash(it.id||'x')%COVC.length];const h=Math.round(w*1.36);const src=covSrc(it);return `<div class="cv" style="width:${w}px;height:${h}px;background:${col}">${src?`<img src="${esc(src)}" loading="lazy" referrerpolicy="no-referrer" onload="if(this.naturalWidth<=2)this.remove()" onerror="this.remove()">`:''}<span>${esc((it.title||'').slice(0,24))}</span></div>`}
+function gridCover(it){const col=COVC[hash(it.id||'x')%COVC.length],src=covSrc(it);return `<div class="cv" style="background:${col}">${src?`<img src="${esc(src)}" loading="lazy" referrerpolicy="no-referrer" onload="if(this.naturalWidth<=2)this.remove()" onerror="this.remove()">`:''}<span>${esc((it.title||'').slice(0,30))}</span></div>`}
 function ring(pct,col,sz){const r=sz/2-6,C=2*Math.PI*r,v=Math.round(pct*100);return `<svg width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${col}" stroke-opacity=".18" stroke-width="8"/>${pct>0?'':'<!--'}<circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(C*Math.min(1,pct)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 ${sz/2} ${sz/2})"/>${pct>0?'':'-->'}<text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" font-size="${Math.round(sz*.24)}" font-weight="700" fill="${col}">${v}%</text></svg>`}
 function cbar(c,cur,goal,u){const C=CATS[c];const r=goal?Math.min(1,cur/goal):0;const done=goal&&cur>=goal;return `<div class="cbar"><span class="n">${C.s}</span><div class="bar"><div style="width:${Math.round(r*100)}%;background:${C.c}"></div></div><span class="v"${done?` style="color:${C.fg};font-weight:600"`:''}>${fmtN(cur)}/${fmtN(goal)}${UNITS[u]}${done?' <i class="ti ti-check"></i>':''}</span></div>`}
 function empty(t){return `<div class="empty">${t}</div>`}
@@ -434,7 +436,7 @@ function vToday(){
  h+=`</div>`;
  h+=quick();
  const rd=vals(S.entries).filter(e=>e.pid===P.id&&e.status==='reading'&&item(e.itemId)).map(e=>({e,last:(e.logs||[]).reduce((m,l)=>l.date>m?l.date:m,'')})).sort((a,b)=>b.last.localeCompare(a.last)).slice(0,4);
- if(rd.length)h+=`<div class="lab" style="margin-top:14px">이어서 읽기</div><div class="card" style="padding:4px 12px;margin-top:4px">${rd.map(({e})=>{const it=item(e.itemId),pg=pagesRead(e),C=CATS[e.cat];return `<div class="item">${cover(it,34)}<div class="sp" style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600">${esc(it.title)}</div><div class="bar" style="margin:4px 0"><div style="width:${it.pages?Math.min(100,Math.round(pg/it.pages*100)):0}%;background:${C.c}"></div></div><div class="mut">${C.s} · ${it.pages?pg+' / '+it.pages+'쪽':pg+'쪽'}${it.ar?' · AR '+esc(it.ar):''}</div></div><button class="ib" style="color:${C.c}" data-a="recItem" data-id="${it.id}" data-cat="${e.cat}"><i class="ti ti-player-play"></i></button></div>`}).join('')}</div>`;
+ if(rd.length)h+=`<div class="lab" style="margin-top:14px">이어서 읽기</div><div class="card" style="padding:4px 12px;margin-top:4px">${rd.map(({e})=>{const it=item(e.itemId),pg=bkPos(e),C=CATS[e.cat];return `<div class="item">${cover(it,34)}<div class="sp" style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600">${esc(it.title)}</div><div class="bar" style="margin:4px 0"><div style="width:${it.pages?Math.min(100,Math.round(pg/it.pages*100)):0}%;background:${C.c}"></div></div><div class="mut">${C.s} · ${it.pages?pg+' / '+it.pages+'쪽':pg+'쪽'}${it.ar?' · AR '+esc(it.ar):''}</div></div><button class="ib" style="color:${C.c}" data-a="recItem" data-id="${it.id}" data-cat="${e.cat}"><i class="ti ti-player-play"></i></button></div>`}).join('')}</div>`;
  const G=gemsOf(P.id),re=G.gm-G.e%G.gm,rk=G.gm-G.k%G.gm;
  h+=`<div class="card row" style="background:#E6F1FB;border-color:#B5D4F4;color:#0C447C" data-a="tab" data-id="gems">${gsvg('dia','#378ADD',26)}<div class="sp" style="font-size:13px">다음 사파이어까지 <b>${re}분</b> · 다음 루비까지 <b style="color:#993C1D">${rk}분</b><div style="font-size:11px;color:#185FA5">영책·한책 ${G.gm}분마다 보석 1개</div></div></div>`;
  return h}
@@ -448,7 +450,7 @@ function recRange(){const r=U.rc,d=r.d;
  if(r.mode==='month'){const m=d.slice(0,8)+'01';const x=parseD(m);return[m,ds(new Date(x.getFullYear(),x.getMonth()+1,0))]}
  const a=r.from||today(),b=r.to||a;return a<=b?[a,b]:[b,a]}
 function wbIdx(pids){const W={};for(const e of vals(S.entries)){if(!WBC[e.cat]||!pids.includes(e.pid))continue;for(const l of e.logs||[]){if(!l.date)continue;const P=W[e.pid]=W[e.pid]||{},D=P[l.date]=P[l.date]||{};(D[e.cat]=D[e.cat]||[]).push([e,l])}}return W}
-function pgTxt(l){return l.p1&&l.p2?l.p1+'~'+l.p2+'쪽'+(l.pages&&l.pages!==l.p2-l.p1+1?' ('+l.pages+'쪽)':''):l.p1?l.p1+'쪽부터'+(l.pages?' '+l.pages+'쪽':''):l.pages?l.pages+'쪽':''}
+function pgTxt(l){return l.p1&&l.p2?l.p1+'~'+l.p2+'쪽'+(l.pages&&l.pages!==l.p2-l.p1+1?' ('+l.pages+'쪽)':''):l.p1?l.p1+'쪽부터'+(l.pages?' '+l.pages+'쪽':''):l.p2&&!l.pages?l.p2+'쪽까지':l.pages?l.pages+'쪽':''}
 function recCatCard(k,p,d,L,tot,man){const C=ALLC[k],wb=!!WBC[k];
  const it=id=>item(id)||{title:'(삭제된 항목)',id:'x'+id};
  /* 같은 책(같은 항목, 또는 제목이 같은 중복 항목)은 하나로 묶기 */
@@ -465,9 +467,10 @@ function recCatCard(k,p,d,L,tot,man){const C=ALLC[k],wb=!!WBC[k];
   const done=!wb&&R_.some(([e,l])=>e.status==='done'&&e.doneAt===d&&l.date===d);
   const units=wb?[...new Set(R_.map(([,l])=>l.unit).filter(Boolean))]:[];
   let pr='';if(wb){const a=R_.map(([,l])=>+l.p1).filter(Boolean),z=R_.map(([,l])=>+l.p2).filter(Boolean);pr=one?pgTxt(l0):a.length&&z.length?Math.min(...a)+'~'+Math.max(...z)+'쪽':sp?sp+'쪽':''}
-  const mm=[one?l0.t||'':'',sm?fmtMin(sm):'',wb?pr:(sp?sp+'쪽':'')].filter(Boolean).join(' · ');
+  else{const Q=R_.map(x=>x[1]).filter(l=>+l.pages||+l.p1||+l.p2);pr=one?pgTxt(l0):Q.length&&Q.every(l=>+l.p1&&+l.p2)?Math.min(...Q.map(l=>+l.p1))+'~'+Math.max(...Q.map(l=>+l.p2))+'쪽':sp?sp+'쪽':''}
+  const mm=[one?l0.t||'':'',sm?fmtMin(sm):'',pr].filter(Boolean).join(' · ');
   h+=`<div class="r" ${one?`data-a="editLog" data-e="${e0.id}" data-l="${l0.id}"`:'style="cursor:default"'}>${many?`<span class="n" style="background:${C.bg};color:${C.fg}">${i+1}</span>`:''}<span class="tt">${esc(x.title)}${units.length?` <span style="color:${C.fg};font-size:12px">· ${esc(units.join(', '))}</span>`:''}${done?` <b style="color:${C.fg};font-size:11px">완독</b>`:''}</span><span class="mm">${esc(mm)}</span></div>`;
-  if(!one)h+=`<div class="chips" style="margin:0 0 6px ${many?24:0}px;gap:4px">${R_.map(([e,l])=>`<button class="chip" style="font-size:11px;padding:2px 8px;border-color:${C.l}" data-a="editLog" data-e="${e.id}" data-l="${l.id}">${esc([l.t||'',l.min?fmtMin(l.min):'',wb?pgTxt(l):(l.pages?l.pages+'쪽':'')].filter(Boolean).join(' · ')||'기록')}</button>`).join('')}</div>`});
+  if(!one)h+=`<div class="chips" style="margin:0 0 6px ${many?24:0}px;gap:4px">${R_.map(([e,l])=>`<button class="chip" style="font-size:11px;padding:2px 8px;border-color:${C.l}" data-a="editLog" data-e="${e.id}" data-l="${l.id}">${esc([l.t||'',l.min?fmtMin(l.min):'',pgTxt(l)].filter(Boolean).join(' · ')||'기록')}</button>`).join('')}</div>`});
  return h+`</div></div></div>`}
 function vRec(){
  const pids=curPids().filter(Boolean);if(!pids.length)return empty('아이를 먼저 추가해 주세요.');
@@ -715,7 +718,21 @@ const shHead=(t,extra)=>`<div class="shh"><button class="ib" data-a="closeSheet"
 let R=null;
 function startRec(o){const ps=profs();const pid=U.pid&&U.pid!=='all'?U.pid:(ps[0]&&ps[0].id);R=Object.assign({cat:'eng',pids:new Set(pid?[pid]:[]),itemId:'',date:today(),t:nowHM(),unit:'',p1:'',p2:'',wpg:'',min:'',pages:'',done:false,rating:0,memo:'',q:'',res:null,busy:false,scan:false,tm:{run:false,start:0,acc:0},newVid:{title:'',platform:'netflix'}},o||{});const f=()=>sRec();f.onClose=()=>{stopTimer();stopScan();R=null};openSheet(f)}
 function recentFor(cat){const pids=[...R.pids];const m={};for(const e of vals(S.entries)){if(e.cat!==cat||!pids.includes(e.pid))continue;const last=(e.logs||[]).reduce((a,l)=>l.date>a?l.date:a,'');if(!m[e.itemId]||last>m[e.itemId])m[e.itemId]=last}return Object.entries(m).sort((a,b)=>b[1].localeCompare(a[1])).map(x=>item(x[0])).filter(Boolean).slice(0,8)}
-function prevPages(pid,itemId){const e=vals(S.entries).find(e=>e.pid===pid&&e.itemId===itemId&&e.status==='reading');return e?pagesRead(e):0}
+/* 책 어디까지 읽었나: 마지막 쪽 번호가 있으면 그 번호, 없으면 읽은 쪽수를 이어서 더해요 */
+function bkPos(e,to){let p=0;for(const l of (e.logs||[]).slice().sort((a,b)=>((a.date||'')+(a.t||'')).localeCompare((b.date||'')+(b.t||'')))){if(to&&l.date>to)continue;p=+l.p2||p+(+l.pages||0)}return p}
+function bkStart(pid,cat,itemId,to){const e=vals(S.entries).find(e=>e.pid===pid&&e.cat===cat&&e.itemId===itemId&&e.status==='reading');if(!e)return '1';const p=bkPos(e,to);return p?String(p+1):(e.logs||[]).length?'':'1'}
+/* 책을 고르면 시작 쪽을 저절로 채워요. 직접 고친 시작 쪽은 건드리지 않아요 */
+function bkFill(){if(R.cat==='heul'||WBC[R.cat]){R.bkI='';R.bkM=false;return}
+ if(!R.itemId){R.bkI='';return}
+ if(R.bkI!==R.itemId){if(R.bkI){R.bkM=false;R.p1='';R.p2='';R.pages=''}R.bkI=R.itemId}
+ const pid=[...R.pids][0];if(R.bkM||!pid)return;const p=bkStart(pid,R.cat,R.itemId,R.date);if(p!==R.p1){R.p1=p;bkCalc()}}
+/* 읽은 쪽수 = 마지막 쪽 - 시작 쪽 + 1 */
+function bkCalc(){const a=+R.p1,b=+R.p2;if(a&&b>=a){R.pages=String(b-a+1);R.pgA=true}else if(R.pgA){R.pages='';R.pgA=false}
+ const e=$('#rBPg');if(e)e.value=R.pages;bkDone()}
+function bkDone(){const it=item(R.itemId);if(!it||!it.pages)return;const end=+R.p2||(+R.p1&&+R.pages?+R.p1+ +R.pages-1:0),full=end>=+it.pages;
+ if(full&&!R.done){R.done=true;R.dnA=true}else if(!full&&R.done&&R.dnA){R.done=false;R.dnA=false}
+ const c=$('[data-a="rDone"]');if(c)c.classList.toggle('on',!!R.done)}
+function prevPages(pid,itemId){const e=vals(S.entries).find(e=>e.pid===pid&&e.itemId===itemId&&e.status==='reading'&&(!R||e.cat===R.cat));return e?bkPos(e):0}
 function wbList(subj){return vals(S.items).filter(x=>x.type==='wb'&&x.subj===subj)}
 function wbLast(pid,itemId){let b=null;for(const e of vals(S.entries))if(e.itemId===itemId&&(!pid||e.pid===pid))for(const l of e.logs||[])if(!b||(l.date+(l.t||''))>(b.date+(b.t||'')))b=l;return b}
 function wbUnits(itemId){const it=item(itemId),u=new Set(String((it&&it.units)||'').split(',').map(x=>x.trim()).filter(Boolean));for(const e of vals(S.entries))if(e.itemId===itemId)for(const l of e.logs||[])if(l.unit)u.add(l.unit);return [...u]}
@@ -727,7 +744,7 @@ function sRecWb(C,it){let h=`<span class="fl">문제집</span>`;
  if(R.cat==='math'){const us=it?wbUnits(it.id):[];h+=`<span class="fl">단원</span><input class="w100" list="unitList" placeholder="예: 3단원 곱셈" value="${esc(R.unit)}" data-in="rUnit"><datalist id="unitList">${us.map(u=>`<option value="${esc(u)}">`).join('')}</datalist>`}
  h+=`<span class="fl">푼 쪽</span><div class="row"><input type="number" inputmode="numeric" min="0" class="sp" placeholder="시작 쪽" value="${R.p1}" data-in="rP1"><span class="mut">~</span><input type="number" inputmode="numeric" min="0" class="sp" placeholder="끝 쪽" value="${R.p2}" data-in="rP2"><span class="mut">=</span><input type="number" inputmode="numeric" min="0" id="rWPg" style="width:64px" placeholder="쪽 수" value="${R.wpg}" data-in="rWPg"><span class="mut">쪽</span></div><div class="mut" style="margin-top:3px">쪽 번호를 모르면 오른쪽 칸에 푼 쪽 수만 넣어도 돼요</div>`;
  return h}
-function sRec(){
+function sRec(){bkFill();
  const C=ALLC[R.cat],vid=R.cat==='heul',wb=!!WBC[R.cat],it=item(R.itemId);
  let h=shHead('기록하기',`<input type="date" value="${R.date}" data-ch="rDate" style="width:auto;font-size:13px">`);
  h+=`<div class="seg">${RK.map(k=>`<button class="${R.cat===k?'on':''}" style="font-size:12px;${R.cat===k?`background:${ALLC[k].bg};color:${ALLC[k].fg}`:''}" data-a="rCat" data-id="${k}">${ALLC[k].s}</button>`).join('')}</div>`;
@@ -745,7 +762,7 @@ function sRec(){
  <div class="row" style="margin-top:10px"><input type="number" inputmode="numeric" min="0" class="sp" placeholder="분 직접 입력" value="${R.min}" data-in="rMin">${[5,10,30].map(n=>`<button class="chip" data-a="rAdd" data-id="${n}">+${n}</button>`).join('')}</div>
  <div class="row" style="margin-top:8px"><span class="lab">시작 시각</span><input type="time" style="width:auto" value="${R.t||''}" data-in="rT"></div></div>`;
  if(!vid&&!wb){const pid=[...R.pids][0];const pv=it&&pid?prevPages(pid,it.id):0;
-  h+=`<span class="fl">읽은 쪽수 ${it&&it.pages?`· 지금까지 ${pv} / ${it.pages}쪽`:''}</span><div class="row"><input type="number" inputmode="numeric" min="0" class="sp" placeholder="이번에 읽은 쪽수" value="${R.pages}" data-in="rPages">${it&&it.pages?`<button class="chip" data-a="rToEnd">끝까지</button>`:''}<button class="chip ${R.done?'on':''}" data-a="rDone"><i class="ti ti-circle-check"></i>완독</button></div>
+  h+=`<span class="fl">읽은 쪽 ${it&&it.pages?`· 지금까지 ${pv} / ${it.pages}쪽`:pv?`· 지금까지 ${pv}쪽`:''}</span><div class="row"><input type="number" inputmode="numeric" min="0" class="sp" style="min-width:0" placeholder="시작 쪽" aria-label="시작 쪽" value="${R.p1}" data-in="rB1"><span class="mut">~</span><input type="number" inputmode="numeric" min="0" class="sp" style="min-width:0" placeholder="마지막 쪽" aria-label="마지막 쪽" value="${R.p2}" data-in="rB2"><span class="mut">=</span><input type="number" inputmode="numeric" min="0" id="rBPg" style="width:64px" placeholder="쪽수" aria-label="읽은 쪽수" value="${R.pages}" data-in="rPages"><span class="mut">쪽</span></div><div class="mut" style="margin-top:3px">${!R.bkM&&+R.p1>1?`지난번에 ${+R.p1-1}쪽까지 읽었어요 · 마지막 쪽만 넣으면 돼요`:'마지막 쪽을 넣으면 읽은 쪽수가 저절로 계산돼요'}</div><div class="row" style="margin-top:6px">${it&&it.pages?`<button class="chip" data-a="rToEnd">끝까지</button>`:''}<button class="chip ${R.done?'on':''}" data-a="rDone"><i class="ti ti-circle-check"></i>완독</button></div>
   <span class="fl">어땠나요</span><div class="row rate">${['mood-sad','mood-empty','mood-smile','mood-happy','heart'].map((ic,i)=>`<i class="ti ti-${ic} ${R.rating===i+1?'on':''}" data-a="rRate" data-id="${i+1}"></i>`).join('')}</div>
   <input class="w100" style="margin-top:8px" placeholder="한 줄 감상 (선택)" value="${esc(R.memo)}" data-in="rMemo">`}
  const G=[...R.pids].length===1&&(R.cat==='eng'||R.cat==='kor')?gemsOf([...R.pids][0]):null;
@@ -776,14 +793,19 @@ async function rSave(){
    const l={id:uid('l'),date:R.date,t:R.t||'',min,pages};if(p1)l.p1=p1;if(p2)l.p2=p2;if(R.cat==='math'&&R.unit.trim())l.unit=R.unit.trim();
    e.logs=(e.logs||[]).concat([l]);put('entries',e,true)}
   saveLocal();closeSheet();render();toast('저장했어요');return}
- const min=R.min!==''?Math.max(0,Math.round(+R.min)):Math.round(R.tm.acc/60),pages=Math.max(0,Math.round(+R.pages||0));
+ const min=R.min!==''?Math.max(0,Math.round(+R.min)):Math.round(R.tm.acc/60),vb=R.cat==='heul',pn=v=>vb?0:Math.max(0,Math.round(+v||0));let p1=pn(R.p1),p2=pn(R.p2),pages=Math.max(0,Math.round(+R.pages||0));
+ if(p1&&p2&&p2<p1)return err('마지막 쪽이 시작 쪽보다 앞이에요.');
+ if(p2&&!p1&&!pages)return err('시작 쪽도 넣어 주세요.');
+ if(p1&&p2&&!pages)pages=p2-p1+1;
+ if(p1&&!p2&&pages)p2=p1+pages-1; /* 쪽수만 넣어도 다음 시작 쪽을 알 수 있게 */
+ if(p1&&!p2&&!R.bkM)p1=0;
  if(!min&&!pages&&!R.done)return err('시간이나 쪽수를 입력해 주세요.');
  const it=item(R.itemId);
  for(const pid of R.pids){
   let e=vals(S.entries).find(x=>x.pid===pid&&x.itemId===R.itemId&&x.cat===R.cat&&(R.cat==='heul'?x.status==='log':x.status==='reading'));
   if(!e)e={id:uid('e'),pid,cat:R.cat,itemId:R.itemId,status:R.cat==='heul'?'log':'reading',created:now(),doneAt:'',rating:0,memo:'',logs:[]};
-  e.logs=(e.logs||[]).concat([{id:uid('l'),date:R.date,t:R.t||'',min,pages}]);
-  if(R.cat!=='heul'){if(R.done||(it.pages&&pagesRead(e)>=it.pages)){e.status='done';e.doneAt=R.date}if(R.rating)e.rating=R.rating;if(R.memo.trim())e.memo=R.memo.trim()}
+  const l={id:uid('l'),date:R.date,t:R.t||'',min,pages};if(p1)l.p1=p1;if(p2)l.p2=p2;e.logs=(e.logs||[]).concat([l]);
+  if(R.cat!=='heul'){if(R.done||(it.pages&&(p2||bkPos(e))>=it.pages)){e.status='done';e.doneAt=R.date}if(R.rating)e.rating=R.rating;if(R.memo.trim())e.memo=R.memo.trim()}
   put('entries',e,true)}
  if(it.hold==='wish'){}
  saveLocal();const wasDone=R.done;closeSheet();render();toast(wasDone?'완독 축하해요! 저장했어요':'저장했어요')}
@@ -803,8 +825,8 @@ function sItem(id){const it=item(id);if(!it)return shHead('책 정보')+empty('�
  h+=jInfo(it);
  h+=`<div class="lab" style="margin-top:12px">${it.type==='video'?'본 기록':'사람별 읽기'}</div><div class="card" style="margin-top:4px">`;
  for(const p of ps){const es=vals(S.entries).filter(e=>e.pid===p.id&&e.itemId===id);const dn=es.filter(e=>e.status==='done').length,rd=es.find(e=>e.status==='reading'),lg=es.filter(e=>e.status==='log').reduce((s,e)=>s+(e.logs||[]).length,0),mins=es.reduce((s,e)=>s+(e.logs||[]).reduce((a,l)=>a+(+l.min||0),0),0);
-  const pr=rd?pagesRead(rd):dn?(it.pages||1):0;const c=pc(p);
-  h+=`<div class="row" style="margin:4px 0;font-size:12px">${av(p,22)}<div class="bar"><div style="width:${it.pages?Math.min(100,Math.round(pr/it.pages*100)):(dn||lg?100:0)}%;background:${c.c}"></div></div><span style="min-width:110px;text-align:right;color:var(--t2)">${it.type==='video'?(lg?lg+'번 · '+fmtMin(mins):'아직 안 봄'):dn?'완독 '+dn+'회'+(rd?' · 다시 읽는 중':''):rd?pagesRead(rd)+(it.pages?'/'+it.pages:'')+'쪽 읽는 중':'아직 안 읽음'}</span></div>`}
+  const pr=rd?bkPos(rd):dn?(it.pages||1):0;const c=pc(p);
+  h+=`<div class="row" style="margin:4px 0;font-size:12px">${av(p,22)}<div class="bar"><div style="width:${it.pages?Math.min(100,Math.round(pr/it.pages*100)):(dn||lg?100:0)}%;background:${c.c}"></div></div><span style="min-width:110px;text-align:right;color:var(--t2)">${it.type==='video'?(lg?lg+'번 · '+fmtMin(mins):'아직 안 봄'):dn?'완독 '+dn+'회'+(rd?' · 다시 읽는 중':''):rd?bkPos(rd)+(it.pages?'/'+it.pages:'')+'쪽 읽는 중':'아직 안 읽음'}</span></div>`}
  h+=`</div>`;
  const memos=vals(S.entries).filter(e=>e.itemId===id&&e.memo);if(memos.length)h+=`<div class="lab" style="margin-top:12px">한 줄 감상</div>${memos.map(e=>{const p=prof(e.pid);return `<div style="border-left:3px solid ${p?pc(p).c:'#ccc'};padding:2px 10px;margin-top:6px;font-size:13px"><b>${esc(p?p.name:'')}</b> ${esc(e.memo)}</div>`}).join('')}`;
  h+=`<div class="two" style="margin-top:14px"><button class="btn pri" data-a="recItem" data-id="${id}" data-cat="${it.type==='video'?'heul':it.lang==='ko'?'kor':'eng'}"><i class="ti ti-pencil"></i>기록하기</button><button class="btn" data-a="editItem" data-id="${id}"><i class="ti ti-edit"></i>정보 수정</button></div>`;
@@ -878,7 +900,7 @@ function sLog(){const e=S.entries[LG.e];if(!e)return shHead('기록 고치기')+
  h+=`<div class="two"><label><span class="fl">날짜</span><input type="date" class="w100" value="${LG.date}" data-in="lg" data-k="date"></label><label><span class="fl">시작 시각</span><input type="time" class="w100" value="${LG.t||''}" data-in="lg" data-k="t"></label></div><label><span class="fl">${vid?'본':wb?'공부한':'읽은'} 시간(분)</span><input type="number" inputmode="numeric" class="w100" value="${LG.min}" data-in="lg" data-k="min"></label>`;
  if(wb){if(e.cat==='math'){const us=it.id!=='x'?wbUnits(it.id):[];h+=`<label><span class="fl">단원</span><input class="w100" list="unitList2" value="${esc(LG.unit||'')}" data-in="lg" data-k="unit"></label><datalist id="unitList2">${us.map(u=>`<option value="${esc(u)}">`).join('')}</datalist>`}
   h+=`<span class="fl">푼 쪽</span><div class="row"><input type="number" inputmode="numeric" class="sp" placeholder="시작 쪽" value="${LG.p1||''}" data-in="lg" data-k="p1"><span class="mut">~</span><input type="number" inputmode="numeric" class="sp" placeholder="끝 쪽" value="${LG.p2||''}" data-in="lg" data-k="p2"><span class="mut">=</span><input type="number" inputmode="numeric" id="lgPg" style="width:64px" value="${LG.pages||''}" data-in="lg" data-k="pages"><span class="mut">쪽</span></div>`}
- else if(!vid)h+=`<label><span class="fl">쪽수</span><input type="number" class="w100" value="${LG.pages}" data-in="lg" data-k="pages"></label><div class="row" style="margin-top:10px"><button class="chip ${LG.done?'on':''}" data-a="lgDone"><i class="ti ti-circle-check"></i>완독한 책</button></div><label><span class="fl">한 줄 감상</span><input class="w100" value="${esc(LG.memo)}" data-in="lg" data-k="memo"></label>`;
+ else if(!vid)h+=`<span class="fl">읽은 쪽</span><div class="row"><input type="number" inputmode="numeric" class="sp" style="min-width:0" placeholder="시작 쪽" value="${LG.p1||''}" data-in="lg" data-k="p1"><span class="mut">~</span><input type="number" inputmode="numeric" class="sp" style="min-width:0" placeholder="마지막 쪽" value="${LG.p2||''}" data-in="lg" data-k="p2"><span class="mut">=</span><input type="number" inputmode="numeric" id="lgPg" style="width:64px" placeholder="쪽수" value="${LG.pages||''}" data-in="lg" data-k="pages"><span class="mut">쪽</span></div><div class="row" style="margin-top:10px"><button class="chip ${LG.done?'on':''}" data-a="lgDone"><i class="ti ti-circle-check"></i>완독한 책</button></div><label><span class="fl">한 줄 감상</span><input class="w100" value="${esc(LG.memo)}" data-in="lg" data-k="memo"></label>`;
  h+=`<button class="btn pri full" style="margin-top:14px;padding:12px" data-a="lgSave">저장</button><button class="btn danger full" style="margin-top:8px" data-a="lgDel"><i class="ti ti-trash"></i>이 기록 삭제</button>`;return h}
 /* ----- 책·영상·문제집 고르기 ----- */
 let PK=null;
@@ -998,7 +1020,7 @@ const A={
  rPid:d=>{R.pids.has(d.id)?R.pids.delete(d.id):R.pids.add(d.id);renderSheet()},
  rPick:d=>{R.itemId=d.id;R.res=null;R.q='';stopScan();const it=item(d.id);if(it&&it.type==='book'){if(it.lang==='ko'&&R.cat==='eng')R.cat='kor';else if(it.lang!=='ko'&&R.cat==='kor')R.cat='eng'}
   if(it&&it.type==='wb'){const b=wbLast([...R.pids][0],it.id);if(b){if(!R.unit&&b.unit)R.unit=b.unit;if(!R.p1&&+b.p2)R.p1=String(+b.p2+1)}}renderSheet()},
- rClear:()=>{R.itemId='';R.done=false;R.pages='';renderSheet()},
+ rClear:()=>{R.itemId='';R.done=false;R.pages='';R.p1='';R.p2='';R.wpg='';R.bkM=false;renderSheet()},
  rWeb:async()=>{const q=R.q.trim();if(!q){toast('검색어를 입력해 주세요');return}R.busy=true;$('#rres').innerHTML=rResults();
   if(R.cat==='heul'){const r=await tmdbSearch(q);R.res=r==null?[]:r;if(r==null)toast('설정에서 TMDB 키를 넣으면 포스터까지 찾아와요')}else R.res=await bookSearch(q,R.cat==='kor'?'ko':'en');
   R.busy=false;if(R)renderSheet()},
@@ -1010,8 +1032,8 @@ const A={
  rTimer:()=>{const t=R.tm;if(t.run){t.acc=timerSec();t.run=false;stopTimer();R.min=String(Math.round(t.acc/60))}else{t.start=now();t.run=true;stopTimer();tInt=setInterval(tick,1000)}renderSheet()},
  rTReset:()=>{R.tm={run:false,start:0,acc:0};stopTimer();renderSheet()},
  rAdd:d=>{R.min=String((+R.min||Math.round(timerSec()/60))+ +d.id);renderSheet()},
- rToEnd:()=>{const it=item(R.itemId);const pid=[...R.pids][0];R.pages=String(Math.max(0,it.pages-prevPages(pid,it.id)));R.done=true;renderSheet()},
- rDone:()=>{R.done=!R.done;renderSheet()},
+ rToEnd:()=>{const it=item(R.itemId);if(!+R.p1){const pid=[...R.pids][0];R.p1=String(prevPages(pid,it.id)+1);R.bkM=true}R.p2=String(it.pages);bkCalc();R.done=true;renderSheet()},
+ rDone:()=>{R.done=!R.done;R.dnA=false;renderSheet()},
  rRate:d=>{R.rating=R.rating===+d.id?0:+d.id;renderSheet()},
  rSave:()=>rSave(),
  /* 책장 */
@@ -1068,10 +1090,10 @@ const A={
  lfmAdd:()=>{const n=LFM.name.trim();if(!n){toast('폴더 이름을 넣어 주세요');return}const f={id:uid('f'),name:n,k:'lib',ord:libF().length};put('folders',f);LFM.lf=f.id;LFM.name='';renderSheet()},
  lfmSave:()=>{let n=0;for(const id of U.sh.sel){const b=item(id);if(!b||b.hold!=='lib')continue;b.lf=LFM.lf||'';put('items',b,true);n++}saveLocal();U.sh.sel=null;if(LFM.lf)U.sh.lfolder=LFM.lf;closeSheet();render();toast(n?n+'권을 옮겼어요':'대출 중인 책이 없어요')},
  lgDone:()=>{LG.done=!LG.done;renderSheet()},
-  lgSave:()=>{const e=S.entries[LG.e];const i=(e.logs||[]).findIndex(x=>x.id===LG.l);if(i<0)return;const l=e.logs[i],wb=!!WBC[e.cat],vid=e.cat==='heul';
+  lgSave:()=>{const e=S.entries[LG.e];const i=(e.logs||[]).findIndex(x=>x.id===LG.l);if(i<0)return;const l=e.logs[i],wb=!!WBC[e.cat],vid=e.cat==='heul';if(!vid&&+LG.p1&&+LG.p2&&+LG.p2<+LG.p1){toast('마지막 쪽이 시작 쪽보다 앞이에요');return}
   l.date=LG.date||l.date;l.t=LG.t||'';l.min=Math.max(0,Math.round(+LG.min||0));
   if(wb){const u=String(LG.unit||'').trim(),p1=Math.max(0,Math.round(+LG.p1||0)),p2=Math.max(0,Math.round(+LG.p2||0));l.pages=Math.max(0,Math.round(+LG.pages||0))||(p1&&p2>=p1?p2-p1+1:0);if(u)l.unit=u;else delete l.unit;if(p1)l.p1=p1;else delete l.p1;if(p2)l.p2=p2;else delete l.p2}
-  else if(!vid)l.pages=Math.max(0,Math.round(+LG.pages||0));
+  else if(!vid){const p1=Math.max(0,Math.round(+LG.p1||0)),p2=Math.max(0,Math.round(+LG.p2||0));l.pages=Math.max(0,Math.round(+LG.pages||0))||(p1&&p2>=p1?p2-p1+1:0);if(p1)l.p1=p1;else delete l.p1;if(p2)l.p2=p2;else delete l.p2}
   let t=e;
   if(LG.itemId&&LG.itemId!==e.itemId){e.logs.splice(i,1);if(!e.logs.length)remove('entries',e.id);else{if(e.status==='done')e.doneAt=e.logs.reduce((m,x)=>x.date>m?x.date:m,'');put('entries',e,true)}
    const st=vid||wb?'log':'reading';t=vals(S.entries).find(x=>x.pid===e.pid&&x.itemId===LG.itemId&&x.cat===e.cat&&x.status===st);
@@ -1111,7 +1133,7 @@ const A={
  findOld:()=>{const L=findOldLocal();if(!L.length){toast('이 기기에서 이전 앱 데이터를 찾지 못했어요');return}let n={p:0,b:0,e:0};for(const d of L){const r=importV1(d);n.p+=r.p;n.b+=r.b;n.e+=r.e}render();renderSheet();toast(`가져왔어요: 사람 ${n.p}, 책·영상 ${n.b}, 기록 ${n.e}`)},
 };
 const CH={
- rDate:t=>{R.date=t.value||today()},
+ rDate:t=>{R.date=t.value||today();if(R.itemId)renderSheet()},
  rcFrom:t=>{if(!t.value)return;U.rc.from=t.value;if(!U.rc.to||U.rc.to<t.value)U.rc.to=t.value;U.rc.cal=t.value.slice(0,7);U.rc.pick=false;render()},
  rcTo:t=>{if(!t.value)return;U.rc.to=t.value;if(!U.rc.from||U.rc.from>t.value)U.rc.from=t.value;U.rc.pick=false;render()},
  pGY:t=>{const p=prof(t.dataset.id);p.gradeYear=+t.value||new Date().getFullYear();put('profiles',p);render()},
@@ -1142,7 +1164,7 @@ const CH={
 let qT=null;
 const IN={
  rQ:t=>{R.q=t.value;R.res=null;clearTimeout(qT);qT=setTimeout(()=>{const e=$('#rres');if(e)e.innerHTML=rResults()},150)},
- rMin:t=>{R.min=t.value},rPages:t=>{R.pages=t.value;const it=item(R.itemId);if(it&&it.pages){const pid=[...R.pids][0];if(prevPages(pid,it.id)+(+t.value||0)>=it.pages&&!R.done){R.done=true;renderSheet();const e=$('[data-in=rPages]');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}}}},
+ rMin:t=>{R.min=t.value},rPages:t=>{R.pages=t.value;R.pgA=false;bkDone()},rB1:t=>{R.p1=t.value;R.bkM=true;bkCalc()},rB2:t=>{R.p2=t.value;bkCalc()},
  rMemo:t=>{R.memo=t.value},rVT:t=>{R.newVid.title=t.value},
  shQ:t=>{U.sh.q=t.value;clearTimeout(qT);qT=setTimeout(renderShelfList,120)},
  ed:t=>{E[t.dataset.k]=t.value},abQ:t=>{AB.q=t.value},
