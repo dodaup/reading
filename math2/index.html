@@ -326,7 +326,7 @@ const KN=k=>!k?'처음 풀이':k==='r0'?'당일':`오답${k.slice(1)}회`;
 const KEYS=b=>['','r0',...Array.from({length:Math.min(4,Math.max(1,+(b&&b.rounds)||2))},(_,i)=>'r'+(i+1))];
 function stageMan(st,k){return !k?num((st.w||[])[0]):k==='r0'?num(st.wd):num((st.w||[])[+k.slice(1)])}
 function stageAuto(b,u,st,k){if(!k){const L=S.logs.filter(l=>l.bookId===b.id&&l.stageId===st.id&&!l.kind&&num(l.wr)!=null);return L.length?L.reduce((t,l)=>t+num(l.wr),0):null}
-  const L=S.logs.filter(l=>l.bookId===b.id&&l.unitId===u.id&&l.kind===k);return L.length?L.reduce((t,l)=>t+(num((l.rw||{})[st.id])||0),0):null}
+  const L=S.logs.filter(l=>l.bookId===b.id&&l.unitId===u.id&&l.kind===k&&!l.gp);return L.length?L.reduce((t,l)=>t+(num((l.rw||{})[st.id])||0),0):null}
 function stageWrong(b,u,st,k){const m=stageMan(st,k);return m!=null?m:stageAuto(b,u,st,k)}
 U.f=newForm();U.nf={b:'',u:'',st:'open',c:'',n:'',so:''};U.nsel=new Set();U.npo={per:2,sol:''};U.pn=null;U.pnOpen=false;
 
@@ -417,7 +417,7 @@ function pageTxt(l){return (l.sp!==''&&l.sp!=null)?`p.${l.sp}${l.ep!==''&&l.ep!=
 function logRow(l,act=true,showDate=false,noDot=false){const p=parts(l);const {b}=p;
   const rwT=l.kind&&l.rw?(()=>{const pu=p.u;const t=Object.entries(l.rw).filter(([k,v])=>num(v)!=null).map(([k,v])=>{const st=pu&&uStages(pu).find(z=>z.id===k);return `${esc(st?stName(pu,st):'')} ${num(v)}`});const sum=Object.values(l.rw).reduce((a,v)=>a+(num(v)||0),0);return t.length?`또 틀림 <b style="color:var(--bad)">${sum}개</b> (${t.join('·')})`:''})():'';
   const pg=pageTxt(l);const det=[pg?(noDot?`(${pg})`:pg):'',l.min?fmtMin(+l.min):'',l.q?`${esc(l.q)}문항 중 <b style="color:var(--bad)">${esc(l.wr||0)}개 틀림</b>`:(l.ex&&num(l.wr)?`<b style="color:var(--bad)">${esc(l.wr)}개 틀림</b>`:''),rwT,causeTxt(l.c)].filter(Boolean);
-  const kTag=l.kind?`<span class="chip rk">${KN(l.kind)}</span>`:'';
+  const kTag=l.kind?`<span class="chip rk">${KN(l.kind)}</span>${l.gp?' <span class="chip warn">채점 전</span>':''}`:'';
   const head=l.ex?`<b>📄 ${esc(l.t||'기타')}</b>${l.tag?` <span class="chip">${esc(l.tag)}</span>`:''}${b?`<span class="muted" style="margin-left:6px;font-size:13px">→ ${esc(b.name)}${p.u?' · '+esc(p.u.name):''}</span>`:''}`
     :`<b>${esc(b?bookLabel(b):'삭제된 문제집')}</b> ${kTag}${noDot?(()=>{const bl=[p.u&&p.u.name,p.m&&p.m.name,p.s&&p.s.name].filter(Boolean).map(esc).join(' · ');return `<span style="margin-left:6px;color:var(--pri);font-weight:400;font-size:13px">${bl}</span>${p.x?`<span class="muted"> · ${esc(p.x.name)}</span>`:''}`})():`<span class="muted" style="margin-left:6px">${itemPath(l)}</span>`}`;
   return `<div class="logrow${noDot?' ind':''}"><span class="dot" style="background:${l.ex?'#868e96':b?b.color:'#bbb'}"></span><div class="lr-main"><div>${showDate?`<span class="muted">${md(l.date)}</span> `:''}${head}</div>${det.length?`<div class="muted">${det.join(' · ')}</div>`:''}${l.memo?`<div class="memo" onclick="this.classList.toggle('open')" title="눌러서 펼치기">${esc(l.memo)}</div>`:''}</div>${act?`<button class="btn ghost xs" onclick="editLog('${l.id}')">수정</button>`:''}</div>`}
@@ -433,7 +433,7 @@ function vHome(){const d=U.date;const L=kidLogs();const day=L.filter(l=>l.date==
    ${stat(`${m}월 일평균`,fmtMin(mt/dd),`${dd}일로 나눔 (안 한 날 포함)`)}
    ${stat(`${m}월 누적`,fmtMin(mt),`공부 ${studied}일 · 안 함 ${dd-studied}일`)}
   </div></div>
-  ${reviewCard()}${calCard()}
+  ${gradeInCard()}${reviewCard()}${calCard()}
   <div class="card" id="daycard" style="scroll-margin-top:100px"><div class="row between"><h2 style="margin:0">${md(d)} 공부한 내용</h2><button class="btn sm" onclick="startLog()">+ 기록</button></div>
   ${day.length?day.map(l=>logRow(l)).join(''):'<p class="muted">이 날의 기록이 없어요.</p>'}</div>
   <div class="card"><div class="row between"><h2 style="margin:0">문제집 진행률</h2>${kidBooks().length?selBox('hideProg'):''}</div><div class="mt"></div>${kidBooks().length?bookProgressList(true,true):'<p class="muted">등록된 문제집이 없어요.</p>'}</div>`}
@@ -441,7 +441,7 @@ function shiftDate(n){setDate(fmt(addDays(D(U.date),n)))}
 function setDate(ds){U.date=ds;U.cy=+ds.slice(0,4);U.cm=+ds.slice(5,7)-1;render()}
 function bookProgressList(seg,days,time,mv){const bs=kidBooks().filter(b=>!b.hideProg).map(b=>({b,a:an(b)}));if(!bs.length)return '<p class="muted">보여줄 문제집을 오른쪽 위 ‘선택’에서 골라 주세요.</p>';
   return '<div>'+bs.map(({b,a},bi)=>{const ud=a.children.filter(c=>c.done).length;
-  return `<div class="bp drow" data-id="${b.id}" onclick="openBook('${b.id}')"><div class="row between"><div><span class="dot" style="background:${b.color}"></span><b>${esc(b.name)}</b> ${b.course?`<span class="chip gray">${esc(b.course)}</span>`:''}${days?`<span class="muted" style="margin-left:4px">학습 ${a.days2}일${a.f2?` (${fdy(a.f2)}~${a.done&&a.doneDate?fdy(a.doneDate):''})`:''}</span>`:''}${time?`<span class="muted" style="margin-left:4px">학습 ${fmtMin(a.min)}</span>`:''}</div><div class="row" style="gap:4px;flex-wrap:nowrap"><b style="color:${a.done?'var(--ok)':b.color}">${a.pct}%${a.done?' ✓':''}</b>${mv&&bs.length>1?`<span class="dh" onclick="event.stopPropagation()" onpointerdown="dragStart(event,'books')">☰</span>`:''}</div></div>
+  return `<div class="bp drow" data-id="${b.id}" onclick="openBook('${b.id}')"><div class="row between"><div><span class="dot" style="background:${b.color}"></span><b>${esc(b.name)}</b> ${b.course?`<span class="chip gray">${esc(b.course)}</span>`:''}${apTag(b)}${days?`<span class="muted" style="margin-left:4px">학습 ${a.days2}일${a.f2?` (${fdy(a.f2)}~${a.done&&a.doneDate?fdy(a.doneDate):''})`:''}</span>`:''}${time?`<span class="muted" style="margin-left:4px">학습 ${fmtMin(a.min)}</span>`:''}</div><div class="row" style="gap:4px;flex-wrap:nowrap"><b style="color:${a.done?'var(--ok)':b.color}">${a.pct}%${a.done?' ✓':''}</b>${mv&&bs.length>1?`<span class="dh" onclick="event.stopPropagation()" onpointerdown="dragStart(event,'books')">☰</span>`:''}</div></div>
   ${seg&&a.children.length?`<div class="segs">${a.children.map(u=>`<div class="seg1" title="${esc(u.item.name)} ${u.pct}%"><div class="sbar">${u.children.length?u.children.map(st=>`<div class="spart" style="flex:${st.r?st.r[1]-st.r[0]+1:1}" title="${esc(u.item.name+' '+st.item.name)} ${st.pct}%"><i style="width:${st.pct}%;background:${b.color}"></i></div>`).join(''):`<div class="spart" style="flex:1"><i style="width:${u.pct}%;background:${b.color}"></i></div>`}</div><div class="slab">${esc(u.item.name)}<br>${u.done?'<b style="color:var(--ok)">✓ 완료</b>':u.pct+'%'}</div></div>`).join('')}</div>`:`<div class="pbar"><i style="width:${a.pct}%;background:${b.color}"></i></div>`}
   ${seg?'':`<div class="muted">단원 ${ud}/${a.children.length} 완료${a.r?` · p.${a.r[0]}~${a.r[1]}`:''} · 시작 ${a.f2?md(a.f2):'-'}${a.done&&a.doneDate?` · 완료 ${md(a.doneDate)}`:''} · 학습 ${a.days2}일 · ${fmtMin(a.min)}</div>`}</div>`}).join('')+'</div>'}
 function openBook(id){U.book=id;U.tab='books';render();scrollTo(0,0)}
@@ -558,6 +558,15 @@ function reviewH(it,i,b){const k=it.kind;const ks=KEYS(b);const pk=ks[ks.indexOf
 
 
 
+/* ---------- 채점 입력할 기록 (하루일과 앱에서 온 기록) ---------- */
+function needGrade(l){if(!l.dl||l.ex||l.ng)return false;const {b,u,s}=parts(l);if(!b||b.type==='etc')return false;if(l.kind)return !!l.gp;if(num(l.wr)!=null)return false;
+  let st=s?[s]:[];if(!s&&u){const a=num(l.sp),z=num(l.ep);if(a!=null&&z!=null)st=uStages(u).filter(x=>{const p=num(x.startPage),q=num(x.endPage);return p!=null&&q!=null&&p<=z&&q>=a})}
+  return !(st.length&&st.every(x=>stageMan(x,'')!=null))}
+function gradeInCard(){const L=kidLogs().filter(needGrade).sort((a,c)=>c.date.localeCompare(a.date));if(!L.length)return '';const n=U.giAll?L.length:4;
+  return `<div class="card" style="border:1.5px solid var(--pri)"><div class="row between"><h2 style="margin:0;font-size:15px">✏️ 채점 입력할 기록 <span class="muted" style="font-weight:400">${L.length}개</span></h2><span class="muted" style="font-size:12.5px">하루일과 앱에서 왔어요</span></div>
+  ${L.slice(0,n).map(l=>{const {b}=parts(l);return `<div class="logrow"><span class="dot" style="background:${b.color}"></span><div class="lr-main"><b style="font-size:13.5px">${md(l.date)} ${esc(b.name)}</b> ${l.kind?`<span class="chip rk">${KN(l.kind)}</span>`:''}<div class="muted" style="font-size:12.5px">${[itemPath(l),pageTxt(l),l.min?fmtMin(+l.min):''].filter(Boolean).join(' · ')}</div></div><button class="btn xs" onclick="editLog('${l.id}')">입력</button><button class="btn ghost xs" onclick="noGrade('${l.id}')" title="개념처럼 채점할 문제가 없을 때">없음</button></div>`}).join('')}
+  ${L.length>4?`<button class="btn ghost full xs mt" onclick="U.giAll=!U.giAll;render()">${U.giAll?'접기':`더 보기 (${L.length-4}개)`}</button>`:''}<p class="muted" style="margin:6px 0 0;font-size:12.5px">‘입력’을 눌러 단계와 틀린 개수를 넣고 저장하면 목록에서 사라져요. 채점할 문제가 없는 기록(개념 등)은 ‘없음’을 눌러요.</p></div>`}
+function noGrade(id){const l=S.logs.find(x=>x.id===id);if(!l)return;if(l.kind)return ask('또 틀린 문제가 하나도 없었나요? 확인을 누르면 0개로 저장돼요.',()=>{delete l.gp;save();render()});l.ng=1;save();const y=scrollY;render();scrollTo(0,y)}
 function setKind(i,k){const it=U.f.items[i];it.kind=k;it.stageId='';it.subId='';it.rw={};if(k){it.sp='';it.ep='';it.q='';it.wr='';it.c=['','','','']}else suggest(i);render()}
 function mkCalc(){const used=allKidBooks().map(b=>b.color);const b={id:uid(),kidId:S.cur,type:'etc',name:'연산',course:'',color:PALETTE.find(c=>!used.includes(c))||'#0b7285',rounds:2,startPage:'',endPage:'',planStart:'',planEnd:'',stageNames:[],units:[]};S.books.push(b);save();toast('‘연산’을 만들었어요');return b.id}
 function addItem(){const last=U.f.items[U.f.items.length-1];const it=newItem({bookId:last.bookId,unitId:last.unitId,midId:last.midId});U.f.items.push(it);suggest(U.f.items.length-1);render()}
@@ -571,7 +580,7 @@ function saveLog(){const f=U.f;if(!f.date)return toast('날짜를 선택해 주�
   const recs=its.map(it=>{let sp=num(it.sp),ep=num(it.ep);if(sp!=null&&ep!=null&&ep<sp)[sp,ep]=[ep,sp];if(sp!=null&&ep==null)ep=sp;const r={...it,sp:sp??'',ep:ep??'',date:f.date,memo:f.memo,kidId:S.cur,min:''};delete r.qAuto;if(r.ex){r.t=String(r.t).trim();r.midId='';r.stageId='';r.subId='';r.kind='';r.c=['','','','']}else{delete r.ex;delete r.t;delete r.tag}return r});
   const total=num(f.min)||0;const w=recs.map(r=>r.sp!==''?(r.ep-r.sp+1):1);const ws=w.reduce((a,b)=>a+b,0);let left=total;
   recs.forEach((r,i)=>{const m=i===recs.length-1?left:Math.round(total*w[i]/ws);r.min=total?m:'';left-=m});
-  if(U.edit){const i=S.logs.findIndex(l=>l.id===U.edit);recs[0].id=U.edit;if(i>=0)S.logs[i]=recs[0];else S.logs.push(recs[0])}else recs.forEach(r=>{r.id=uid();S.logs.push(r)});
+  if(U.edit){const i=S.logs.findIndex(l=>l.id===U.edit);recs[0].id=U.edit;if(i>=0&&S.logs[i].dl){recs[0].dl=1;if(S.logs[i].ng||!recs[0].kind&&num(recs[0].wr)==null&&num(recs[0].q)!=null)recs[0].ng=1}if(i>=0)S.logs[i]=recs[0];else S.logs.push(recs[0])}else recs.forEach(r=>{r.id=uid();S.logs.push(r)});
   save();AN.clear();const newly=[];books.forEach(id=>{const af=doneSet(id);af.forEach(x=>{if(!before[id].has(x))newly.push(x)})});
   toast(newly.length?`🎉 ${newly.slice(0,3).join(', ')} 학습완료!`:recs.length>1?`${recs.length}개 기록을 저장했어요`:'저장했어요');
   U.after=null;for(const r of recs){if(r.ex)continue;const n=r.kind?Object.values(r.rw||{}).reduce((t,v)=>t+(num(v)||0),0):(num(r.wr)||0);if(n>0){const p=parts(r);U.after={bookId:r.bookId,unitId:r.unitId,stageId:r.kind?'':r.stageId,kind:r.kind||'',n,label:[p.b&&p.b.name,p.u&&p.u.name,r.kind?KN(r.kind):(p.s&&p.s.name)].filter(Boolean).join(' · ')};break}}
@@ -640,6 +649,27 @@ function delPlan(id){S.plans=S.plans.filter(p=>p.id!==id);save();render()}
 
 /* ---------- 문제집 ---------- */
 function vBooks(){const ob=findBook(U.book);if(ob&&ob.kidId===S.cur)return vBookDetail(ob);U.tab='check';return vCheck()}
+/* ---------- 부록 (실력 보강 자료집처럼 페이지·진도가 따로인 딸린 문제집) ---------- */
+const parOf=b=>b&&b.par?S.books.find(x=>x.id===b.par&&x.kidId===b.kidId):null;
+const apxOf=b=>b?S.books.filter(x=>x.par===b.id&&x.kidId===b.kidId):[];
+const apTag=b=>parOf(b)?' <span class="chip gray">부록</span>':'';
+function apxCard(b){const p=parOf(b),L=apxOf(b);
+  if(p)return `<div class="card"><h2 style="font-size:15px;margin:0">부록</h2><p class="muted" style="margin:6px 0">‘${esc(bookLabel(p))}’에 딸린 부록이에요. 페이지·진도·완료일은 따로 관리하고, 정답률 탭에서 단원별로 나란히 볼 수 있어요.</p><div class="row"><button class="btn ghost sm" onclick="openBook('${p.id}')">본문제집 열기</button><button class="btn ghost sm" onclick="apLink('${b.id}','')">부록 연결 끊기</button></div></div>`;
+  const can=allKidBooks().filter(x=>x.id!==b.id&&x.type!=='etc'&&!x.par&&!apxOf(x).length);
+  return `<div class="card"><div class="row between"><h2 style="font-size:15px;margin:0">부록 <span class="muted" style="font-weight:400">실력 보강 자료집 등</span></h2><button class="btn sm" onclick="U.apOpen=U.apOpen==='${b.id}'?'':'${b.id}';render()">+ 부록 만들기</button></div>
+  ${L.map(x=>`<div class="logrow"><span class="dot" style="background:${x.color}"></span><div class="lr-main"><b>${esc(x.name)}</b> <span class="muted">${an(x).pct}%</span></div><button class="btn ghost xs" onclick="openBook('${x.id}')">열기</button></div>`).join('')}
+  ${U.apOpen===b.id?`<div class="mt"><label>부록 이름</label><input id="ap_name" value="${esc(b.name)} 실력 보강"></div><div class="mt"><label>단계 이름 (쉼표로 구분)</label><input id="ap_st" value="서술형, 단원평가1, 단원평가2"></div><p class="muted" style="margin:6px 0">단원 이름 ${b.units.length}개는 본문제집에서 그대로 복사돼요. 페이지는 1쪽부터 따로 넣으면 돼요.</p><button class="btn full" onclick="addApx('${b.id}')">만들고 페이지 입력하기</button>
+  ${can.length?`<div class="mt"><label>이미 등록한 문제집을 부록으로 연결</label><select onchange="if(this.value)apLink(this.value,'${b.id}')"><option value="">고르기</option>${can.map(x=>`<option value="${x.id}">${esc(bookLabel(x))}</option>`).join('')}</select></div>`:''}`:(L.length?'':'<p class="muted" style="margin:6px 0 0">페이지가 1쪽부터 다시 시작하는 자료집은 부록으로 만들면 본문제집 진도와 섞이지 않아요.</p>')}</div>`}
+function addApx(id){const p=findBook(id);if(!p)return;const name=$('#ap_name').value.trim();if(!name)return toast('부록 이름을 넣어 주세요');const st=$('#ap_st').value.split(',').map(x=>x.trim()).filter(Boolean);if(!st.length)return toast('단계 이름을 하나 이상 넣어 주세요');
+  const used=allKidBooks().map(x=>x.color);const b={id:uid(),kidId:p.kidId,type:undefined,name,course:p.course||'',color:PALETTE.find(c=>!used.includes(c))||PALETTE[S.books.length%PALETTE.length],rounds:+p.rounds||2,startPage:'',endPage:'',planStart:'',planEnd:'',stageNames:st,units:[],par:p.id};
+  b.units=p.units.map(u=>{const n=newUnit(b,u.name,0);n.pu=u.id;return n});S.books.splice(S.books.indexOf(p)+1,0,b);U.apOpen='';save();openBook(b.id);toast('부록을 만들었어요. 페이지를 입력해 주세요')}
+function apLink(id,par){const b=findBook(id);if(!b)return;if(par)b.par=par;else delete b.par;U.apOpen='';save();render();toast(par?'부록으로 연결했어요':'연결을 끊었어요')}
+/* 정답률: 본문제집과 부록을 단원별로 나란히 */
+function firstVal(b,s){const L=S.logs.filter(l=>l.bookId===b.id&&l.stageId===s.id&&!l.kind&&num(l.q)!=null);const aq=L.length?L.reduce((t,l)=>t+num(l.q),0):null,aw=L.length?L.reduce((t,l)=>t+(num(l.wr)||0),0):null;return {N:num(s.total)??aq,w:[stageMan(s,'')??aw]}}
+function pairCard(b){const root=parOf(b)||b,G=[root,...apxOf(root)];if(G.length<2)return '';const nm=x=>String(x||'').replace(/\s/g,'');
+  const mate=(x,u,i)=>x===root?u:x.units.find(z=>z.pu===u.id)||x.units.find(z=>nm(z.name)===nm(u.name))||(x.units.length===root.units.length&&!x.units.some(z=>z.pu)?x.units[i]:null);
+  const C=G.map(x=>stageCols(x));const cells=(x,u,cols)=>{const all=[];const h=cols.map(n=>{const v=u?uStages(u).filter(s=>(s.name||'').trim()===n).map(s=>firstVal(x,s)):[];all.push(...v);return rcell(agg(v,0).r[0])}).join('');return h+rcell(agg(all,0).r[0]).replace('class="rt','style="font-weight:800" class="rt')};
+  return `<h3>본문제집 · 부록 단원별 비교 <span class="muted" style="font-weight:400">(처음 풀이 정답률)</span></h3><div class="tw"><table class="mtx" style="table-layout:auto;width:max-content;min-width:100%"><thead><tr><th rowspan="2" style="position:sticky;left:0;z-index:2;background:#fff">단원</th>${G.map((x,i)=>`<th colspan="${C[i].length+1}" style="border-bottom:3px solid ${x.color}">${x===root?'본문제집':esc(x.name.replace(root.name,'').trim()||x.name)}</th>`).join('')}</tr><tr>${G.map((x,i)=>C[i].map(n=>`<th style="white-space:nowrap;padding-left:9px;padding-right:9px">${esc(n)}</th>`).join('')+'<th style="white-space:nowrap;padding-left:9px;padding-right:9px">전체</th>').join('')}</tr></thead><tbody>${root.units.map((u,i)=>`<tr><td class="uh" style="position:sticky;left:0;z-index:1;background:#fff">${esc(u.name)}</td>${G.map((x,j)=>cells(x,mate(x,u,i),C[j])).join('')}</tr>`).join('')}</tbody></table></div>`}
 function newBookForm(){if(!U.nbOpen)return '';
   return `<div class="card"><div class="row between"><h2 style="margin:0">문제집 추가</h2><button class="btn ghost sm" onclick="U.nbOpen=false;render()">닫기</button></div><div class="grid g2 mt">
   <div><label>종류</label><select id="nb_type"><option value="">문제집 (단원·단계 진행 관리)</option><option value="etc">연산·기타 (시간·페이지만 기록)</option></select></div>
@@ -681,7 +711,7 @@ function dateChips(i,d){const man=new Set(i.item.dates||[]);
   return `<div class="row" style="gap:0;margin-top:4px">${i.dates.map(x=>man.has(x)?`<button class="chip man" onclick="rmDate(${argS(d)},'${x}')" title="눌러서 삭제">${mdy(x)} ×</button>`:`<span class="chip">${mdy(x)}</span>`).join('')}<label class="adddate">+날짜<input type="date" onchange="addDate(this,${argS(d)})"></label>${i.item.manualDone===true?`<label class="adddate" style="margin-left:10px;color:var(--ok)">완료일<input type="date" value="${i.item.doneDate||''}" onchange="setDoneDate(this,${argS(d)})"></label>`:''}</div>`}
 function vBookDetail(b){const a=an(b);const ud=a.children.filter(c=>c.done).length;const B={b:b.id};
   return `<div class="row" style="margin-bottom:10px"><button class="btn ghost sm" onclick="U.book=null;go('check')">← 진행</button></div>
-  <div class="card" style="border-top:5px solid ${b.color}"><h2>${esc(bookLabel(b))}</h2>
+  <div class="card" style="border-top:5px solid ${b.color}"><h2>${esc(bookLabel(b))}${apTag(b)}</h2>
   <div class="pbar"><i style="width:${a.pct}%;background:${b.color}"></i></div>
   <div class="muted">진행률 <b style="color:var(--ink)">${a.pct}%</b> · 단원 ${ud}/${a.children.length} 완료${a.r?` · p.${a.r[0]}~${a.r[1]}`:''} · 시작 ${a.f2||'-'} · 완료 ${a.done?a.doneDate||'✓':'-'} · 학습 ${a.days2}일 · ${fmtMin(a.min)}</div>
   <div class="grid g2 mt">
@@ -698,6 +728,7 @@ function vBookDetail(b){const a=an(b);const ud=a.children.filter(c=>c.done).leng
   ${a.dates.length?`<div class="mt"><label>공부한 날짜 (${a.dates.length}일)</label>${a.dates.map(x=>`<span class="chip">${mdy(x)}</span>`).join('')}</div>`:''}
   <p class="muted">💡 페이지는 단원·단계·소단원 중 아는 곳만 넣어도 돼요. 비워 두면 아래 단계에서 자동 계산돼요. 상태 버튼은 누를 때마다 <b>자동(미시작·진행중·%) → ✓ 완료 ·수동 → ✕ 미완료로 고정 → 자동</b> 순서로 바뀌어요. ‘미완료로 고정’이면 단계를 모두 완료해도 단원이 완료되지 않으니, 한 번 더 눌러 자동으로 돌려 주세요. 수동 완료하면 그 단원·단계에 넣은 마지막 날짜가 완료일이 되고, 옆의 ‘완료일’에서 바꿀 수 있어요.<br>📚 고등처럼 중단원이 있으면 단원 카드 아래 ‘+ 중단원’을 눌러요. 처음 누르면 그 단원의 기존 단계는 첫 중단원으로 옮겨져요. 중단원이 없는 단원은 지금과 똑같이 써요.</p>
   <button class="btn red sm" onclick="delBook('${b.id}')">문제집 삭제</button></div>
+  ${b.type==='etc'?'':apxCard(b)}
   <p class="muted" style="margin:0 0 8px;font-size:12.5px">☰ 를 꾹 누른 채 위아래로 끌면 단원·중단원·단계·소단원 순서를 바꿀 수 있어요. 이름은 그대로예요.</p><div class="dbox" data-lv="u" data-b="${b.id}">${b.units.map(u=>unitCard(b,u,a.children.find(c=>c.id===u.id))).join('')}</div>
   <button class="btn ghost full" onclick="addUnit('${b.id}')">+ 단원 추가</button>`}
 function dh(){return `<span class="dh" onpointerdown="dragStart(event,'tree')" title="꾹 눌러서 위아래로 옮기기">☰</span>`}
@@ -836,6 +867,7 @@ function vAcc(){const bs=kidBooks();if(!bs.length)return emptyBooks();const kd=k
   return `<div class="card"><h2 style="margin:0 0 8px">정답률</h2>${selH}
   <div class="grid g4 mt">${T.r.slice(0,3).map((r,i)=>stat(RL[i],r==null?'-':Math.round(r*100)+'%','')).join('')}${hard?stat(`★ ${esc(hard)} 정답률`,H&&H.r[0]!=null?Math.round(H.r[0]*100)+'%':'-','가장 어려운 단계','hardb'):''}</div>
   <h3>단계별 정답률</h3><div class="tw">${mx}</div>
+  ${pairCard(b)}
   ${hardT}
   <div class="row mt"><label style="margin:0">가장 어려운 단계 ★</label><select style="width:auto" onchange="setHard('${b.id}',this.value)"><option value="">자동 (단평·경시 바로 앞 단계)</option>${names.map(n=>`<option ${b.hard===n?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
   <p class="muted">정답률 = (문항 수 − 틀린 수) ÷ 문항 수 · 당일·오답 회차 정답률도 모두 처음 문항 수를 기준으로 계산해요 (예: 오답1회 정답률 = (문항 수 − 오답1회에 또 틀린 수) ÷ 문항 수). ‘당일’은 해답 없이 같은 날 다시 푼 결과예요. 오답 회차 수는 문제집 화면의 ‘오답 회차’에서 바꿔요.</p></div>
@@ -879,11 +911,12 @@ function unitReview(b,u){const ks=KEYS(b),sts=uStages(u);const dates=ks.map(k=>k
   if(li>=0){if(remain===0)status='grad';else if(li===ks.length-1)status='end';else{const ni=li===0?2:li+1;next=ks[ni];
     if(li<=1){const base=[dates[0],dates[1]].filter(Boolean).sort().pop();if(base){status='due';due=fmt(addDays(D(base),iv1))}else status='ing'}
     else{status='due';due=dates[li]?fmt(addDays(D(dates[li]),iv2)):''}}}
-  return {ks,cols,dates,li,total,remain,status,next,due}}
+  const wait=!!next&&S.logs.some(l=>l.bookId===b.id&&l.unitId===u.id&&l.kind===next&&l.gp);
+  return {ks,cols,dates,li,total,remain,status,next,due,wait}}
 function ddChip(due){if(!due)return '<span class="chip gray">날짜 없음</span>';const d=diff(today(),due);return d<0?`<span class="chip bad">${-d}일 지남</span>`:d===0?'<span class="chip warn">오늘</span>':`<span class="chip gray">D-${d}</span>`}
 function reviewCard(){const mode=UI.rv||'fold';if(mode==='hide')return '';const T=today(),lim=fmt(addDays(D(T),7));const all=[];kidBooks().forEach(b=>(b.units||[]).forEach(u=>{const r=unitReview(b,u);if(r.status!=='none')all.push({b,u,r})}));
   const NP=S.probs.filter(p=>p.kidId===S.cur&&!p.solved),np=NP.length,nd=NP.filter(p=>pst(p).next<=T).length;if(!all.length&&!np)return '';
-  const due=all.filter(x=>x.r.status==='due'&&x.r.due&&x.r.due<=lim).sort((a,c)=>a.r.due.localeCompare(c.r.due));const grad=all.filter(x=>x.r.status==='grad').length;const dt=due.filter(x=>x.r.due<=T).length;
+  const due=all.filter(x=>x.r.status==='due'&&!x.r.wait&&x.r.due&&x.r.due<=lim).sort((a,c)=>a.r.due.localeCompare(c.r.due));const grad=all.filter(x=>x.r.status==='grad').length;const dt=due.filter(x=>x.r.due<=T).length;
   const open=mode==='open';
   return `<div class="card"><div class="row between" style="cursor:pointer" onclick="UI.rv=UI.rv==='open'?'fold':'open';saveUI();render()"><h2 style="margin:0;font-size:15px">${open?'▾':'▸'} 오답 복습 일정</h2><span class="muted" style="font-size:12.5px">${dt?`<b style="color:var(--bad)">오늘 ${dt}단원</b> · `:''}7일 내 ${due.length}단원 · 졸업 ${grad}/${all.length}</span></div>
   ${open?`${np?`<div class="muted" style="font-size:12.5px;margin-top:4px"><a class="tlk" onclick="U.nf.st='${nd?'today':'open'}';go('note')">📒 오답노트 ${np}문제${nd?` (오늘 ${nd})`:''} →</a></div>`:''}
@@ -893,7 +926,7 @@ function reviewAccCard(b){const ks=KEYS(b);const rows=b.units.map((u,i)=>({u,i,r
   if(!rows.length)return `<div class="card"><h2>오답 관리 (회차 · 누적)</h2><p class="muted" style="margin:0">아직 오답 기록이 없어요. 처음 풀이의 틀린 개수와 당일·오답 회차 기록이 쌓이면 단원별로 정리돼요.</p></div>`;
   const list=U.rvSort?[...rows].sort((a,c)=>c.r.total-a.r.total||a.i-c.i):rows;
   const grad=rows.filter(x=>x.r.status==='grad').length,tot=rows.reduce((t,x)=>t+x.r.total,0),rem=rows.reduce((t,x)=>t+(x.r.status==='grad'?0:(x.r.remain||0)),0);
-  const st=r=>r.status==='grad'?'<span class="chip ok">🎓 졸업</span>':r.status==='end'?`<span class="chip warn">회차 끝 · 남은 ${r.remain}</span>`:r.status==='ing'?'<span class="muted">단원 진행 중</span>':`<span class="chip rk">${KN(r.next)}</span> ${r.due?md(r.due):''} ${ddChip(r.due)}`;
+  const st=r=>r.status==='grad'?'<span class="chip ok">🎓 졸업</span>':r.status==='end'?`<span class="chip warn">회차 끝 · 남은 ${r.remain}</span>`:r.wait?`<span class="chip rk">${KN(r.next)}</span> <span class="chip warn">채점 전</span>`:r.status==='ing'?'<span class="muted">단원 진행 중</span>':`<span class="chip rk">${KN(r.next)}</span> ${r.due?md(r.due):''} ${ddChip(r.due)}`;
   const kd=S.kids.find(k=>k.id===b.kidId)||{};
   return `<div class="card"><div class="row between"><h2 style="margin:0">오답 관리 (회차 · 누적)</h2><div class="seg"><button class="${U.rvSort?'':'on'}" onclick="U.rvSort=0;render()">단원순</button><button class="${U.rvSort?'on':''}" onclick="U.rvSort=1;render()">누적 많은 순</button></div></div>
   <div class="grid g3 mt">${stat('졸업 단원',`${grad}/${rows.length}`,'남은 오답 0개','okb')}${stat('누적 틀린 횟수',tot+'개','모든 회차 합')}${stat('남은 오답',rem+'개','가장 최근 회차 기준')}</div>
@@ -1109,7 +1142,7 @@ function timeline(rows){if(!rows.length)return '<p class="muted">표시할 항�
   const tx=x(today());gh+=`<line x1="${tx}" x2="${tx}" y1="18" y2="${top}" stroke="#dc2626" stroke-width="1.5"/>`;g+=`<line x1="${tx}" x2="${tx}" y1="0" y2="${H}" stroke="#dc2626" stroke-width="1.5"/><text x="${tx+2}" y="${H-3}" font-size="9" fill="#dc2626">오늘</text>`;
   const lab=rows.map(r=>`<div ${r.bid?`class="tlk" onclick="openBook('${r.bid}')"`:''} style="height:${RH}px;${r.sep?'box-shadow:inset 0 1.5px 0 #8b92a3':''}" title="${esc(r.label)}">${esc(r.label)}</div>`).join('');
   return `<div class="tlbox"><div class="tlhead"><div class="tlc"></div><div class="tlhs"><svg width="${W}" height="${top}" style="display:block">${gh}</svg></div></div><div class="tlbody"><div class="tlab2">${lab}</div><div class="tl tlbs" data-sx="${Math.max(0,tx-120)}" onscroll="this.parentNode.previousElementSibling.lastChild.scrollLeft=this.scrollLeft"><svg width="${W}" height="${H}" style="display:block">${g}</svg></div></div></div><div class="legend"><span><i class="lg" style="border:1.5px dashed var(--pri);background:#eef1fd"></i>계획</span><span><i class="lg" style="background:var(--pri)"></i>실제</span><span style="color:var(--ok)">✓ 완료</span><span style="color:var(--bad)">| 오늘</span></div>`}
-function courseActual(course,bookId){const bs=bookId?kidBooks().filter(b=>b.id===bookId):kidBooks().filter(b=>b.course&&b.course===course);let as='',ae='',done=false;
+function courseActual(course,bookId){const bs=bookId?kidBooks().filter(b=>b.id===bookId):kidBooks().filter(b=>b.course&&b.course===course&&!parOf(b));let as='',ae='',done=false;
   bs.forEach(b=>{const a=an(b);if(a.f2&&(!as||a.f2<as))as=a.f2;const e=a.done&&a.doneDate?a.doneDate:a.l2;if(e&&(!ae||e>ae))ae=e;if(a.done)done=true});return {as,ae,done,n:bs.length}}
 const LV=['초등','중등','고등'],LVC={'초등':'#2f9e44','중등':'#4f6bed','고등':'#ae3ec9'};
 function rKey(r){const i=(COURSES[r.level]||[]).indexOf(r.course);return r.ord!=null?r.ord:1000+(i<0?99:i)}
@@ -1133,7 +1166,7 @@ function dragEnd(e){removeEventListener('pointermove',dragMove);removeEventListe
   save();const y=scrollY;render();scrollTo(0,y);toast('순서를 바꿨어요')}
 function moveBook(id,d,key){const ks=kidBooks().filter(b=>!key||!b[key]);const i=ks.findIndex(b=>b.id===id),j=i+d;if(i<0||j<0||j>=ks.length)return;const a=S.books.indexOf(ks[i]),c=S.books.indexOf(ks[j]);[S.books[a],S.books[c]]=[S.books[c],S.books[a]];save();const y=scrollY;render();scrollTo(0,y)}
 function vRoad(){const sorted=LV.flatMap(rList);const bs=kidBooks();
-  const rows=sorted.map((r,ri)=>{const a=courseActual(r.course,r.bookId);const bk=r.bookId&&findBook(r.bookId);const nm=bk?bk.name:(r.title||kidBooks().filter(b=>b.course===r.course).map(b=>b.name).join('·'));const mb=kidBooks().filter(b=>b.course===r.course);return {bid:r.bookId||(mb.length===1?mb[0].id:''),sep:ri>0&&sorted[ri-1].level!==r.level,label:r.course+' '+(bk?bk.name:(r.title||'')),bar:(r.course+' '+nm).trim(),color:bk?bk.color:(LVC[r.level]||'#4f6bed'),ps:r.ps?r.ps+'-01':'',pe:r.pe?`${r.pe}-${pad(dim(+r.pe.slice(0,4),+r.pe.slice(5,7)))}`:'',as:a.as,ae:a.ae,done:a.done}});
+  const rows=sorted.map((r,ri)=>{const a=courseActual(r.course,r.bookId);const bk=r.bookId&&findBook(r.bookId);const nm=bk?bk.name:(r.title||kidBooks().filter(b=>b.course===r.course&&!parOf(b)).map(b=>b.name).join('·'));const mb=kidBooks().filter(b=>b.course===r.course&&!parOf(b));return {bid:r.bookId||(mb.length===1?mb[0].id:''),sep:ri>0&&sorted[ri-1].level!==r.level,label:r.course+' '+(bk?bk.name:(r.title||'')),bar:(r.course+' '+nm).trim(),color:bk?bk.color:(LVC[r.level]||'#4f6bed'),ps:r.ps?r.ps+'-01':'',pe:r.pe?`${r.pe}-${pad(dim(+r.pe.slice(0,4),+r.pe.slice(5,7)))}`:'',as:a.as,ae:a.ae,done:a.done}});
   const gk=b=>{const m=/^([초중고]\d)/.exec((b.course||'').trim());return m?m[1]:(b.course||'').trim()};const vb=bs.filter(b=>!b.hideTl);const brows=vb.map((b,bi)=>{const a=an(b);return {sep:bi>0&&gk(vb[bi-1])!==gk(b),bid:b.id,label:(b.course?b.course+' ':'')+b.name,bar:(b.course?b.course+' ':'')+b.name,color:b.color,ps:b.planStart,pe:b.planEnd,as:a.f2,ae:a.done&&a.doneDate?a.doneDate:a.l2,done:a.done,days:a.days2}});
   const T=today();
   const list=LV.map(lv=>{const items=rList(lv);if(!items.length)return '';
