@@ -449,12 +449,90 @@ async function rdLog(pid,cat,itemId,date,min,done,pg,fe){let e=Object.values(RD.
  await rdWrite('ent_'+pid+'_'+ds(new Date(e.created||0)).slice(0,7),'entries~'+e.id,e);RD.entries[e.id]=e;return{eid:e.id,lid,wasDone}}
 async function rdUnlog(eid,lid,wasDone){const e0=RD.entries[eid];if(!e0)return;const e=JSON.parse(JSON.stringify(e0));e.logs=(e.logs||[]).filter(l=>l.id!==lid);if(wasDone&&e.status==='done'){e.status='reading';e.doneAt=''}e.upd=now();if(!e.logs.length){e.del=1}
  await rdWrite('ent_'+e.pid+'_'+ds(new Date(e.created||0)).slice(0,7),'entries~'+e.id,e);if(e.del)delete RD.entries[e.id];else RD.entries[e.id]=e}
+/* 수학앱과 똑같은 계산 (진행 상태 · 오답 복습 일정) — 수학앱 코드를 그대로 가져왔어요 */
+const MX=(()=>{const S={get books(){return MT.books},get logs(){return MT.logs},get kids(){return MT.kids}};
+const pad=n=>String(n).padStart(2,'0');
+const fmt=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>fmt(new Date());
+const D=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const diff=(a,b)=>Math.round((D(b)-D(a))/864e5);
+const num=v=>{if(v===''||v==null)return null;const n=parseInt(v,10);return isNaN(n)?null:n};
+const KN=k=>!k?'처음 풀이':k==='r0'?'당일':`오답${k.slice(1)}회`;
+const KEYS=b=>['','r0',...Array.from({length:Math.min(4,Math.max(1,+(b&&b.rounds)||2))},(_,i)=>'r'+(i+1))];
+function stageMan(st,k){return !k?num((st.w||[])[0]):k==='r0'?num(st.wd):num((st.w||[])[+k.slice(1)])}
+const hasMid=u=>!!(u&&u.mids&&u.mids.length);
+const uStages=u=>u?(hasMid(u)?u.mids.flatMap(m=>m.stages||[]):(u.stages||[])):[];
+const stMid=(u,sid)=>hasMid(u)?u.mids.find(m=>(m.stages||[]).some(s=>s.id===sid)):null;
+const logMid=(l,u)=>l.midId||(l.stageId&&(stMid(u,l.stageId)||{}).id)||'';
+const stName=(u,s)=>{const m=stMid(u,s.id);return (m?m.name+' ':'')+s.name};
+const findBook=id=>S.books.find(b=>b.id===id);
+const sumMin=L=>L.reduce((t,l)=>t+(+l.min||0),0);
+const AN=new Map();
+function an(b){if(!AN.has(b.id))AN.set(b.id,analyze(b));return AN.get(b.id)}
+function stageAuto(b,u,st,k){if(!k){const L=S.logs.filter(l=>l.bookId===b.id&&l.stageId===st.id&&!l.kind&&num(l.wr)!=null);return L.length?L.reduce((t,l)=>t+num(l.wr),0):null}
+  const L=S.logs.filter(l=>l.bookId===b.id&&l.unitId===u.id&&l.kind===k&&!l.gp);return L.length?L.reduce((t,l)=>t+(num((l.rw||{})[st.id])||0),0):null}
+function stageWrong(b,u,st,k){const m=stageMan(st,k);return m!=null?m:stageAuto(b,u,st,k)}
+function rng(it,ch){let s=num(it.startPage),e=num(it.endPage);
+  if((s==null||e==null)&&ch&&ch.length){const rs=ch.map(c=>c.r).filter(Boolean);if(rs.length){if(s==null)s=Math.min(...rs.map(r=>r[0]));if(e==null)e=Math.max(...rs.map(r=>r[1]))}}
+  return (s!=null&&e!=null&&e>=s)?[s,e]:null}
+function analyze(b){
+  const L=S.logs.filter(l=>l.bookId===b.id).sort((a,c)=>a.date.localeCompare(c.date));
+  const mkCov=LL=>{const m=new Map();LL.forEach(l=>{const s=num(l.sp),e=num(l.ep);if(s!=null&&e!=null)for(let p=Math.min(s,e);p<=Math.max(s,e);p++)if(!m.has(p))m.set(p,l.date)});return m};
+  const cov=mkCov(L.filter(l=>!l.kind));
+  // 기록에 고른 단원·단계·소단원과 맞지 않는 칸에는 페이지가 겹쳐도 반영하지 않음
+  function info(item,key,r,ch,LL){const cv=LL===L?cov:mkCov(LL.filter(l=>!l.kind));
+    const rel=LL.filter(l=>{if(key&&l[key]===item.id)return true;const s=num(l.sp),e=num(l.ep);return !!(r&&s!=null&&e!=null&&!(Math.max(s,e)<r[0]||Math.min(s,e)>r[1]))});
+    let pct=0;
+    if(r){let c=0;for(let p=r[0];p<=r[1];p++)if(cv.has(p))c++;pct=Math.round(c/(r[1]-r[0]+1)*100)}
+    else if(ch.length)pct=Math.round(ch.reduce((t,c)=>t+c.pct,0)/ch.length);
+    const chAll=ch.length>0&&ch.every(c=>c.done);
+    let done=false,doneDate='';
+    if(r&&cv.has(r[1])){done=true;doneDate=cv.get(r[1])}
+    else if(chAll){done=true;doneDate=ch.map(c=>c.doneDate).filter(Boolean).sort().pop()||''}
+    if(item.manualDone===true){done=true;if(!doneDate)doneDate=item.doneDate||''}
+    if(item.manualDone===false){done=false;doneDate=''}
+    if(done)pct=100;
+    const dates=[...new Set([...rel.map(l=>l.date),...(item.dates||[])])].sort();
+    return {id:item.id,item,r,pct,done,doneDate,dates,started:dates.length>0||ch.some(c=>c.started||c.done||c.pct>0),children:ch}}
+  const mkSt=(stages,LL)=>(stages||[]).map(s=>{const LS=LL.filter(l=>!l.stageId||l.stageId===s.id);
+      const subs=(s.subs||[]).map(x=>info(x,'subId',rng(x),[],LS.filter(l=>!l.subId||l.subId===x.id)));return info(s,'stageId',rng(s,subs),subs,LS)});
+  const units=(b.units||[]).map(u=>{const LU=L.filter(l=>!l.unitId||l.unitId===u.id);
+    if(hasMid(u)){const ms=u.mids.map(m=>{const LM=LU.filter(l=>{const k=logMid(l,u);return !k||k===m.id});const st=mkSt(m.stages,LM);const n=info(m,'midId',rng(m,st),st,LM);n.isMid=true;return n});
+      return info(u,'unitId',rng(u,ms),ms,LU)}
+    const st=mkSt(u.stages,LU);return info(u,'unitId',rng(u,st),st,LU)});
+  const a=info(b,'bookId',rng(b,units),units,L);
+  a.cov=cov;a.first=L[0]?L[0].date:'';a.last=L.length?L[L.length-1].date:'';
+  {const ds=[],dset=new Set(L.map(l=>l.date));let prog=false;const walk=n=>{if(n.done||n.pct>0||n.started)prog=true;(n.dates||[]).forEach(d=>{ds.push(d);dset.add(d)});if(n.done&&n.doneDate)ds.push(n.doneDate);n.children.forEach(walk)};walk(a);ds.sort();a.prog=prog;a.f2=[a.first,ds[0]].filter(Boolean).sort()[0]||'';a.l2=[a.last,ds[ds.length-1]].filter(Boolean).sort().pop()||'';a.days2=dset.size}
+  a.days=new Set(L.map(l=>l.date)).size;a.min=sumMin(L);
+  return a}
+function findNode(bookId,...ids){const b=findBook(bookId);if(!b)return null;let n=an(b);
+  for(const id of ids){if(!id)continue;let c=n.children.find(z=>z.id===id);
+    if(!c)for(const z of n.children){if(z.isMid){c=z.children.find(y=>y.id===id);if(c)break}}
+    if(!c)return null;n=c}return n}
+function kindDate(b,u,k){if(!k){const n=findNode(b.id,u.id);return n&&n.done?(n.doneDate||''):''}return S.logs.filter(l=>l.bookId===b.id&&l.unitId===u.id&&l.kind===k).map(l=>l.date).sort().pop()||''}
+function unitReview(b,u){const ks=KEYS(b),sts=uStages(u);const dates=ks.map(k=>kindDate(b,u,k));
+  const cols=ks.map(k=>{let has=false,t=0;sts.forEach(s=>{const v=stageWrong(b,u,s,k);if(v!=null){has=true;t+=v}});return has?t:null});
+  let li=-1;cols.forEach((c,i)=>{if(c!=null)li=i});
+  const total=cols.reduce((t,c)=>t+(c||0),0),remain=li<0?null:cols[li];
+  const kd=S.kids.find(k=>k.id===b.kidId)||{};const iv1=+kd.iv1||7,iv2=+kd.iv2||30;
+  let status='none',next='',due='';
+  if(li>=0){if(remain===0)status='grad';else if(li===ks.length-1)status='end';else{const ni=li===0?2:li+1;next=ks[ni];
+    if(li<=1){const base=[dates[0],dates[1]].filter(Boolean).sort().pop();if(base){status='due';due=fmt(addDays(D(base),iv1))}else status='ing'}
+    else{status='due';due=dates[li]?fmt(addDays(D(dates[li]),iv2)):''}}}
+  const wait=!!next&&S.logs.some(l=>l.bookId===b.id&&l.unitId===u.id&&l.kind===next&&l.gp);
+  return {ks,cols,dates,li,total,remain,status,next,due,wait}}
+function bookState(b){const a=an(b);return a.done?'done':(a.first||a.prog)?'ing':'todo'}
+return{KN,KEYS,an,bookState,unitReview,uStages,stMid,hasMid,stName,findNode,clear:()=>AN.clear()}})();
 /* 수학: 문제집 목록 */
-function mtBooks(mk){const L={};MT.logs.forEach(l=>{if(l.kidId===mk&&l.bookId&&(!L[l.bookId]||l.date>L[l.bookId]))L[l.bookId]=l.date});
- const bs=MT.books.filter(b=>b.kidId===mk&&b.type!=='etc');const lim=addD(today(),-45);
- const ing=bs.filter(b=>L[b.id]&&L[b.id]>=lim).sort((a,b)=>L[b.id].localeCompare(L[a.id]));
- const rest=bs.filter(b=>!ing.includes(b)).sort((a,b)=>(L[b.id]||'').localeCompare(L[a.id]||''));
- return{ing,rest,last:L}}
+function mtBooks(mk){MX.clear();const L={};MT.logs.forEach(l=>{if(l.kidId===mk&&l.bookId&&(!L[l.bookId]||l.date>L[l.bookId]))L[l.bookId]=l.date});
+ const bs=MT.books.filter(b=>b.kidId===mk&&b.type!=='etc').sort((a,b)=>(L[b.id]||'').localeCompare(L[a.id]||'')),st={};bs.forEach(b=>{try{st[b.id]=MX.bookState(b)}catch(e){st[b.id]=L[b.id]?'ing':'todo'}});
+ return{all:bs,st,ing:bs.filter(b=>st[b.id]==='ing'),last:L}}
+const mtSem=b=>{const m=/([1-6])\s*-\s*([12])/.exec((b&&b.course)||'')||/([1-6])\s*-\s*([12])/.exec((b&&b.name)||'');return m?m[1]+'-'+m[2]:''};
+/* 오늘까지 복습할 오답 단원 (수학앱의 오답 복습 일정과 같은 계산) */
+function mtDue(mk){MX.clear();const T=today(),o=[];for(const b of MT.books)if(b.kidId===mk&&b.type!=='etc')for(const u of b.units||[])try{const r=MX.unitReview(b,u);if(r.status==='due'&&!r.wait&&r.due&&r.due<=T)o.push({b,u,r})}catch(e){}return o.sort((a,b)=>a.r.due.localeCompare(b.r.due))}
+/* 쪽수로 단원·단계 찾기 */
+function mtByPage(b,uId,a,z){try{const f=(b.units||[]).flatMap(u=>!uId||u.id===uId?MX.uStages(u).map(st=>{const m=MX.stMid(u,st.id),n=MX.findNode(b.id,u.id,m&&m.id,st.id);return{u,st,r:n&&n.r}}):[]).filter(x=>x.r&&x.r[0]<=a&&x.r[1]>=z);return f.length===1?f[0]:null}catch(e){return null}}
 async function mtWrite(sh,key,obj){const F=FB.F;const ref=F.doc(FB.db,'fam','math','d',sh);
  try{await F.updateDoc(ref,new F.FieldPath('it',key),obj,'u',now())}catch(e){if(e.code==='not-found')await F.setDoc(ref,{it:{[key]:obj},u:now()},{merge:true});else throw e}}
 async function mtLog(mk,pick,date,min,o={}){let bookId='',ex=0,t='';
@@ -463,9 +541,13 @@ async function mtLog(mk,pick,date,min,o={}){let bookId='',ex=0,t='';
    await mtWrite('books_'+(h32(b.id)%4),'books~'+b.id,{...b,_u:now(),_i:MT.books.length});MT.books.push(b)}bookId=b.id}
  else if(pick==='@ex'){ex=1;t='기타 (하루일과 앱)'}else bookId=pick;
  const id=Math.random().toString(36).slice(2,9);
- const r={id,bookId,unitId:o.unitId||'',midId:'',stageId:'',subId:'',sp:o.sp?String(o.sp):'',ep:o.ep?String(o.ep):'',q:'',wr:'',c:['','','',''],date,memo:(o.unitT?'단원: '+o.unitT+' · ':'')+'하루일과 앱에서 기록 · '+(o.sp?'':'쪽수·')+'정답률 확인 필요',kidId:mk,min:Math.round(min),dl:1};
+ const r={id,bookId,unitId:o.unitId||'',midId:o.midId||'',stageId:o.stageId||'',subId:'',sp:o.sp?String(o.sp):'',ep:o.ep?String(o.ep):'',q:'',wr:'',c:['','','',''],date,memo:(o.unitT?'단원: '+o.unitT+' · ':'')+'하루일과 앱에서 기록 · '+(o.sp?'':'쪽수·')+'정답률 확인 필요',kidId:mk,min:Math.round(min),dl:1};
  if(ex){r.ex=1;r.t=t;r.tag='';r.kind=''}
+ if(o.kind){r.kind=o.kind;r.gp=1;r.rw={};r.memo='하루일과 앱에서 기록 · 채점 필요'}
  await mtWrite('logs_'+(h32(id)%16),'logs~'+id,{...r,_u:now()});MT.logs.push(r);return{lid:id}}
+/* 기록을 고칠 때 수학앱에서 엄마가 넣은 채점 결과는 그대로 두고 바뀐 칸만 고쳐요 */
+async function mtUpd(id,ch){const sh='logs_'+(h32(id)%16);let b=MT.logs.find(l=>l.id===id);try{const d=await FB.F.getDoc(FB.F.doc(FB.db,'fam','math','d',sh)),x=d.exists()&&(d.data().it||{})['logs~'+id];if(x&&!x._del)b=x}catch(e){console.warn(e)}
+ const o=Object.assign(JSON.parse(JSON.stringify(b)),ch);delete o._u;await mtWrite(sh,'logs~'+id,{...o,_u:now()});MT.logs=MT.logs.map(l=>l.id===id?o:l);return{lid:id}}
 async function mtUnlog(id){await mtWrite('logs_'+(h32(id)%16),'logs~'+id,{id,_del:1,_u:now()});MT.logs=MT.logs.filter(l=>l.id!==id)}
 /* 수학 문제집 표지: 수학앱에 표지가 없으면 하루일과 앱에 따로 저장해요 (가족 동기화) */
 const mtBook=id=>MT.books.find(b=>b.id===id);
@@ -484,12 +566,19 @@ function mtFind(o,id,d=0){if(!o||d>5||id==null||id==='')return null;if(Array.isA
  if(typeof o==='object')for(const k in o){const v=o[k];if(v&&typeof v==='object'){const r=mtFind(v,id,d+1);if(r)return r}}return null}
 const nmOf=x=>x?String(x.name||x.title||x.n||x.t||x.label||''):'';
 const mtUnits=b=>((b&&b.units)||[]).map(u=>typeof u==='string'?{id:u,name:u}:{id:u&&u.id,name:nmOf(u)}).filter(u=>u.id!=null&&u.id!==''&&u.name);
-function mtPrefill(k,bid){if(!bid||bid[0]==='@'){P.mu='';P.muT='';P.msp='';P.mep='';return}
- const L=MT.logs.filter(l=>l.bookId===bid&&l.kidId===k.mk).sort((a,b)=>String(a.date).localeCompare(String(b.date))).pop();
- P.mu=(L&&L.unitId)||'';P.muT='';P.msp=L&&+L.ep?String(+L.ep+1):'';P.mep=''}
+function mtPrefill(k,bid,uId,kind){P.mk='';P.mst='';P.muT='';P.mep='';P.msp='';P.mu='';if(!bid||bid[0]==='@')return;const b=mtBook(bid);MX.clear();
+ const L=MT.logs.filter(l=>l.bookId===bid&&l.kidId===k.mk&&!l.kind&&!l.ex).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ if(kind){P.mu=uId||'';P.mk=kind;return}
+ let st='';try{st=MX.bookState(b)}catch(e){}
+ if(st==='done'){const d=mtDue(k.mk).find(x=>x.b.id===bid);P.mk=d?d.r.next:'r1';P.mu=d?d.u.id:'';return}
+ const l=L.pop();P.mu=(l&&l.unitId)||'';const pg=L.concat(l?[l]:[]).reverse().find(x=>+x.ep);P.msp=pg?String(+pg.ep+1):'';mtAutoU(b)}
+/* 다음에 풀 쪽이 다음 단원·단계로 넘어가면 같이 바꿔요 */
+function mtAutoU(b){if(!+P.msp)return;const f=mtByPage(b,'',+P.msp,+P.msp);if(f){P.mu=f.u.id;P.mst=f.st.id}}
+/* 단원을 고르면 다음 오답 회차를 골라 줘요 */
+function mtNextKind(b,uId){const u=(b.units||[]).find(x=>x.id===uId);if(!u)return P.mk;try{MX.clear();const x=MX.unitReview(b,u);if(x.next)return x.next;const last=MT.logs.filter(l=>l.bookId===b.id&&l.unitId===u.id&&!l.kind).map(l=>l.date).sort().pop();if(last===dateOf(P.st))return 'r0'}catch(e){}return P.mk||'r1'}
 /* 기록에 보여줄 수학 세부: 엄마가 수학앱에서 고친 단원·쪽수가 있으면 그걸 써요 */
 function mtDetail(s){const L=s.mt&&MT.logs.find(l=>l.id===s.mt.lid);const bid=(L&&L.bookId)||(s.mtPick&&s.mtPick[0]!=='@'?s.mtPick:'');const b=bid?mtBook(bid):null;
- let unit='';if(L&&b)unit=[L.unitId,L.midId,L.stageId,L.subId].map(id=>nmOf(mtFind(b,id))).filter(Boolean).join(' · ');if(!unit)unit=s.mu||'';
+ let unit='';if(L&&b)unit=[L.unitId,L.midId,L.stageId,L.subId].map(id=>nmOf(mtFind(b,id))).filter(Boolean).join(' · ');if(!unit)unit=[s.mu,s.mstN].filter(Boolean).join(' · ');{const kd=(L&&L.kind)||(!L&&s.mk)||'';if(kd)unit=[unit,MX.KN(kd)+(L&&L.gp?' (채점 전)':'')].filter(Boolean).join(' · ')}
  const sp=(L&&L.sp)||s.msp||'',ep=(L&&L.ep)||s.mep||'';
  return{b,key:b?b.id:(s.mtPick||'x'),name:b?b.name:(s.mtT||(s.mtPick==='@calc'?'연산':s.mtPick==='@ex'?'기타':'')),unit,pg:sp&&ep?sp+'~'+ep+'쪽':sp?sp+'쪽부터':ep?ep+'쪽까지':''}}
 const wpTxt=s=>s.wp1&&s.wp2?s.wp1+'~'+s.wp2+'쪽':s.wp1?s.wp1+'쪽부터':s.wp2?s.wp2+'쪽까지':'';
@@ -1143,7 +1232,7 @@ const pagesOf=b=>+b.pages||0;
 const cmOf=b=>pagesOf(b)?Math.max(0.3,pagesOf(b)*0.006+0.1):DEF_CM[kindOf(b)];
 const doneDefault=b=>{const k=kindOf(b);return k==='그림책'||k==='리더스'||(pagesOf(b)&&pagesOf(b)<=60)};
 function openFinish(k,p){P=p;P.brk=P.brk||0;P.rd=P.rd||[];P.mtPick=P.mtPick===undefined?null:P.mtPick;P.q='';P.more=false;
- const it=item(P.it);if(!P.edit&&it&&it.math&&k.mk&&MT.ok){const mb=mtBooks(k.mk);if(mb.ing[0]){P.mtPick=mb.ing[0].id;mtPrefill(k,P.mtPick)}}
+ const it=item(P.it);if(!P.edit&&it&&it.math&&k.mk&&MT.ok){const mb=mtBooks(k.mk),f=mb.ing.find(b=>mb.last[b.id]);if(f){P.mtPick=f.id;mtPrefill(k,f.id)}}
  openSheet('finish')}
 const pNet=()=>Math.max(0,(P.en-P.st-pausedMs(P.ps,P.en))/60000-(+P.brk||0));
 function shFinish(){const k=kid(),it=item(P.it)||{name:'?'};const T=P.date||dateOf(P.st);const c=compute(k,T);const g=c.goals[it.id]||0;const n=pNet();
@@ -1267,16 +1356,23 @@ function wbStart(n){if(P.wp1&&!P.wpAuto)return;const L=vals(S.sess).filter(s=>s.
 function rdToggle(id){const i=P.rd.findIndex(r=>r.id===id);if(i>=0)P.rd.splice(i,1);else{const b=RD.items[id];rdAdd(id,b&&b.type!=='video'?doneDefault(b):false)}}
 function pickMt(k){if(!k.mk)return `<div class="j" style="font-size:17px">뭐 했어?</div><div class="mut">설정에서 이 아이를 수학앱과 연결하면 수학앱에도 같이 기록돼요.</div>`;
  if(!MT.ok)return `<div class="j" style="font-size:17px">뭐 했어?</div><div class="mut">수학앱을 불러오지 못했어요. 지금은 하루일과 앱에만 기록돼요.</div>`;
- const mb=mtBooks(k.mk);const show=mb.ing.slice(0,2),more=mb.ing.slice(2).concat(mb.rest);const ago=d=>{if(!d)return '아직 기록 없음';const n=Math.round((parseD(today())-parseD(d))/864e5);return n<=0?'오늘 풀었어':n===1?'어제 풀었어':n+'일 전'};
- const wb=(b,i)=>`<button class="wb${P.mtPick===b.id?' on':''}" data-a="mtPick" data-id="${b.id}">${mtCovImg(b,34,44,6)}<span style="min-width:0"><span class="j" style="display:block;font-size:15px">${esc(b.name)}</span><span class="mut" style="font-size:11px">${ago(mb.last[b.id])}</span></span></button>`;
- let h=`<div class="j" style="font-size:17px">뭐 했어?</div><div class="mut">진행 중인 문제집 중 최근에 푼 순서예요</div><div class="grid2 mt8">${show.map(wb).join('')}</div>`;
- if(P.mtPick&&!show.find(b=>b.id===P.mtPick)&&more.find(b=>b.id===P.mtPick))h+=`<div class="grid2 mt8">${wb(more.find(b=>b.id===P.mtPick),2)}</div>`;
- if(more.length)h+=P.more?`<div class="grid2 mt8">${more.map((b,i)=>wb(b,i+2)).join('')}</div>`:`<button class="btn sm full mt8" style="border:0;background:transparent;color:var(--pinkd)" data-a="mtMore">다른 문제집 보기 (${more.length}권) ›</button>`;
- h+=`<div class="grid2 mt8"><button class="btn j" style="font-size:16px;${P.mtPick==='@calc'?'border:2px solid #6FAEE3;background:#E5F1FC':''}" data-a="mtPick" data-id="@calc">연산</button><button class="btn j" style="font-size:16px;${P.mtPick==='@ex'?'border:2px solid #6FAEE3;background:#E5F1FC':''}" data-a="mtPick" data-id="@ex">기타</button></div><div class="mut mt8">정답률은 엄마가 수학앱에서 채워요</div>`;
- if(P.mtPick&&P.mtPick[0]!=='@'){const b=mtBook(P.mtPick),us=mtUnits(b);
-  h+=`<div class="mt8" style="background:#F3F8FE;border-radius:14px;padding:10px 12px"><div class="row" style="gap:10px">${mtCovImg(b,44,58,6)}<div class="sp" style="min-width:0"><div class="j" style="font-size:15px">${esc(b?b.name:'')}</div><button class="chip" style="min-height:32px;font-size:12px;margin-top:4px" data-a="mtCovSet" data-id="${esc(P.mtPick)}">${mtCov(b)?'표지 바꾸기':'표지 넣기'}</button></div></div>
-  <label class="lb">단원</label>${us.length?`<div class="row" style="flex-wrap:wrap;gap:6px">${us.map(u=>`<button class="chip${String(P.mu)===String(u.id)?' on':''}" style="min-height:34px;font-size:13px" data-a="mtU" data-id="${esc(u.id)}">${esc(u.name)}</button>`).join('')}</div>`:`<input type="text" placeholder="예: 3단원 곱셈" value="${esc(P.muT||'')}" data-in="muT">`}
-  <label class="lb">푼 쪽</label><div class="row" style="gap:6px"><input type="number" inputmode="numeric" placeholder="시작 쪽" value="${esc(P.msp||'')}" data-in="msp"><span class="mut">~</span><input type="number" inputmode="numeric" placeholder="끝 쪽" value="${esc(P.mep||'')}" data-in="mep"></div><div class="mut mt8">단원·쪽수는 수학앱 기록에도 같이 들어가요</div></div>`}
+ const mb=mtBooks(k.mk),due=mtDue(k.mk);const ago=d=>{if(!d)return '아직 기록 없음';const n=Math.round((parseD(today())-parseD(d))/864e5);return n<=0?'오늘 풀었어':n===1?'어제 풀었어':n+'일 전'};
+ const tag=b=>[mtSem(b)&&`<span class="badge" style="background:#285A87;color:#fff">${mtSem(b)}</span>`,b.par&&mtBook(b.par)&&'<span class="badge" style="background:#FFF1C9;color:#7A5B00">부록</span>',mb.st[b.id]==='done'&&'<span class="badge" style="background:#E3F6EE;color:#1F6B53">완료</span>'].filter(Boolean).join(' ');
+ const wb=b=>`<button class="wb${P.mtPick===b.id?' on':''}" data-a="mtPick" data-id="${b.id}">${mtCovImg(b,34,44,6)}<span style="min-width:0"><span class="j" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.2">${esc(b.name)}</span><span style="display:block;margin-top:3px">${tag(b)}</span><span class="mut" style="font-size:11px">${ago(mb.last[b.id])}</span></span></button>`;
+ const sems=[...new Set(mb.all.map(mtSem).filter(Boolean))].sort().reverse(),F=P.mf||(mb.ing.length?'ing':'all'),flt=f=>f==='ing'?mb.ing:f==='done'?mb.all.filter(b=>mb.st[b.id]==='done'):f==='all'?mb.all:mb.all.filter(b=>mtSem(b)===f),L=flt(F),n=P.more?L.length:6;
+ let h='';
+ if(due.length)h+=`<div style="background:#FFF6F4;border:1.5px solid #F2C9C0;border-radius:14px;padding:10px 12px;margin-bottom:12px"><div class="j" style="font-size:16px;color:#93402F">오늘 복습할 오답 ${due.length}</div>${due.slice(0,P.dueAll?99:3).map(({b,u,r})=>{const on=P.mtPick===b.id&&P.mk===r.next&&P.mu===u.id;return `<button class="row" style="width:100%;gap:8px;margin-top:6px;border:${on?'2px solid #EF8F7F':'1.5px solid var(--line)'};background:#fff;border-radius:12px;padding:7px 10px;text-align:left;font-family:inherit" data-a="mtDueP" data-id="${b.id}" data-u="${esc(u.id)}" data-k="${r.next}"><span class="sp" style="min-width:0;font-size:14px">${on?'✓ ':''}${esc(b.name)}<span class="mut" style="display:block;font-size:12px">${esc(u.name)} · 남은 오답 ${r.remain}개</span></span><span class="badge" style="background:#FCEEEB;color:#93402F;font-size:12px;padding:2px 8px">${MX.KN(r.next)}</span></button>`}).join('')}${due.length>3&&!P.dueAll?`<button class="btn sm full mt8" data-a="mtDueAll">더 보기 (${due.length-3})</button>`:''}</div>`;
+ h+=`<div class="j" style="font-size:17px">뭐 했어?</div><div class="row mt8" style="flex-wrap:wrap;gap:6px">${[['ing','진행 중']].concat(sems.map(x=>[x,x])).concat([['done','완료'],['all','전체']]).map(([f,nm])=>`<button class="chip${F===f?' on':''}" style="min-height:36px;font-size:13px;padding:0 11px" data-a="mtF" data-id="${f}">${nm} ${flt(f).length}</button>`).join('')}</div>
+ <div class="grid2 mt8">${L.slice(0,n).map(wb).join('')||'<span class="mut">여기에는 문제집이 없어요</span>'}</div>${L.length>n?`<button class="btn sm full mt8" style="border:0;background:transparent;color:var(--pinkd)" data-a="mtMore">더 보기 (${L.length-n}권) ›</button>`:''}`;
+ const sel=P.mtPick&&P.mtPick[0]!=='@'&&mtBook(P.mtPick);if(sel&&!L.slice(0,n).includes(sel))h+=`<div class="mut mt8">고른 문제집</div>${wb(sel)}`;
+ h+=`<div class="grid2 mt8"><button class="btn j" style="font-size:16px;${P.mtPick==='@calc'?'border:2px solid #6FAEE3;background:#E5F1FC':''}" data-a="mtPick" data-id="@calc">연산</button><button class="btn j" style="font-size:16px;${P.mtPick==='@ex'?'border:2px solid #6FAEE3;background:#E5F1FC':''}" data-a="mtPick" data-id="@ex">기타</button></div>`;
+ if(sel){const b=sel,us=mtUnits(b),u=(b.units||[]).find(x=>String(x.id)===String(P.mu)),sts=u?MX.uStages(u):[],wr=!!P.mk,ch=(on,a,id,t)=>`<button class="chip${on?' on':''}" style="min-height:36px;font-size:13px" data-a="${a}" data-id="${esc(id)}">${esc(t)}</button>`,seg=(on,a,t)=>`<button class="btn j" style="font-size:16px;${on?'background:#6FAEE3;border-color:#6FAEE3;color:#fff':''}" data-a="${a}">${t}</button>`;
+  h+=`<div class="mt8" style="background:#F3F8FE;border-radius:14px;padding:10px 12px"><div class="row" style="gap:10px">${mtCovImg(b,44,58,6)}<div class="sp" style="min-width:0"><div class="j" style="font-size:15px">${esc(b.name)}</div><div style="margin:3px 0">${tag(b)}</div><button class="chip" style="min-height:32px;font-size:12px" data-a="mtCovSet" data-id="${esc(b.id)}">${mtCov(b)?'표지 바꾸기':'표지 넣기'}</button></div></div>
+  <div class="grid2 mt8">${seg(!wr,'mtFirst','처음 풀기')}${seg(wr,'mtWrong','오답 풀기')}</div>
+  <label class="lb">단원${wr?' (꼭 골라 줘)':''}</label>${us.length?`<div class="row" style="flex-wrap:wrap;gap:6px">${us.map(x=>ch(String(P.mu)===String(x.id),'mtU',x.id,x.name)).join('')}</div>`:`<input type="text" placeholder="예: 3단원 곱셈" value="${esc(P.muT||'')}" data-in="muT">`}`;
+  if(wr)h+=`<label class="lb">몇 번째 오답 풀기야?</label><div class="row" style="flex-wrap:wrap;gap:6px">${MX.KEYS(b).filter(Boolean).map(x=>ch(P.mk===x,'mtK',x,x==='r0'?'당일 다시 풀기':MX.KN(x))).join('')}</div><div class="mut mt8">틀린 개수는 엄마가 채점하고 수학앱에 넣어요</div></div>`;
+  else h+=`${sts.length?`<label class="lb">단계</label><div class="row" style="flex-wrap:wrap;gap:6px">${sts.map(x=>ch(P.mst===x.id,'mtS',x.id,MX.stName(u,x))).join('')}</div>`:''}
+  <label class="lb">푼 쪽</label><div class="row" style="gap:6px"><input type="number" inputmode="numeric" placeholder="시작 쪽" value="${esc(P.msp||'')}" data-in="msp"><span class="mut">~</span><input type="number" inputmode="numeric" placeholder="끝 쪽" value="${esc(P.mep||'')}" data-in="mep"></div><div class="mut mt8">채점은 엄마가 수학앱에서 해요</div></div>`}
  return h}
 function pickWb(k,it){const past=[...new Set(vals(S.sess).filter(s=>s.kid===k.id&&s.it===it.id&&s.wb).sort((a,b)=>b.st-a.st).map(s=>s.wb))];
  const voca=/보카|voca|단어/i.test(it.name);const rdw=voca?Object.values(RD.items||{}).filter(b=>b&&b.type==='wb'&&b.subj==='voca').map(b=>b.title):[];
@@ -1292,7 +1388,10 @@ async function saveSess(){const k=kid(),it=item(P.it);if(!it)return;const date=d
  if(it.rcat&&it.rcat!=='heul'){const bad=P.rd.find(r=>+r.sp&&+r.ep&&+r.ep<+r.sp);if(bad){toast('마지막 쪽이 시작 쪽보다 앞이에요. 쪽수를 다시 봐 줘');return}}
  const old=P.edit?S.sess[P.edit]:null;
  const s={id:P.edit||uid('s'),kid:k.id,date,it:it.id,st:P.st,en:P.en,ps:P.ps||[],brk:+P.brk||0,books:P.rd.map(r=>{const o={id:r.id,done:!!r.done};if(it.rcat!=='heul'){if(+r.ep)o.ep=String(+r.ep);if(+r.sp&&(+r.ep||!r.auto))o.sp=String(+r.sp);if(r.done&&r.star)o.star=+r.star;if(r.done&&String(r.memo||'').trim())o.memo=String(r.memo).trim()}return o}),mtPick:P.mtPick||null};const n=netMin(s);
- if(it.math&&P.mtPick&&P.mtPick[0]!=='@'){const u=P.mu!==''&&P.mu!=null?mtUnits(mtBook(P.mtPick)).find(x=>String(x.id)===String(P.mu)):null;s.mUid=u?u.id:'';s.mu=u?u.name:String(P.muT||'').trim();s.msp=String(P.msp||'').trim();s.mep=String(P.mep||'').trim()}
+ if(it.math&&P.mtPick&&P.mtPick[0]!=='@'){const b=mtBook(P.mtPick);let u=P.mu!==''&&P.mu!=null?((b&&b.units)||[]).find(x=>String(x.id)===String(P.mu)):null,st=u&&P.mst?MX.uStages(u).find(x=>x.id===P.mst):null;
+  if(P.mk&&b&&(b.units||[]).length&&!u)return toast('오답을 푼 단원을 골라 줘');if(!P.mk&&+P.msp&&+P.mep&&+P.mep<+P.msp)return toast('끝 쪽이 시작 쪽보다 앞이에요');
+  if(!P.mk&&b&&+P.msp){const f=mtByPage(b,u?u.id:'',+P.msp,+P.mep||+P.msp);if(f){u=f.u;st=f.st}else if(st&&+P.mep){const m=MX.stMid(u,st.id),n=MX.findNode(b.id,u.id,m&&m.id,st.id);if(n&&n.r&&(+P.mep>n.r[1]||+P.msp<n.r[0]))st=null}}
+  s.mk=P.mk||'';s.mUid=u?u.id:'';s.mu=u?String(u.name||''):String(P.muT||'').trim();s.mst=!P.mk&&st?st.id:'';s.mstN=s.mst?st.name:'';s.msp=P.mk?'':String(P.msp||'').trim();s.mep=P.mk?'':String(P.mep||'').trim()}
  if(!it.rcat&&!it.math){s.wb=String(P.wbN||'').trim();s.note=String(P.note||'').trim();s.wp1=String(P.wp1||'').trim();s.wp2=String(P.wp2||'').trim()}
  if(n<1&&!confirm('1m도 안 되는 기록이에요. 그래도 저장할까요?'))return;
  const next=P.next,fromRun=P.fromRun,rdSel=P.rd.slice(),mtSel=P.mtPick;closeSheet();
@@ -1307,12 +1406,16 @@ async function saveSess(){const k=kid(),it=item(P.it);if(!it)return;const date=d
  if(next){startRun(k,next.it,next.st);U.view='timer'}else if(!old)U.view=null;
  render();toast(old?'고쳤어요':got.length?`스티커 ${got.length}개를 받았어! (${got.map(t=>STK[t].n).join(', ')})`:'기록했어요');
  if(FB.user){try{
-  if(old)await unlinkSess(old);
+  const keep=old&&old.mt&&it.math&&old.mtPick===mtSel&&MT.ok&&MT.logs.some(l=>l.id===old.mt.lid)?old.mt:null;if(old)await unlinkSess(keep?{...old,mt:null}:old);
   s.rds=[];s.rd=null;s.mt=null;
   if(it.rcat&&k.rp&&RD.ok&&rdSel.length){const each=Math.floor(n/rdSel.length),rest=Math.round(n)-each*rdSel.length;const ts=[];
    for(let i=0;i<rdSel.length;i++){const r=rdSel[i];const m=each+(i<rest?1:0);const res=await rdLog(k.rp,it.rcat,r.id,date,m,r.done&&it.rcat!=='heul',it.rcat==='heul'?null:rdPgLog(r,s.st),{star:r.star,memo:String(r.memo||'').trim(),ed:!!old});s.rds.push({...res,id:r.id});ts.push((RD.items[r.id]||{}).title||'')}
    s.rdT=ts.length>1?ts[0]+' 외 '+(ts.length-1)+'권':ts[0]}else s.rdT='';
-  if(it.math&&k.mk&&MT.ok&&mtSel){const r=await mtLog(k.mk,mtSel,date,n,{unitId:s.mUid||'',sp:s.msp||'',ep:s.mep||'',unitT:s.mUid?'':(s.mu||'')});s.mt=r;s.mtT=mtSel==='@calc'?'연산':mtSel==='@ex'?'기타':((MT.books.find(b=>b.id===mtSel)||{}).name||'')}else s.mtT='';
+  if(it.math&&k.mk&&MT.ok&&mtSel){const mid=()=>{const b=mtBook(mtSel),u=b&&(b.units||[]).find(x=>x.id===s.mUid),m=u&&s.mst&&MX.stMid(u,s.mst);return m?m.id:''};let r;
+   if(keep){const ch={date,min:Math.round(n)};if((s.mk||'')!==(old.mk||''))Object.assign(ch,s.mk?{kind:s.mk,gp:1,rw:{},wr:'',q:'',sp:'',ep:'',stageId:'',midId:'',unitId:s.mUid}:{kind:'',gp:0,rw:{},unitId:s.mUid,stageId:s.mst,midId:mid(),sp:s.msp,ep:s.mep});
+    else{if((s.mUid||'')!==(old.mUid||'')||(s.mst||'')!==(old.mst||''))Object.assign(ch,{unitId:s.mUid||'',stageId:s.mst||'',midId:mid()});if((s.msp||'')!==(old.msp||'')||(s.mep||'')!==(old.mep||''))Object.assign(ch,{sp:s.msp||'',ep:s.mep||''})}
+    r=await mtUpd(keep.lid,ch)}
+   else r=await mtLog(k.mk,mtSel,date,n,{unitId:s.mUid||'',stageId:s.mst||'',midId:mid(),kind:s.mk||'',sp:s.msp||'',ep:s.mep||'',unitT:s.mUid?'':(s.mu||'')});s.mt=r;s.mtT=mtSel==='@calc'?'연산':mtSel==='@ex'?'기타':((MT.books.find(b=>b.id===mtSel)||{}).name||'')}else s.mtT='';
   put('sess',s);if(!U.view&&!document.querySelector('#sheet.on'))render();
  }catch(e){console.error(e);toast('독서앱·수학앱에 같이 기록하지 못했어요 ('+(e.code||e.message)+')')}}}
 
@@ -1686,7 +1789,7 @@ function renderSheet(){if(!SH)return;const t=SH.t;let h='';
   <div class="card mt"><div class="row"><span class="mut sp">다 읽은 날</span><span class="j">${done?done.doneAt:'아직 읽는 중'}</span></div><div class="row mt8"><span class="mut sp">읽은 날</span><span class="j">${logs.length}번 · ${fmtMin(mins)}</span></div>${logs.length?`<div class="mut mt8" style="font-size:12px">${[...new Set(logs.map(l=>l.date))].slice(-8).map(d=>d.slice(5).replace('-','/')).join(' · ')}</div>`:''}</div>${bookRecs(SH.id,SH.sess)}`}
  else if(t==='cov'){h=`<div class="shh"><span class="t">표지 고르기</span><button class="ib" data-a="covBack" aria-label="뒤로">${IC.x}</button></div><div class="mut">${esc(SH.title)} · 찾은 표지를 누르면 저장돼요</div>
   <div class="row mt8" style="gap:6px"><input type="text" id="cvq" value="${esc(SH.q)}" data-in="cvq" placeholder="문제집 이름"><button class="btn sm" style="flex-shrink:0" data-a="covFind">찾기</button></div>
-  ${SH.busy?'<div class="mut mt8">찾는 중…</div>':SH.res?(SH.res.length?`<div class="mt8" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px">${SH.res.map((x,i)=>`<button style="border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:4px;font-family:inherit;min-width:0" data-a="covPick" data-id="${i}"><img src="${esc(x.c)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;display:block"><span style="display:block;font-size:10px;line-height:1.2;margin-top:3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc(x.src)}</span></button>`).join('')}</div>`:'<div class="mut mt8">표지를 못 찾았어요. 이름을 바꿔 찾거나 아래에 사진 주소를 넣어 주세요.</div>'):''}
+  ${SH.busy?'<div class="mut mt8">찾는 중…</div>':SH.res?(SH.res.length?`<div class="mt8" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px">${SH.res.map((x,i)=>`<button style="border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:4px;font-family:inherit;min-width:0" data-a="covPick" data-id="${i}"><img src="${esc(x.c)}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.remove()" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;display:block"><span style="display:block;font-size:10px;line-height:1.2;margin-top:3px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(x.t||x.src)}</span></button>`).join('')}</div>${SH.hid?`<div class="mut mt8">다른 학년·학기 표지 ${SH.hid}개는 숨겼어요</div>`:''}`:'<div class="mut mt8">표지를 못 찾았어요. 이름을 바꿔 찾거나 아래에 사진 주소를 넣어 주세요.</div>'):''}
   ${SH.fb?`<button class="btn full mt" data-a="covPhoto">표지 사진 찍기 · 앨범에서 고르기</button>`:''}<label class="lb">사진 주소 직접 넣기</label><div class="row" style="gap:6px"><input type="text" id="cvu" placeholder="https://…"><button class="btn sm" style="flex-shrink:0" data-a="covUrl">넣기</button></div>
   <div class="mut mt8">인터넷 서점에서 표지 사진을 길게 눌러 '이미지 주소 복사' 후 붙여넣어도 돼요</div>${SH.cur?`<button class="btn sm mt8" style="color:#A32D2D" data-a="covDel">표지 지우기</button>`:''}`}
  else if(t==='pin')h=`<div class="shh"><span class="t">부모님 확인</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div><input type="password" inputmode="numeric" maxlength="4" id="pinIn" placeholder="숫자 4자리"><button class="btn pri full mt" data-a="pinOk">열기</button>`;
@@ -2044,7 +2147,7 @@ const A={
  pIt:(d,v)=>{P.it=v;renderSheet()},
  pSt:(d,v)=>{if(!v)return;const day=dateOf(P.st);const dur=P.en-P.st;P.st=atMin(day,toM(v));if(P.en<=P.st)P.en=P.st+dur;renderSheet()},
  pEn:(d,v)=>{if(!v)return;const day=dateOf(P.st);P.en=atMin(day,toM(v));renderSheet()},
- sessEdit:d=>{const s=getSess(d.id);if(!s)return;if(s.ext){if(!s.eid)return extMsg(s);const l=((RD.entries[s.eid]||{}).logs||[]).find(z=>z.id===s.lid);return l?openSheet('extLog',{x:s,p1:l.p1,p2:l.p2}):extMsg(s)}const k=kid();openFinish(k,{edit:s.id,it:s.it,st:s.st,en:s.en,ps:[],brk:Math.round(pausedMs(s.ps,s.en)/60000+(+s.brk||0)),rd:(s.books||[]).map(b=>{const q=(s.rds||[]).find(y=>y.id===b.id),e=q&&RD.entries[q.eid];return{...b,...(b.done&&e?{star:+e.rating||0,memo:e.memo||''}:{})}}),mtPick:s.mtPick||null,mu:s.mUid||'',muT:s.mUid?'':(s.mu||''),msp:s.msp||'',mep:s.mep||'',wbN:s.wb||'',note:s.note||'',wp1:s.wp1||'',wp2:s.wp2||''});let ch=false;for(const r of P.rd)if(!+r.sp&&!+r.ep){r.sp=rdStartPg(r.id);r.auto=!!r.sp;ch=true}if(ch)renderSheet()},
+ sessEdit:d=>{const s=getSess(d.id);if(!s)return;if(s.ext){if(!s.eid)return extMsg(s);const l=((RD.entries[s.eid]||{}).logs||[]).find(z=>z.id===s.lid);return l?openSheet('extLog',{x:s,p1:l.p1,p2:l.p2}):extMsg(s)}const k=kid();openFinish(k,{edit:s.id,it:s.it,st:s.st,en:s.en,ps:[],brk:Math.round(pausedMs(s.ps,s.en)/60000+(+s.brk||0)),rd:(s.books||[]).map(b=>{const q=(s.rds||[]).find(y=>y.id===b.id),e=q&&RD.entries[q.eid];return{...b,...(b.done&&e?{star:+e.rating||0,memo:e.memo||''}:{})}}),mtPick:s.mtPick||null,mk:s.mk||'',mst:s.mst||'',mu:s.mUid||'',muT:s.mUid?'':(s.mu||''),msp:s.msp||'',mep:s.mep||'',wbN:s.wb||'',note:s.note||'',wp1:s.wp1||'',wp2:s.wp2||''});let ch=false;for(const r of P.rd)if(!+r.sp&&!+r.ep){r.sp=rdStartPg(r.id);r.auto=!!r.sp;ch=true}if(ch)renderSheet()},
  todayV:d=>{U.todayV=d.id;saveU();U.scrollNow=true;render()},
  rv:d=>{U.rv=d.id;U.ro=0;render()},rvNav:d=>{U.ro=Math.min(0,(U.ro||0)+(+d.id));render()},
  rvGoDay:d=>{U.rdm='day';U.rcm=0;U.tab='rec';U.view=null;U.rdo=Math.min(0,Math.round((parseD(d.id)-parseD(today()))/864e5));saveU();render();scrollTo(0,0)},
@@ -2054,11 +2157,15 @@ const A={
  scLib:d=>{SH.lib=d.id==='1';renderSheet()},
  scAdd:async()=>{const f=SH.found,it=item(P.it);try{const id=await rdNewItem(f.title,it.rcat,SH.lib,{author:f.author||'',pages:+f.pages||0,cover:f.cover||'',isbn:f.isbn||'',lang:f.lang||(it.rcat==='kor'?'ko':'en')});if(!P.rd.some(r=>r.id===id))rdAdd(id,doneDefault(RD.items[id]));SH={t:'finish'};renderSheet();toast('책장에 넣었어요')}catch(e){console.error(e);toast('책장에 넣지 못했어요 ('+(e.code||e.message)+')')}},
  mtPick:d=>{if(P.mtPick!==d.id){P.mtPick=d.id;mtPrefill(kid(),d.id)}renderSheet()},
- mtU:d=>{P.mu=String(P.mu)===d.id?'':d.id;renderSheet()},
- mtCovSet:d=>openCov({cid:d.id,title:(mtBook(d.id)||{}).name||''}),
+ mtDueP:d=>{P.mtPick=d.id;mtPrefill(kid(),d.id,d.u,d.k);renderSheet()},mtDueAll:()=>{P.dueAll=true;renderSheet()},mtF:d=>{P.mf=d.id;P.more=false;renderSheet()},
+ mtFirst:()=>{if(!P.mk)return;P.mk='';const u=P.mu;const b=mtBook(P.mtPick),L=MT.logs.filter(l=>l.bookId===b.id&&!l.kind&&+l.ep).sort((x,y)=>String(x.date).localeCompare(String(y.date))).pop();if(!P.msp&&L)P.msp=String(+L.ep+1);renderSheet()},
+ mtWrong:()=>{if(P.mk)return;P.mk=mtNextKind(mtBook(P.mtPick),P.mu)||'r1';renderSheet()},mtK:d=>{P.mk=d.id;renderSheet()},
+ mtS:d=>{const on=P.mst!==d.id;P.mst=on?d.id:'';if(on){const b=mtBook(P.mtPick),u=(b.units||[]).find(x=>x.id===P.mu),m=u&&MX.stMid(u,d.id),n=u&&MX.findNode(b.id,u.id,m&&m.id,d.id);if(n&&n.r&&!(+P.msp>=n.r[0]&&+P.msp<=n.r[1])){const cv=MX.an(b).cov;let p=n.r[0];while(p<=n.r[1]&&cv.has(p))p++;P.msp=String(p<=n.r[1]?p:n.r[0]);P.mep=''}}renderSheet()},
+ mtU:d=>{P.mu=String(P.mu)===d.id?'':d.id;P.mst='';if(P.mk&&P.mu)P.mk=mtNextKind(mtBook(P.mtPick),P.mu);renderSheet()},
+ mtCovSet:d=>{const b=mtBook(d.id)||{},sm=mtSem(b),nm=String(b.name||'').replace(/실력\s*보강.*$/,'').trim();openCov({cid:d.id,sem:sm,title:nm+(sm&&!nm.includes(sm)?' '+sm:'')})},
  wbPick:d=>{P.wbN=d.id;wbStart(d.id);renderSheet()},
  wbCovSet:()=>{const n=String(P.wbN||'').trim();if(!n){toast('문제집·교재 이름을 먼저 써 줘');return}openCov({cid:wbCid(n),title:n})},
- covFind:async()=>{if(!SH||SH.t!=='cov')return;const q=SH.q;SH.busy=true;renderSheet();const r=await covSearch(q,SH.isbn);if(!SH||SH.t!=='cov')return;SH.res=r;SH.busy=false;renderSheet()},
+ covFind:async()=>{if(!SH||SH.t!=='cov')return;const q=SH.q;SH.busy=true;renderSheet();const r=await covSearch(q,SH.isbn);if(!SH||SH.t!=='cov')return;{const sm=(/([1-6])\s*-\s*([12])/.exec(q)||[]).slice(1).join('-')||SH.sem;SH.res=r;SH.hid=0;if(sm){const g=r.filter(x=>{const m=[...String(x.t).matchAll(/([1-6])\s*-\s*([12])/g)].map(y=>y[1]+'-'+y[2]);return !m.length||m.includes(sm)}).sort((a,b)=>+b.t.replace(/\s/g,'').includes(sm)-+a.t.replace(/\s/g,'').includes(sm));if(g.length){SH.hid=r.length-g.length;SH.res=g}}}SH.busy=false;renderSheet()},
  covPick:d=>{const x=SH.res&&SH.res[+d.id];if(x)covSave(x.c)},
  covUrl:()=>{const u=($('#cvu').value||'').trim();if(!/^https?:\/\//.test(u)){toast('https:// 로 시작하는 주소를 넣어 주세요');return}covSave(u)},
  covDel:()=>covSave(''),
