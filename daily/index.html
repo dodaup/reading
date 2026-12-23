@@ -625,8 +625,6 @@ function vToday(k){const T=today(),c=compute(k,T);const stToday=stkOf(k).filter(
  for(const it of c.tasks){const g=c.goals[it.id]||0,m=c.per[it.id]||0,cc=C(it),done=g?m>=g-0.01:m>0,on=run&&run.it===it.id;
   h+=`<button class="task${on?' on':''}" data-a="task" data-id="${it.id}">${ringSvg(g?m/g:(m>0?1:0),cc,done,on,30)}<span style="flex:1;min-width:0"><span class="n" style="display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden">${itIcon(it,18)}${esc(it.name)}</span><span class="s">${on?'하는 중':g?Math.round(m)+' / '+g+'m':Math.round(m)+'m'}</span></span></button>`}
  h+=`</div><button class="btn dash full mt8" data-a="addExtra">+ 다른 공부</button>`+contCard(k);
- if(c.ss.length||c.nt.length){h+=`<div class="card mt"><div class="h2" style="font-size:16px">오늘 기록 <span class="mut" style="font-family:var(--b)">눌러서 고치기</span></div><div class="list">`;
-  h=h.replace(/<div class="list">$/,'');h+=recList(k,T)+`</div>`}
  h+=`<div style="height:12px"></div></div></div>`;return h}
 function wakeRow(k,T){const pm=planMeta(k.id,T),r=dayRec(k.id,T)||{},sd=sleepDate(),rs=dayRec(k.id,sd)||{};const late=(t,goal)=>goal&&minOf(t)>toM(goal)+10;
  const w=r.wk?`<button class="card row" style="padding:8px 10px;border-color:${late(r.wk,pm.wake)?'#F3DCE5':'#9AD9C0'};background:${late(r.wk,pm.wake)?'#fff':'#F2FBF7'}" data-a="wakeEdit">${icoSun(28)}<span style="text-align:left"><span class="j" style="display:block;font-size:15px">${hm(minOf(r.wk))}에 일어났어</span><span class="mut" style="font-size:11px">${pm.wake?'계획 '+pm.wake+(late(r.wk,pm.wake)?'':' · 잘했어!'):'눌러서 고치기'}</span></span></button>`
