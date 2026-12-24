@@ -170,11 +170,48 @@ label.lb{display:block;font-size:13px;color:var(--tx2);margin:10px 0 4px}
 .xRun{transform-box:fill-box;transform-origin:center;animation:xrn .55s ease-in-out infinite}@keyframes xrn{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(-4deg)}}
 .xPuff{animation:xpf .55s ease-out infinite}@keyframes xpf{0%{opacity:.9;transform:translateX(0)}100%{opacity:0;transform:translateX(10px)}}
 @media (prefers-reduced-motion:reduce){.xRun,.xPuff{animation:none!important}}
+
+#spk{position:fixed;inset:0;z-index:60;background:#FFF8FA;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;color:#2C2C2A;font-size:15px;line-height:1.5}
+#spk.hide{display:none}body.spkon{overflow:hidden}
+#spk *{box-sizing:border-box}
+#spk .in{max-width:640px;margin:0 auto;padding:0 14px calc(90px + env(safe-area-inset-bottom))}
+#spk .hd{position:sticky;top:0;z-index:3;background:#FFF8FA;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 0 8px}
+#spk .hd b{font-size:19px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#spk button{font:inherit;color:inherit;cursor:pointer}
+#spk .ic{width:42px;height:42px;border:0;background:transparent;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0}
+#spk .b{position:relative;left:auto;right:auto;font-size:15px;line-height:1.3;min-height:44px;border:1px solid #E8D6DD;background:#fff;border-radius:12px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#spk .b.p{background:#B8406A;border-color:#B8406A;color:#fff;font-weight:600}#spk .b.f{width:100%}#spk .b.d{color:#A32D2D}#spk .b.s{min-height:38px;padding:0 11px;font-size:14px}
+#spk .cp{display:flex;flex-wrap:wrap;gap:6px}
+#spk .c{min-height:38px;border:1px solid #E8D6DD;background:#fff;border-radius:19px;padding:0 13px;font-size:14px}
+#spk .c.on{background:#FBEAF0;border-color:#D4537E;color:#72243E;font-weight:600}
+#spk .k{background:#fff;border:1px solid #F0E6EA;border-radius:16px;padding:12px 14px;margin-top:10px}
+#spk .l{font-size:13px;color:#6B6966;margin:14px 0 5px;display:block}
+#spk .m{font-size:13px;color:#6B6966}
+#spk input[type=text],#spk input[type=date],#spk input[type=search],#spk select,#spk textarea{width:100%;min-height:44px;font:inherit;font-size:16px;border:1px solid #E8D6DD;border-radius:12px;background:#fff;color:inherit;padding:9px 12px;margin:0}
+#spk textarea{line-height:1.6;resize:vertical;display:block}
+#spk .tg{display:inline-block;font-size:12px;border-radius:9px;padding:1px 8px;white-space:nowrap}
+#spk .tg.a{background:#EEEDFE;color:#3C3489}#spk .tg.w{background:#FAEEDA;color:#633806}
+#spk .pl{display:flex;align-items:center;gap:10px;background:#F4F2FE;border-radius:14px;padding:7px 12px 7px 7px;margin-top:8px}
+#spk .pl .pb{width:44px;height:44px;border-radius:50%;border:0;background:#6A60CE;color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0}
+#spk .pl input[type=range]{flex:1;min-width:0;accent-color:#6A60CE;height:30px;margin:0}
+#spk .rec{text-align:center;padding:18px 12px;background:#F4F2FE;border-radius:16px}
+#spk .rb{width:84px;height:84px;border-radius:50%;border:0;background:#6A60CE;color:#fff;display:inline-flex;align-items:center;justify-content:center;padding:0}
+#spk .rb.on{background:#C8323F;animation:spkp 1.4s infinite}@keyframes spkp{50%{box-shadow:0 0 0 12px rgba(200,50,63,.16)}}
+@media(prefers-reduced-motion:reduce){#spk .rb.on{animation:none}}
+#spk .ph{width:100%;border-radius:12px;display:block;margin-top:8px;background:#F6F2F0;min-height:60px}
+#spk .tx{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.7;margin-top:8px}
+#spk .cl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+#spk .r{display:flex;align-items:center;gap:8px}#spk .g{flex:1;min-width:0}
+#spk .fb{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(rgba(255,248,250,0),#FFF8FA 30%);z-index:4}
+#spk .fb>div{max-width:612px;margin:0 auto;display:flex;gap:8px}
+#spk table{width:100%;border-collapse:collapse;font-size:14px}#spk td,#spk th{padding:5px 4px;text-align:right;border-bottom:1px solid #F0E6EA;font-weight:400}#spk th:first-child,#spk td:first-child{text-align:left}#spk th{color:#6B6966;font-size:12px}
+#toast{z-index:80}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div id="sheet"><div class="shbg" data-a="closeSheet"></div><div class="sh" id="shc"></div></div>
+<div id="spk" class="hide"></div>
 <div id="toast"></div>
 <div id="printArea"></div>
 <input type="file" id="fileIn" accept=".json,application/json" style="display:none">
@@ -405,7 +442,7 @@ async function rdLoad(){if(!FB.user)return;const F=FB.F;
   const pids=[...new Set(vals(S.kids).map(k=>k.rp).filter(Boolean))];RD.entries={};
   RD.daily={};for(const p of pids){const qd=await F.getDocs(rngQ(['fam','main','d'],'day_'+p+'_'));qd.forEach(d=>{const x=d.data().it||{};for(const k in x){const v=x[k];if(v&&v.id&&k.startsWith('daily~'))rdPut(RD.daily,v)}})}rdClean(RD.daily);
   for(const p of pids){const qe=await F.getDocs(rngQ(['fam','main','d'],'ent_'+p+'_'));qe.forEach(d=>{const x=d.data().it||{};for(const k in x){const v=x[k];if(v&&v.id&&k.startsWith('entries~'))rdPut(RD.entries,v)}})}rdClean(RD.entries);
-  RD.ok=true;autoMap();pastSync()}catch(e){console.error('reading load',e);RD.ok=false}}
+  await spkLoad(pids);RD.ok=true;autoMap();pastSync()}catch(e){console.error('reading load',e);RD.ok=false}}
 async function mtLoad(){if(!FB.user)return;const F=FB.F;
  try{const qs=await F.getDocs(F.collection(FB.db,'fam','math','d'));const M={kids:{},books:{},logs:{}},U2={};
   qs.forEach(d=>{const x=d.data().it||{};for(const k in x){const v=x[k];const i=k.indexOf('~'),c=k.slice(0,i),id=k.slice(i+1);if(!M[c])continue;if((U2[k]||0)>(v&&v._u||0))continue;U2[k]=v&&v._u||0;if(!v||v._del)delete M[c][id];else M[c][id]=v}});
@@ -589,6 +626,201 @@ async function bookSearch(q,lang){q=String(q||'').trim();if(!q)return[];const ou
  try{const r=await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=12&q='+encodeURIComponent(q)+(lang?'&langRestrict='+lang:''));if(r.ok){const j=await r.json();for(const v of j.items||[]){const i=v.volumeInfo||{},id=(i.industryIdentifiers||[]);add({title:(i.title||'')+(i.subtitle?': '+i.subtitle:''),author:(i.authors||[]).join(', '),cover:(i.imageLinks||{}).thumbnail,pages:i.pageCount||0,isbn:((id.find(x=>x.type==='ISBN_13')||id[0]||{}).identifier)||'',lang:i.language==='ko'?'ko':'en',src:'구글 북스'})}}}catch(e){}
  if(out.length<4)try{const r=await fetch('https://openlibrary.org/search.json?limit=8&fields=title,author_name,cover_i,number_of_pages_median,isbn&q='+encodeURIComponent(q));if(r.ok){const j=await r.json();for(const d of j.docs||[])add({title:d.title,author:(d.author_name||[])[0]||'',cover:d.cover_i?'https://covers.openlibrary.org/b/id/'+d.cover_i+'-M.jpg':'',pages:d.number_of_pages_median||0,isbn:(d.isbn||[])[0]||'',src:'오픈 라이브러리'})}}catch(e){}
  return out.slice(0,20)}
+/* ============ 말하기·쓰기 기록 (독서앱 · daily앱 공통) ============
+   글과 정보는 가벼운 기록(spk)으로, 녹음과 사진은 조각(aud_)으로 나눠 가족 Firebase에 둬요.
+   녹음은 재생할 때만 받아서 앱이 느려지지 않아요. 기기 안에는 famspk 저장소에 먼저 넣어 두고, 인터넷이 되면 올려요 */
+const SPK=(()=>{
+let H=null,BD=null,bdP=null,V='list',X=null,D=null,F={k:'',t:'',q:''},rec=null,busy='',upT=null,first=false,opened=false;
+const CH=900000,MAXS=600,MAXB=20*1048576;
+const KT={rv:'독서평',sum:'요약',op:'내 생각',st:'지은 이야기',di:'일기',pl:'놀이·대화',re:'다시 말하기'};
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0'),dstr=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),td=()=>dstr(new Date());
+const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const I=(p,s=22,x='')=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${x}>${p}</svg>`;
+const ic={back:'<path d="M15 5l-7 7 7 7"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',pen:'<path d="M4 20l1-4L16 5l3 3L8 19z"/>',play:'<path d="M8 5l11 7-11 7z" fill="currentColor"/>',pause:'<path d="M9 5v14M15 5v14" stroke-width="3.4"/>',stop:'<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/>',star:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9-5.3-2.9-5.3 2.9 1.1-5.9L3.5 9.7l5.9-.8z"/>',cam:'<rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/>',dn:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>'};
+const starI=on=>I(ic.star,24,on?'style="color:#E0A100;fill:#FFC83D"':'style="color:#9C9A94"');
+const mmss=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+p2(s%60)};
+const mb=b=>b<1048576?Math.max(1,Math.round(b/1024))+'KB':(b/1048576).toFixed(1)+'MB';
+/* ----- 기기 저장소 ----- */
+const bd=()=>bdP||(bdP=new Promise((ok,no)=>{if(!self.indexedDB)return no(new Error('IndexedDB 없음'));const r=indexedDB.open('famspk',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(BD=r.result);r.onerror=()=>no(r.error)}).catch(e=>{bdP=null;throw e}));
+const kv=async(m,k,v)=>{const db=await bd();return new Promise((ok,no)=>{const t=db.transaction('kv',m==='get'||m==='keys'?'readonly':'readwrite'),o=t.objectStore('kv');const q=m==='get'?o.get(k):m==='keys'?o.getAllKeys():m==='del'?o.delete(k):o.put(v,k);if(m==='get'||m==='keys')q.onsuccess=()=>ok(q.result);else t.oncomplete=()=>ok();t.onerror=t.onabort=()=>no(t.error)})};
+const bPut=async(id,blob,up)=>{await kv('put','b_'+id,{a:await blob.arrayBuffer(),t:blob.type||''});if(up)await kv('put','u_'+id,1)};
+const dref=k=>{const f=H.fb();return f.F.doc(f.db,'fam','main','d',k)};
+async function bGet(a){const l=await kv('get','b_'+a.id).catch(()=>null);if(l&&l.a)return new Blob([l.a],{type:l.t||a.m});
+ const f=H.fb();if(!f)throw new Error('인터넷과 동기화를 확인해 주세요');const P=[];let n=1,t=a.m||'';
+ for(let i=0;i<n;i++){const d=await f.F.getDoc(dref('aud_'+a.id+'_'+i));if(!d.exists())throw new Error('녹음한 기기에서 아직 올라오지 않았어요');const x=d.data();n=x.n;t=x.t||t;P.push(x.b.toUint8Array())}
+ const b=new Blob(P,{type:t});bPut(a.id,b).catch(()=>{});return b}
+let upB=false;
+async function upload(){if(upB||!H||!H.fb()||!navigator.onLine)return;upB=true;let bad=false,did=0;
+ try{for(const k of (await kv('keys')).filter(k=>String(k).startsWith('u_'))){const id=k.slice(2),x=await kv('get','b_'+id);if(!x){await kv('del',k);continue}
+   const f=H.fb();if(!f)break;const u=new Uint8Array(x.a),n=Math.max(1,Math.ceil(u.length/CH));
+   for(let i=0;i<n;i++)await f.F.setDoc(dref('aud_'+id+'_'+i),{b:f.F.Bytes.fromUint8Array(u.slice(i*CH,(i+1)*CH)),n,t:x.t});
+   await kv('del',k);did++}}catch(e){console.warn('녹음 올리기',e);bad=true}
+ upB=false;if(did&&opened&&V==='list')paint();if(bad){clearTimeout(upT);upT=setTimeout(upload,30000)}}
+async function bDel(L){for(const a of L||[]){await kv('del','b_'+a.id).catch(()=>{});await kv('del','u_'+a.id).catch(()=>{});const f=H.fb();if(f)for(let i=0;i<Math.max(1,Math.ceil((a.b||0)/CH));i++)await f.F.deleteDoc(dref('aud_'+a.id+'_'+i)).catch(()=>{})}}
+/* ----- 날짜: 정확한 날 또는 '초2 봄쯤' ----- */
+const syOf=d=>+d.slice(0,4)-(+d.slice(5,7)<3?1:0);
+const SEA=[['','모름','-09-01'],['sp','봄','-04-15'],['su','여름','-07-15'],['fa','가을','-10-15'],['wi','겨울','-12-31']];
+const apL=(sy,se)=>{const g=H.grade(X.pid,sy),n=(SEA.find(x=>x[0]===se)||SEA[0]);return (g||sy+'년')+(se?' '+n[1]:'')+'쯤'};
+const when=o=>o.da?o.da:o.d?`${+o.d.slice(0,4)}.${+o.d.slice(5,7)}.${+o.d.slice(8,10)}`:'날짜 모름';
+const wc=t=>(String(t||'').match(/[A-Za-z0-9]+(?:['’][A-Za-z]+)?/g)||[]);
+const tstat=o=>{if(o.ln!=='en'||!o.tx)return '';const w=wc(o.tx);if(w.length<3)return '';const s=o.tx.split(/[.!?\n]+/).filter(x=>wc(x).length).length||1;return `낱말 ${w.length}개 · 서로 다른 낱말 ${new Set(w.map(x=>x.toLowerCase())).size}개${w.length>=30?` · 한 문장에 평균 ${(w.length/s).toFixed(1)}개`:''}`};
+const list=()=>H.recs(X.pid).slice().sort((a,b)=>(b.d||'').localeCompare(a.d||'')||(b.created||0)-(a.created||0));
+/* ----- 화면 ----- */
+const root=()=>document.getElementById('spk');
+const tag=o=>`<span class="tg ${o.k==='w'?'w':'a'}">${o.k==='w'?'쓰기':'말하기'}${KT[o.s]?' · '+KT[o.s]:''}</span>`;
+function paint(){const r=root(),y=r.scrollTop;r.innerHTML=`<div class="in">${V==='list'?vList():V==='one'?vOne():vEdit()}</div>`;r.scrollTop=y;if(V!=='list')photos()}
+const go=(v,keep)=>{V=v;paint();if(!keep)root().scrollTop=0};
+function vList(){const L=list(),q=F.q.trim().toLowerCase(),S=L.filter(o=>(!F.k||(F.k==='*'?o.star:o.k===F.k))&&(!F.t||o.s===F.t)&&(!q||[o.t,o.bt,o.tx,o.m].join(' ').toLowerCase().includes(q)));
+ const ps=H.profs(),na=L.reduce((n,o)=>n+(o.au||[]).length,0),bytes=L.reduce((n,o)=>n+(o.au||[]).concat(o.ph||[]).reduce((s,a)=>s+(a.b||0),0),0);
+ const cnt=k=>L.filter(o=>k==='*'?o.star:!k||o.k===k).length;
+ let h=`<div class="hd"><button class="ic" data-s="close" aria-label="돌아가기">${I(ic.back,26)}</button><b>말하기·쓰기</b><button class="ic" data-s="menu" aria-label="더 보기">${I(ic.more,26)}</button></div>`;
+ if(ps.length>1)h+=`<div class="cp" style="margin-bottom:8px">${ps.map(p=>`<button class="c ${p.id===X.pid?'on':''}" data-s="pid" data-v="${E(p.id)}">${E(p.name)}</button>`).join('')}</div>`;
+ if(X.menu)h+=`<div class="k" style="margin-top:0"><div class="m">녹음 ${na}개 · 녹음과 사진 ${mb(bytes||1).replace('1KB',bytes?'1KB':'0KB')}</div><button class="b f" style="margin-top:8px" data-s="zip">${I(ic.dn,20)}<span id="spkzip">${busy||'녹음과 글 모두 내려받기'}</span></button><button class="b f" style="margin-top:8px" data-s="imp">기록 파일 불러오기</button></div>`;
+ let dr=null;try{dr=JSON.parse(localStorage.getItem('spk_draft'))}catch(e){}
+ if(dr&&dr.pid===X.pid)h+=`<div class="k" style="background:#FFF6DD;border-color:#F2D48A;margin-top:0"><b>저장하지 않은 기록이 있어요</b><div class="r" style="margin-top:8px"><button class="b s p" data-s="drOk">이어서 쓰기</button><button class="b s" data-s="drNo">버리기</button></div></div>`;
+ if(!L.length)return h+`<div class="k" style="text-align:center;padding:28px 16px"><b>첫 기록을 남겨 보세요</b><div class="m" style="margin-top:4px">목소리를 녹음하거나, 쓴 글을 적고 사진을 붙일 수 있어요</div></div>`+bar();
+ h+=`<div class="cp">${[['','전체'],['s','말하기'],['w','쓰기'],['*','대표작']].map(([k,n])=>`<button class="c ${F.k===k?'on':''}" data-s="fk" data-v="${k}">${n} ${cnt(k)}</button>`).join('')}</div>`;
+ const ks=Object.keys(KT).filter(k=>L.some(o=>o.s===k));if(ks.length>1||L.length>12)h+=`<div class="r" style="margin-top:8px">${ks.length>1?`<select data-c="ft" aria-label="종류" style="width:auto;max-width:44%"><option value="">모든 종류</option>${ks.map(k=>`<option value="${k}" ${F.t===k?'selected':''}>${KT[k]}</option>`).join('')}</select>`:''}<input type="search" class="g" data-i="q" placeholder="제목·글에서 찾기" value="${E(F.q)}" aria-label="찾기"></div>`;
+ const G={};for(const o of L){if(o.ln!=='en'||!o.d||!wc(o.tx).length)continue;const y=syOf(o.d),g=G[y]=G[y]||{s:[0,0],w:[0,0]};g[o.k][0]++;g[o.k][1]+=wc(o.tx).length}
+ const Y=Object.keys(G).sort();if(!q&&!F.k&&!F.t&&Y.length)h+=`<div class="k"><div class="r" data-s="grow" style="cursor:pointer"><b class="g">학년별 변화</b><span class="m">${X.grow?'접기':'보기'}</span></div>${X.grow?`<table style="margin-top:6px"><tr><th>학년</th><th>말하기</th><th>평균 낱말</th><th>쓰기</th><th>평균 낱말</th></tr>${Y.map(y=>`<tr><td>${H.grade(X.pid,+y)||y+'년'}</td>${['s','w'].map(k=>`<td>${G[y][k][0]||'-'}${G[y][k][0]?'편':''}</td><td>${G[y][k][0]?Math.round(G[y][k][1]/G[y][k][0]).toLocaleString():'-'}</td>`).join('')}</tr>`).join('')}</table><div class="m" style="margin-top:6px">영어로 글이 적힌 기록만 세었어요</div>`:''}</div>`;
+ h+='<div id="spkl">'+rows(S)+'</div>';return h+bar()}
+function rows(S){let y=null,h='';for(const o of S){const g=o.d?syOf(o.d):0;if(g!==y){y=g;h+=`<div class="l" style="margin-top:18px;font-weight:600">${g?(H.grade(X.pid,g)?H.grade(X.pid,g)+' · ':'')+g+'학년도':'날짜 모름'}</div>`}
+  h+=`<div class="k" style="margin-top:8px;cursor:pointer" data-s="one" data-v="${o.id}"><div class="r"><div class="g">${tag(o)} <span class="m">${E(when(o))}</span></div>${o.star?starI(1):''}</div><b style="display:block;margin-top:4px;overflow-wrap:anywhere">${E(o.t||o.bt||KT[o.s]||'기록')}</b>${o.t&&o.bt?`<div class="m">${E(o.bt)}</div>`:''}${o.tx?`<div class="m cl" style="margin-top:3px;font-size:14px">${E(o.tx)}</div>`:''}${(o.ph||[]).length&&!(o.au||[]).length&&!o.tx?`<div class="m">사진 ${o.ph.length}장</div>`:''}${(o.au||[]).map(a=>player(a)).join('')}</div>`}
+ return h||`<div class="m" style="text-align:center;padding:30px 0">맞는 기록이 없어요</div>`}
+const bar=()=>`<div class="fb"><div><button class="b p g" data-s="new" data-v="s">${I(ic.mic,20)}말하기</button><button class="b g" data-s="new" data-v="w">${I(ic.pen,20)}쓰기</button></div></div>`;
+const player=(a,del)=>`<div class="pl" data-p="${a.id}"><button class="pb" data-s="play" data-v="${a.id}" aria-label="듣기">${I(au.id===a.id&&au.on?ic.pause:ic.play,22)}</button><input type="range" min="0" max="100" value="${au.id===a.id&&a.s?Math.min(100,au.el.currentTime/a.s*100):0}" data-r="${a.id}" aria-label="위치"><span class="m tm" style="white-space:nowrap">${mmss(a.s)}</span>${del?`<button class="ic" style="width:36px" data-s="auDel" data-v="${a.id}" aria-label="녹음 지우기">${I(ic.x,18)}</button>`:''}</div>`;
+function vOne(){const o=X.o;let h=`<div class="hd"><button class="ic" data-s="list" aria-label="목록으로">${I(ic.back,26)}</button><b>${E(o.t||o.bt||KT[o.s]||'기록')}</b><button class="ic" data-s="star" aria-label="대표작">${starI(o.star)}</button></div>
+ <div>${tag(o)} <span class="m">${E(when(o))}${o.ln==='ko'?' · 한글':''}</span></div>${o.bt?`<div style="margin-top:6px">책: <b>${E(o.bt)}</b></div>`:''}`;
+ h+=(o.au||[]).map(a=>player(a)+`<div style="text-align:right"><button class="b s" style="border:0;background:transparent;color:#6B6966" data-s="save1" data-v="${a.id}">${I(ic.dn,17)}내려받기</button></div>`).join('');
+ if(o.tx)h+=`<div class="k"><div class="tx" style="margin:0">${E(o.tx)}</div>${tstat(o)?`<div class="m" style="margin-top:8px">${tstat(o)}</div>`:''}</div>`;
+ h+=(o.ph||[]).map(a=>`<img class="ph" data-ph="${a.id}" alt="쓴 글 사진">`).join('');
+ if(o.m)h+=`<div class="k" style="background:#FFF6DD;border-color:#F2D48A"><div class="m">엄마 메모</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${E(o.m)}</div></div>`;
+ return h+`<div class="r" style="margin-top:16px"><button class="b g" data-s="edit">${I(ic.pen,18)}고치기</button><button class="b d" data-s="del">지우기</button></div>`}
+function vEdit(){const o=D;const ap=!!o._ap;
+ let h=`<div class="hd"><button class="ic" data-s="cancel" aria-label="닫기">${I(ic.x,24)}</button><b>${o._new?(o.k==='w'?'쓰기 남기기':'말하기 남기기'):'기록 고치기'}</b></div>
+ <div class="cp">${[['s','말하기'],['w','쓰기']].map(([k,n])=>`<button class="c ${o.k===k?'on':''}" data-s="ek" data-v="${k}">${n}</button>`).join('')}<span style="flex:1"></span>${[['en','영어'],['ko','한글']].map(([k,n])=>`<button class="c ${o.ln===k?'on':''}" data-s="el" data-v="${k}">${n}</button>`).join('')}</div>
+ <span class="l">종류</span><div class="cp">${Object.entries(KT).map(([k,n])=>`<button class="c ${o.s===k?'on':''}" data-s="es" data-v="${k}">${k==='re'&&o.k==='w'?'다시 쓰기':n}</button>`).join('')}</div>
+ <label class="l" for="spk_b">책 (있으면)</label><input type="text" id="spk_b" data-i="bt" value="${E(o.bt)}" placeholder="책 제목" autocomplete="off"><div id="spkbk"></div>`;
+ const R=`<span class="l">녹음</span>${recBox()}`,P=`<span class="l">사진</span>${(o.ph||[]).map(a=>`<div style="position:relative"><img class="ph" data-ph="${a.id}" alt="쓴 글 사진"><button class="ic" style="position:absolute;right:6px;top:14px;background:#fff" data-s="phDel" data-v="${a.id}" aria-label="사진 지우기">${I(ic.x,20)}</button></div>`).join('')}<label class="b f" style="cursor:pointer;margin-top:${(o.ph||[]).length?8:0}px">${I(ic.cam,20)}사진 넣기<input type="file" accept="image/*" multiple data-c="ph" style="position:absolute;opacity:0;width:1px;height:1px"></label>`;
+ const T=`<label class="l" for="spk_tx">${o.k==='w'?'쓴 글':'말한 내용 (안 써도 돼요)'}</label><textarea id="spk_tx" rows="${o.tx.length>300?10:4}" data-i="tx" placeholder="${o.k==='w'?'틀린 곳도 그대로 적어 두면 나중에 비교하기 좋아요':'글 칸을 누르고 자판의 마이크로 말하면 글로 바뀌어요'}">${E(o.tx)}</textarea>`;
+ h+=o.k==='w'?T+P+R:R+T+P;
+ h+=`<label class="l" for="spk_t">제목 (안 써도 돼요)</label><input type="text" id="spk_t" data-i="t" value="${E(o.t)}" placeholder="예: 토끼의 모험">
+ <span class="l">날짜</span><div class="cp" style="margin-bottom:6px"><button class="c ${ap?'':'on'}" data-s="ed" data-v="">정확한 날짜</button><button class="c ${ap?'on':''}" data-s="ed" data-v="1">그때쯤</button></div>`;
+ if(!ap)h+=`<input type="date" data-c="d" value="${E(o.d)}" max="${td()}" aria-label="날짜">`;
+ else{const Y0=syOf(td());h+=`<div class="r"><select data-c="sy" aria-label="학년" class="g">${Array.from({length:Math.max(12,Y0-2014)},(_,i)=>Y0-i).map(y=>`<option value="${y}" ${y===o._sy?'selected':''}>${y}${H.grade(X.pid,y)?' · '+H.grade(X.pid,y):''}</option>`).join('')}</select><select data-c="se" aria-label="계절" class="g">${SEA.map(s=>`<option value="${s[0]}" ${s[0]===o._se?'selected':''}>${s[1]}</option>`).join('')}</select></div><div class="m" style="margin-top:4px">‘${E(o.da)}’(으)로 적혀요</div>`}
+ h+=`<label class="l" for="spk_m">엄마 메모 (선택)</label><textarea id="spk_m" rows="2" data-i="m" placeholder="예: 저녁 먹고 나서 스스로 말한 이야기">${E(o.m)}</textarea>`;
+ return h+`<div class="fb"><div><button class="b p f" data-s="save" ${rec?'disabled style="opacity:.5"':''}>${rec?'녹음을 멈추면 저장할 수 있어요':'저장'}</button></div></div>`}
+function recBox(){if(rec)return `<div class="rec"><button class="rb on" data-s="stop" aria-label="녹음 멈추기">${I(ic.stop,38)}</button><div style="font-size:24px;margin-top:8px" id="spkrt">${mmss((Date.now()-rec.t0)/1000)}</div><div class="m">다 말했으면 눌러서 멈추기</div></div>`;
+ return `${(D.au||[]).map(a=>player(a,1)).join('')}<div class="rec" style="margin-top:${(D.au||[]).length?8:0}px;${(D.au||[]).length?'padding:10px':''}">${(D.au||[]).length?`<button class="b s" data-s="rec">${I(ic.mic,18)}하나 더 녹음</button>`:`<button class="rb" data-s="rec" aria-label="녹음 시작">${I(ic.mic,40)}</button><div style="margin-top:8px">눌러서 녹음 시작</div><div class="m">한 번에 10분까지</div>`}</div>
+ <label class="b s f" style="cursor:pointer;margin-top:8px">가지고 있는 녹음 파일 넣기<input type="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.amr,.3gp,.ogg" data-c="af" style="position:absolute;opacity:0;width:1px;height:1px"></label>${X.hint?`<div class="k" style="background:#FFF6DD;border-color:#F2D48A;margin-top:8px"><div>${X.hint.k?'파일에 적힌 녹음 날짜는':'파일 날짜는'} <b>${X.hint.d.replaceAll('-','.')}</b>이에요</div><div class="m">${X.hint.k?'':'옮기거나 복사한 날일 수도 있어요'}</div><button class="b s" style="margin-top:6px" data-s="hint">이 날짜로 넣기</button></div>`:''}`}
+const phU={};
+async function photos(){for(const im of root().querySelectorAll('img[data-ph]')){const id=im.dataset.ph,o=(V==='one'?X.o:D),a=(o.ph||[]).find(p=>p.id===id);if(!a)continue;try{if(!phU[id])phU[id]=URL.createObjectURL(await bGet(a));im.src=phU[id]}catch(e){im.alt='사진을 받지 못했어요. '+(e.message||'')}}}
+/* ----- 듣기 ----- */
+const au={el:null,id:'',on:false,s:0};
+const SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+const findA=id=>{const L=(D?D.au||[]:[]).concat(X.o?X.o.au||[]:[]);const a=L.find(x=>x.id===id);if(a)return a;for(const o of H.recs(X.pid)){const b=(o.au||[]).find(x=>x.id===id);if(b)return b}return null};
+function auUI(){root().querySelectorAll('.pl').forEach(e=>{const me=e.dataset.p===au.id,b=e.querySelector('.pb');b.innerHTML=I(me&&au.on?ic.pause:ic.play,22);b.setAttribute('aria-label',me&&au.on?'멈추기':'듣기');const a=findA(e.dataset.p);if(!a)return;if(me&&au.el&&a.s){if(!au.drag)e.querySelector('input').value=au.el.currentTime/a.s*100;e.querySelector('.tm').textContent=mmss(au.el.currentTime)+' / '+mmss(a.s)}else{e.querySelector('input').value=0;e.querySelector('.tm').textContent=mmss(a.s)}})}
+function auStop(){if(au.el)au.el.pause();au.on=false}
+async function play(id){if(!au.el){au.el=new Audio();au.el.preload='auto';au.el.addEventListener('timeupdate',auUI);au.el.addEventListener('ended',()=>{au.on=false;au.el.currentTime=0;auUI()});au.el.addEventListener('pause',()=>{if(au.ok){au.on=false;auUI()}})}
+ if(au.id===id&&au.ok){if(au.on){auStop();auUI();return}try{await au.el.play();au.on=true}catch(e){H.toast('이 기기에서는 이 녹음을 틀지 못해요')}auUI();return}
+ auStop();const a=findA(id);if(!a)return;au.ok=false;au.id=id;/* 아이폰: 누른 순간에 소리를 열어 둬야 내려받은 뒤에도 재생돼요 */au.el.src=SIL;au.el.play().catch(()=>{});
+ const tm=root().querySelector(`.pl[data-p="${id}"] .tm`);if(tm)tm.textContent='받는 중';
+ try{const b=await bGet(a);if(au.id!==id)return;if(au.url)URL.revokeObjectURL(au.url);au.url=URL.createObjectURL(b);au.el.src=au.url;au.ok=true}catch(e){au.id='';auUI();H.toast(e.message||'녹음을 받지 못했어요');return}
+ try{await au.el.play();au.on=true}catch(e){if(e.name==='NotAllowedError')H.toast('준비됐어요. 한 번 더 눌러 주세요');else if(e.name!=='AbortError')H.toast('이 기기에서는 이 녹음을 틀지 못해요. 내려받아서 들어 주세요')}auUI()}
+/* ----- 녹음 ----- */
+const pickM=()=>{if(!self.MediaRecorder)return null;for(const m of ['audio/mp4;codecs=mp4a.40.2','audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'])if(MediaRecorder.isTypeSupported(m))return m;return ''};
+async function recStart(){const m=pickM();if(m===null||!navigator.mediaDevices)return H.toast('이 브라우저에서는 녹음이 안 돼요. 녹음 파일 넣기를 써 주세요');auStop();
+ if(rec||recStart.w)return;recStart.w=1;let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1}})}catch(e){recStart.w=0;return H.toast(e.name==='NotAllowedError'?'마이크를 쓸 수 있게 허용해 주세요 (휴대폰 설정 → 브라우저 → 마이크)':'마이크를 찾지 못했어요')}recStart.w=0;
+ if(!D||V!=='edit'){st.getTracks().forEach(t=>t.stop());return}
+ let r;try{r=new MediaRecorder(st,Object.assign({audioBitsPerSecond:m.includes('opus')?32000:48000},m?{mimeType:m}:{}))}catch(e){try{r=new MediaRecorder(st)}catch(e2){st.getTracks().forEach(t=>t.stop());return H.toast('녹음을 시작하지 못했어요')}}
+ const C=[],me=rec={r,st,t0:Date.now(),iv:0,wl:null,fin:null};me.fin=new Promise(ok=>{r.onstop=async()=>{clearInterval(me.iv);const s=Math.max(1,Math.round((Date.now()-me.t0)/1000));st.getTracks().forEach(t=>t.stop());if(me.wl)me.wl.release().catch(()=>{});rec=null;
+   const b=new Blob(C,{type:(r.mimeType||m||'audio/mp4').split(';')[0]});if(b.size<200||!D){H.toast('녹음된 소리가 없어요. 다시 해 주세요');if(V==='edit')paint();return ok()}
+   const a={id:nid('a'),s,b:b.size,m:b.type};let saved=true;try{await bPut(a.id,b,0)}catch(e){console.error(e);saved=false;H.toast('기기에 저장하지 못했어요. 저장 공간을 확인해 주세요')}
+   if(saved){D.au=(D.au||[]).concat([a]);D._add.push(a.id);draft()}if(V==='edit')paint();ok()}});
+ r.ondataavailable=e=>{if(e.data&&e.data.size)C.push(e.data)};r.onerror=()=>recStop();st.getAudioTracks()[0].onended=()=>recStop();
+ r.start(1000);me.iv=setInterval(()=>{const s=(Date.now()-me.t0)/1000,e=document.getElementById('spkrt');if(e)e.textContent=mmss(s);if(s>=MAXS){recStop();H.toast('10분이 되어서 멈췄어요')}},500);
+ if(navigator.wakeLock)navigator.wakeLock.request('screen').then(w=>{if(rec===me)me.wl=w;else w.release()}).catch(()=>{});paint()}
+function recStop(){if(rec&&rec.r.state!=='inactive')rec.r.stop();return rec?rec.fin:Promise.resolve()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec)recStop()});
+/* ----- 가진 녹음 파일: 파일 안의 녹음 날짜·길이 읽기 (m4a) ----- */
+function mvhd(buf){const u=new Uint8Array(buf),v=new DataView(buf);for(let i=4;i<u.length-40;i++)if(u[i]===109&&u[i+1]===118&&u[i+2]===104&&u[i+3]===100){const ver=u[i+4],o=i+8;const ct=ver?Number(v.getBigUint64(o)):v.getUint32(o),ts=v.getUint32(o+(ver?16:8)),du=ver?Number(v.getBigUint64(o+20)):v.getUint32(o+12);const t=new Date((ct-2082844800)*1000),ok=ct&&t.getFullYear()>=2012&&t.getTime()<=Date.now()+864e5;return{d:ok?dstr(t):'',s:ts?du/ts:0}}return{d:'',s:0}}
+const durOf=b=>new Promise(ok=>{const a=new Audio(),u=URL.createObjectURL(b),f=s=>{URL.revokeObjectURL(u);ok(isFinite(s)?s:0)};a.onloadedmetadata=()=>f(a.duration);a.onerror=()=>f(0);setTimeout(()=>f(0),4000);a.src=u});
+async function addFile(f){if(!f)return;if(f.size>MAXB)return H.toast('20MB보다 큰 파일이에요. 나누거나 줄여서 넣어 주세요');const buf=await f.arrayBuffer(),mv=mvhd(buf);const ty=f.type||({m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',aac:'audio/aac',ogg:'audio/ogg'}[(f.name.split('.').pop()||'').toLowerCase()]||'audio/mp4');const b=new Blob([buf],{type:ty==='audio/x-m4a'?'audio/mp4':ty});
+ const a={id:nid('a'),s:Math.round(await durOf(b)||mv.s||0),b:b.size,m:b.type};try{await bPut(a.id,b,0)}catch(e){return H.toast('기기에 저장하지 못했어요')}if(!D)return;D.au=(D.au||[]).concat([a]);D._add.push(a.id);
+ const lm=f.lastModified?dstr(new Date(f.lastModified)):'';X.hint=mv.d?{d:mv.d,k:1}:lm&&lm<td()?{d:lm,k:0}:null;if(!D.t&&!D.bt)D.t=f.name.replace(/\.[^.]+$/,'').slice(0,60);draft();paint()}
+async function addPh(L){for(const f of [...L].slice(0,6)){try{const u=URL.createObjectURL(f),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});const z=Math.min(1,1500/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*z);c.height=Math.round(im.naturalHeight*z);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.78));const a={id:nid('f'),b:b.size,m:'image/jpeg'};await bPut(a.id,b,0);if(!D)return;D.ph=(D.ph||[]).concat([a]);D._add.push(a.id)}catch(e){console.warn(e);H.toast('사진을 넣지 못했어요')}}draft();paint()}
+/* ----- 쓰기·저장 ----- */
+const draft=()=>{if(D)try{localStorage.setItem('spk_draft',JSON.stringify(D))}catch(e){}};
+const clean=o=>{const x={};for(const k of ['id','pid','k','s','ln','d','da','t','tx','bt','iid','m','star','created'])x[k]=o[k]??'';x.star=x.star?1:0;x.created=+x.created||Date.now();x.au=(o.au||[]).map(a=>({id:a.id,s:a.s||0,b:a.b||0,m:a.m||''}));x.ph=(o.ph||[]).map(a=>({id:a.id,b:a.b||0,m:a.m||''}));return x};
+function startEdit(o,isNew){D=Object.assign(JSON.parse(JSON.stringify(clean(o))),{_new:isNew?1:0,_ap:o.da?1:0,_sy:syOf(o.d||td()),_se:'',_add:[],_del:[]});if(o.da){const s=SEA.find(x=>x[0]&&String(o.da).includes(x[1]));D._se=s?s[0]:''}X.hint=null;go('edit')}
+const newRec=(k,b)=>startEdit({id:nid('sp'),pid:X.pid,k,s:b?'rv':'',ln:b&&b.ln||'en',d:td(),da:'',t:'',tx:'',bt:b?b.t:'',iid:b?b.iid||'':'',m:'',au:[],ph:[]},1);
+async function save(){if(rec||save.b)return;const o=D;if(!o.tx.trim()&&!(o.au||[]).length&&!(o.ph||[]).length)return H.toast('녹음이나 글, 사진 중 하나는 있어야 해요');if(!o.d&&!o.da)return H.toast('날짜를 골라 주세요. 모르면 ‘그때쯤’을 눌러 주세요');save.b=1;
+ try{const all=(o.au||[]).concat(o.ph||[]).map(a=>a.id);for(const id of o._add)if(all.includes(id))await kv('put','u_'+id,1);const x=clean(o);x.tx=x.tx.trim();x.t=x.t.trim();x.bt=x.bt.trim();if(!x.bt)x.iid='';
+  await H.save(x);if(o._del.length)bDel(o._del);localStorage.removeItem('spk_draft');D=null;X.o=x;X.hint=null;H.toast('저장했어요');upload();H.changed();go(X.back==='list'||!X.back?'list':'one')}catch(e){console.error(e);H.toast('저장하지 못했어요. '+(e.message||''))}save.b=0}
+async function drop(){const o=D;D=null;localStorage.removeItem('spk_draft');if(o)for(const id of o._add||[])await kv('del','b_'+id).catch(()=>{})}
+/* ----- 내려받기 ----- */
+const ext=a=>/webm/.test(a.m)?'webm':/ogg/.test(a.m)?'ogg':/mpeg|mp3/.test(a.m)?'mp3':/wav/.test(a.m)?'wav':/jpe?g/.test(a.m)?'jpg':'m4a';
+const fname=(o,a,i)=>((o.da?o.d.slice(0,7)+'쯤':o.d)+' '+(o.t||o.bt||KT[o.s]||(o.k==='w'?'쓰기':'말하기')).replace(/[^0-9A-Za-z가-힣 ._-]/g,'').trim().slice(0,50)+(i?' '+(i+1):'')+'.'+ext(a));
+async function give(b,n){const f=new File([b],n,{type:b.type});if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+let CT=null;const crc=u=>{if(!CT){CT=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CT[n]=c>>>0}}let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CT[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+function zip(L){const te=new TextEncoder(),out=[],cd=[];let off=0;for(const[n,u]of L){const nb=te.encode(n),c=crc(u),h=(s,z)=>{const b=new Uint8Array(z?46:30),v=new DataView(b.buffer);v.setUint32(0,s,true);let p=4;if(z){v.setUint16(p,20,true);p+=2}v.setUint16(p,20,true);v.setUint16(p+2,0x800,true);v.setUint32(p+10,c,true);v.setUint32(p+14,u.length,true);v.setUint32(p+18,u.length,true);v.setUint16(p+22,nb.length,true);if(z)v.setUint32(42,off,true);return b};const a=h(0x04034b50,0);cd.push(h(0x02014b50,1),nb);out.push(a,nb,u);off+=a.length+nb.length+u.length}
+ const cs=cd.reduce((s,x)=>s+x.length,0),e=new Uint8Array(22),v=new DataView(e.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,L.length,true);v.setUint16(10,L.length,true);v.setUint32(12,cs,true);v.setUint32(16,off,true);return new Blob([...out,...cd,e],{type:'application/zip'})}
+async function zipAll(){if(busy)return;const L=[],used=new Set(),R=list().reverse(),te=new TextEncoder();const n=R.reduce((s,o)=>s+(o.au||[]).length+(o.ph||[]).length,0);let i=0,miss=0;const say=t=>{busy=t;const e=document.getElementById('spkzip');if(e)e.textContent=t||'녹음과 글 모두 내려받기'};
+ L.push(['기록.txt',te.encode('\ufeff'+R.map(o=>[`[${when(o)}] ${o.k==='w'?'쓰기':'말하기'}${KT[o.s]?' · '+KT[o.s]:''} ${o.t||''}`.trim(),o.bt?'책: '+o.bt:'',o.tx,o.m?'메모: '+o.m:''].filter(Boolean).join('\r\n')).join('\r\n\r\n----------\r\n\r\n'))]);
+ for(const o of R)for(const[j,a]of (o.au||[]).concat(o.ph||[]).entries()){say(`모으는 중 ${++i} / ${n}`);try{let f=fname(o,a,j),q=2;while(used.has(f))f=f.replace(/( \(\d+\))?\.(\w+)$/,` (${q++}).$2`);used.add(f);L.push([f,new Uint8Array(await(await bGet(a)).arrayBuffer())])}catch(e){miss++}}
+ say('');await give(zip(L),'말하기쓰기 '+((H.profs().find(p=>p.id===X.pid)||{}).name||'')+' '+td()+'.zip');H.toast(miss?`${miss}개는 받지 못했어요`:'모두 모았어요')}
+/* ----- 기록 파일 불러오기 ----- */
+function pickImp(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{const f=i.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!j||j.spk!==1||!Array.isArray(j.recs))throw new Error('말하기·쓰기 기록 파일이 아니에요');const p=H.profs().find(p=>p.id===X.pid);if(!confirm(`${p?p.name:''}의 기록으로 ${j.recs.length}개를 넣을까요?`))return;
+   const bl={};for(const b of j.blobs||[]){const u=Uint8Array.from(atob(b.b),c=>c.charCodeAt(0));bl[b.id]=u.length;await bPut(b.id,new Blob([u],{type:b.t}),1)}
+   const have=new Set(H.recs(X.pid).map(o=>o.id));let n=0;for(const o of j.recs){if(have.has(o.id))continue;const x=clean(Object.assign({},o,{pid:X.pid}));for(const a of x.au.concat(x.ph))a.b=a.b||bl[a.id]||0;await H.save(x);n++}
+   X.menu=0;H.toast(n?`${n}개를 넣었어요`:'이미 모두 들어 있어요');upload();H.changed();paint()}catch(e){console.error(e);H.toast(e.message||'불러오지 못했어요')}};i.click()}
+/* ----- 누르기 ----- */
+const keep=()=>{if(D)draft()};
+const S={close:()=>history.back(),list:()=>{X.o=null;go('list')},menu:()=>{X.menu=!X.menu;paint()},grow:()=>{X.grow=!X.grow;paint()},pid:v=>{auStop();X.pid=v;paint()},fk:v=>{F.k=v;paint()},
+ one:v=>{X.o=H.recs(X.pid).find(o=>o.id===v);if(X.o){X.y=root().scrollTop;go('one')}},new:v=>{X.back='list';newRec(v)},edit:()=>{X.back='one';startEdit(X.o)},
+ star:async()=>{const o=clean(X.o);o.star=o.star?0:1;await H.save(o);X.o=o;H.changed();paint()},
+ del:async()=>{if(!confirm('이 기록과 녹음을 지울까요? 되돌릴 수 없어요'))return;auStop();const o=X.o;await H.del(o);bDel((o.au||[]).concat(o.ph||[]));X.o=null;H.changed();H.toast('지웠어요');go('list')},
+ cancel:async()=>{if(rec)await recStop();const o=D;if(o&&((o._add||[]).length||o._dirty)&&!confirm('저장하지 않고 닫을까요?'))return;await drop();auStop();if(X.back==='one'&&X.o)go('one');else go('list')},
+ drOk:()=>{try{D=JSON.parse(localStorage.getItem('spk_draft'));X.back='list';go('edit')}catch(e){}},drNo:async()=>{if(!confirm('쓰던 기록을 버릴까요?'))return;try{D=JSON.parse(localStorage.getItem('spk_draft'))}catch(e){}await drop();paint()},
+ ek:v=>{D.k=v;keep();paint()},el:v=>{D.ln=v;keep();paint()},es:v=>{D.s=D.s===v?'':v;keep();paint()},
+ ed:v=>{D._ap=v?1:0;if(v)setAp();else{D.da='';if(!D.d)D.d=td()}D._dirty=1;keep();paint()},
+ rec:()=>recStart(),stop:()=>recStop(),hint:()=>{D.d=X.hint.d;D.da='';D._ap=0;D._sy=syOf(D.d);X.hint=null;keep();paint()},
+ auDel:v=>{if(!confirm('이 녹음을 지울까요?'))return;auStop();const a=D.au.find(x=>x.id===v);D.au=D.au.filter(x=>x.id!==v);if(!D._add.includes(v))D._del.push(a);D._dirty=1;keep();paint()},
+ phDel:v=>{const a=D.ph.find(x=>x.id===v);D.ph=D.ph.filter(x=>x.id!==v);if(!D._add.includes(v))D._del.push(a);D._dirty=1;keep();paint()},
+ bk:v=>{const b=X.bk[+v];D.bt=b.t;D.iid=b.iid||'';if(b.ln&&D._new)D.ln=b.ln;if(!D.s)D.s='rv';keep();paint()},
+ save,play,zip:zipAll,imp:pickImp,save1:async v=>{const o=X.o,i=o.au.findIndex(a=>a.id===v);try{await give(await bGet(o.au[i]),fname(o,o.au[i],i))}catch(e){H.toast(e.message||'받지 못했어요')}}};
+const setAp=()=>{D.da=apL(D._sy,D._se);D.d=(()=>{const m=(SEA.find(x=>x[0]===D._se)||SEA[0])[2];return D._sy+m})()};
+function boot(){if(first)return;first=true;const r=root();
+ r.addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b||!r.contains(b)||b.disabled)return;if(b.dataset.s==='one'&&e.target.closest('.pl'))return;e.stopPropagation();S[b.dataset.s](b.dataset.v||'')});
+ r.addEventListener('input',e=>{const t=e.target;if(t.dataset.i==='q'){F.q=t.value;clearTimeout(X.qt);X.qt=setTimeout(()=>{const q=F.q.trim().toLowerCase(),el=document.getElementById('spkl');if(el)el.innerHTML=rows(list().filter(o=>(!F.k||(F.k==='*'?o.star:o.k===F.k))&&(!F.t||o.s===F.t)&&(!q||[o.t,o.bt,o.tx,o.m].join(' ').toLowerCase().includes(q))))},180);return}
+  if(t.dataset.i&&D){D[t.dataset.i]=t.value;D._dirty=1;keep();if(t.dataset.i==='bt'){D.iid='';X.bk=t.value.trim().length>1?H.books(t.value.trim()).slice(0,6):[];document.getElementById('spkbk').innerHTML=X.bk.map((b,i)=>`<button class="b f" style="justify-content:flex-start;text-align:left;border-radius:10px;margin-top:4px;padding:6px 12px" data-s="bk" data-v="${i}"><span class="g" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${E(b.t)}</span><span class="m">${E(b.a||'')}</span></button>`).join('')}return}
+  if(t.dataset.r){au.drag=1;const a=findA(t.dataset.r);if(au.id===t.dataset.r&&au.ok&&a&&a.s)au.el.currentTime=t.value/100*a.s}});
+ r.addEventListener('change',e=>{const t=e.target,c=t.dataset.c;if(t.dataset.r){au.drag=0;return}if(!c)return;if(c==='ft'){F.t=t.value;paint()}else if(c==='af'){addFile(t.files[0])}else if(c==='ph'){addPh(t.files)}else if(!D)return;else if(c==='d'){D.d=t.value;D.da='';D._dirty=1;keep()}else if(c==='sy'||c==='se'){if(c==='sy')D._sy=+t.value;else D._se=t.value;setAp();D._dirty=1;keep();paint()}})}
+addEventListener('popstate',async()=>{if(!opened)return;if(V==='list'){hide();return}history.pushState({spk:1},'');if(V==='edit')await S.cancel();else S.list()});
+function hide(){auStop();opened=false;const r=root();r.classList.add('hide');r.innerHTML='';document.body.classList.remove('spkon');H.changed()}
+/* 열기: {pid, book:{t,iid,ln}, k, o(기록 id)} */
+function open(q={}){boot();const ps=H.profs();if(!ps.length)return H.toast('독서앱 동기화를 먼저 해 주세요');const pid=ps.some(p=>p.id===q.pid)?q.pid:ps[0].id;X={pid,o:null,back:'list'};D=null;F={k:'',t:'',q:''};opened=true;root().classList.remove('hide');document.body.classList.add('spkon');history.pushState({spk:1},'');upload();if(q.o){X.o=H.recs(pid).find(o=>o.id===q.o);if(X.o)return go('one')}if(q.k){newRec(q.k,q.book);return}go('list')}
+const nt=t=>String(t||'').toLowerCase().replace(/[^0-9a-z가-힣]/g,'');
+/* 책 정보에 붙는 칸 */
+const ofBook=(pid,b)=>H.recs(pid).filter(o=>(o.iid&&o.iid===b.id)||(o.bt&&nt(o.bt).length>2&&nt(o.bt)===nt(b.title))).sort((a,b)=>(b.d||'').localeCompare(a.d||''));
+return{init(h){H=h;setTimeout(upload,3000);addEventListener('online',upload)},open,upload,ofBook,kind:o=>(o.k==='w'?'쓰기':'말하기')+(KT[o.s]?' · '+KT[o.s]:''),when,kv,refresh(){if(opened&&V==='list'&&!rec)paint()},isOpen:()=>opened,mmss}
+})();
+
+/* 말하기·쓰기: 독서앱과 같은 곳에 저장해요. 인터넷이 없으면 기기에 두었다가 나중에 올려요 */
+let SPKD={},spkB=0;
+const spkObj=o=>{const l=SPKD[o.id];if(!l||(+o.upd||0)>=(+l.upd||0))SPKD[o.id]=o};
+async function spkPend(){try{for(const k of (await SPK.kv('keys')).filter(k=>String(k).startsWith('r_'))){const o=await SPK.kv('get',k);if(o)spkObj(o)}}catch(e){console.warn(e)}}
+async function spkFlush(){if(spkB||!FB.user||!navigator.onLine)return;spkB=1;try{for(const k of (await SPK.kv('keys')).filter(k=>String(k).startsWith('r_'))){const o=await SPK.kv('get',k);if(o){await rdWrite('spk_'+o.pid+'_'+ds(new Date(o.created||0)).slice(0,7),'spk~'+o.id,o);const n=await SPK.kv('get',k);if(!n||n.upd===o.upd)await SPK.kv('del',k)}}}catch(e){console.warn('말하기·쓰기 올리기',e)}spkB=0}
+async function spkLoad(pids){for(const p of pids){const q=await FB.F.getDocs(rngQ(['fam','main','d'],'spk_'+p+'_'));q.forEach(d=>{const x=d.data().it||{};for(const k in x)if(x[k]&&x[k].id&&k.startsWith('spk~'))spkObj(x[k])})}await spkPend();spkFlush();SPK.upload();SPK.refresh()}
+const spkSave=async o=>{o.upd=now();await SPK.kv('put','r_'+o.id,JSON.parse(JSON.stringify(o)));SPKD[o.id]=o;spkFlush()};
+const spkRp=()=>vals(S.kids).filter(k=>k.rp).sort((a,b)=>(a.ord||0)-(b.ord||0));
+SPK.init({toast,recs:pid=>Object.values(SPKD).filter(o=>o.pid===pid&&!o.del),save:spkSave,del:o=>spkSave({id:o.id,pid:o.pid,created:o.created,del:1}),fb:()=>FB.user&&FB.F?{F:FB.F,db:FB.db}:null,profs:()=>spkRp().map(k=>({id:k.rp,name:k.name})),
+ grade:(pid,y)=>{const P=RD.profiles.find(p=>p.id===pid);if(!P||!P.grade||!P.gradeYear)return '';const g=+P.grade+(y-+P.gradeYear);return g<1?(g>-5?(7+g)+'세':''):g<=6?'초'+g:g<=9?'중'+(g-6):g<=12?'고'+(g-9):''},
+ books:q=>{q=q.toLowerCase();const L=[],seen=new Set(),ad=(t,a,ln,iid)=>{const k=ln+t.toLowerCase();if(seen.has(k)||L.length>30)return;seen.add(k);L.push({t,a,ln,iid})};for(const b of Object.values(RD.items))if(b.type==='book'&&String(b.title||'').toLowerCase().includes(q))ad(b.title,b.author||'',b.lang==='ko'?'ko':'en',b.id);if(P0)for(const b of P0.b)if(b[2].toLowerCase().includes(q))ad(b[2],b[4]||'',b[0]===1?'ko':'en','');return L.sort((a,b)=>(a.t.toLowerCase().startsWith(q)?0:1)-(b.t.toLowerCase().startsWith(q)?0:1))},
+ changed:()=>{if(!document.querySelector('#sheet.on'))render()}});
+spkPend();addEventListener('online',spkFlush);
+const spkCard=k=>k.rp?`<button class="card row mt8" style="width:100%;text-align:left;background:#F4F0FD;border-color:#D9CCF5;color:#4E3D86;padding:10px 12px" data-a="spkOpen"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="#D9CCF5"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span style="flex:1"><span class="j" style="display:block;font-size:17px">말하기·쓰기</span><span style="font-size:12px">책 이야기나 지은 이야기를 목소리로 남겨요</span></span></button>`:'';
 /* 책 정보 고치기: 독서앱의 가장 최근 책 정보 위에 고친 칸만 덮어써요 */
 async function rdItemSave(id,ch){const sh='items_'+(hashR(id)%32);let b=RD.items[id];try{const d=await FB.F.getDoc(FB.F.doc(FB.db,'fam','main','d',sh));const v=d.exists()&&((d.data().it||{})['items~'+id]);if(v&&!v.del&&(+v.upd||0)>(+b.upd||0))b=v}catch(e){console.warn(e)}
  const o=Object.assign(JSON.parse(JSON.stringify(b)),ch,{upd:now()});await rdWrite(sh,'items~'+id,o);RD.items[id]=o}
@@ -759,7 +991,7 @@ function vToday(k){const T=today(),c=compute(k,T);const stToday=stkOf(k).filter(
  <div class="wrap"><div class="h2" style="margin-top:4px;color:var(--pinkd)">오늘 할 일</div><div class="grid2 tasks3" style="gap:6px">`;
  for(const it of c.tasks){const g=c.goals[it.id]||0,m=c.per[it.id]||0,cc=C(it),done=g?m>=g-0.01:m>0,on=run&&run.it===it.id;
   h+=`<button class="task${on?' on':''}" data-a="task" data-id="${it.id}">${ringSvg(g?m/g:(m>0?1:0),cc,done,on,30)}<span style="flex:1;min-width:0"><span class="n" style="display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden">${itIcon(it,18)}${esc(it.name)}</span><span class="s">${on?'하는 중':g?Math.round(m)+' / '+g+'m':Math.round(m)+'m'}</span></span></button>`}
- h+=`</div><button class="btn dash full mt8" data-a="addExtra">+ 다른 공부</button>`+contCard(k);
+ h+=`</div><button class="btn dash full mt8" data-a="addExtra">+ 다른 공부</button>`+spkCard(k)+contCard(k);
  h+=`<div style="height:12px"></div></div></div>`;return h}
 function wakeRow(k,T){const pm=planMeta(k.id,T),r=dayRec(k.id,T)||{},sd=sleepDate(),rs=dayRec(k.id,sd)||{};const late=(t,goal)=>goal&&minOf(t)>toM(goal)+10;
  const w=r.wk?`<button class="card row" style="padding:8px 10px;border-color:${late(r.wk,pm.wake)?'#F3DCE5':'#9AD9C0'};background:${late(r.wk,pm.wake)?'#fff':'#F2FBF7'}" data-a="wakeEdit">${icoSun(28)}<span style="text-align:left"><span class="j" style="display:block;font-size:15px">${hm(minOf(r.wk))}에 일어났어</span><span class="mut" style="font-size:11px">${pm.wake?'계획 '+pm.wake+(late(r.wk,pm.wake)?'':' · 잘했어!'):'눌러서 고치기'}</span></span></button>`
@@ -1297,7 +1529,7 @@ function shFinish(){const k=kid(),it=item(P.it)||{name:'?'};const T=P.date||date
  if(P.edit)h+=`<button class="btn full mt8" style="color:#A32D2D" data-a="sessDel" data-id="${P.edit}">이 기록 지우기</button>`;
  return h}
 const starBtns=(r)=>`<div style="display:flex;justify-content:center">${[1,2,3,4,5].map(n=>`<button style="border:0;background:transparent;width:46px;height:46px;padding:0" data-a="rdStar" data-id="${esc(r.id)}" data-k="${n}" aria-label="별 ${n}개"><svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.1l-5.7 3.2 1.2-6.4L2.8 9.5l6.4-.8z" fill="${n<=(+r.star||0)?'#FFC83D':'#fff'}" stroke="${n<=(+r.star||0)?'#FFC83D':'#D8C0CB'}" stroke-width="1.5" stroke-linejoin="round"/></svg></button>`).join('')}</div>`;
-const feelH=r=>r.done?`<div style="background:#FFF8E1;border:1.5px solid #F5E0A3;border-radius:14px;padding:10px;margin-top:8px"><div class="j" style="text-align:center">이 책 어땠어?</div>${starBtns(r)}<input type="text" placeholder="한 줄 감상 (안 써도 돼요)" aria-label="한 줄 감상" value="${esc(r.memo||'')}" data-in="rmemo" data-id="${esc(r.id)}"></div>`:'';
+const feelH=r=>r.done?`<div style="background:#FFF8E1;border:1.5px solid #F5E0A3;border-radius:14px;padding:10px;margin-top:8px"><div class="j" style="text-align:center">이 책 어땠어?</div>${starBtns(r)}<input type="text" placeholder="한 줄 감상 (안 써도 돼요)" aria-label="한 줄 감상" value="${esc(r.memo||'')}" data-in="rmemo" data-id="${esc(r.id)}">${P.edit?'':`<button class="btn full mt8" style="${r.spk?'background:#6A60CE;border-color:#6A60CE;color:#fff':'color:#4E3D86;border-color:#D9CCF5'}" data-a="spkTg" data-id="${esc(r.id)}" aria-pressed="${!!r.spk}">${r.spk?'✓ 기록한 다음 말로 남길게':'말로도 남길래'}</button>`}</div>`:'';
 const isJp=()=>(item((P||{}).it)||{}).rcat==='jip',doneTx=r=>(r.done?'✓ ':'')+(isJp()?'다 들었어':'다 읽었어'),doneSt=r=>r.done?'background:#E3F6EE;border-color:#5CC79F;color:#1F6B53':'';
 const pgN=r=>+r.sp&&+r.ep>=+r.sp?(+r.ep-+r.sp+1)+'쪽':'–';
 /* 쪽수를 쓰는 동안 화면을 다시 그리지 않고 계산·완료·별점만 바꿔요 */
@@ -1449,7 +1681,7 @@ async function saveSess(){const k=kid(),it=item(P.it);if(!it)return;const date=d
   if(c.allDone&&Object.keys(c.goals).length&&award(k,'goal',date,date))got.push('goal');
   if(c.allDone&&Object.keys(c.goals).length){const y=compute(k,addD(date,-1));if(y.ss.length&&c.lost<y.lost&&award(k,'less',date,date))got.push('less')}}
  if(next){startRun(k,next.it,next.st);U.view='timer'}else if(!old)U.view=null;
- render();toast(old?'고쳤어요':got.length?`스티커 ${got.length}개를 받았어! (${got.map(t=>STK[t].n).join(', ')})`:'기록했어요');
+ render();{const sr=!old&&!next&&rdSel.find(r=>r.spk&&r.done),b=sr&&RD.items[sr.id];if(b&&k.rp)setTimeout(()=>SPK.open({pid:k.rp,k:'s',book:{t:b.title,iid:b.id,ln:b.lang==='ko'?'ko':'en'}}),350)}toast(old?'고쳤어요':got.length?`스티커 ${got.length}개를 받았어! (${got.map(t=>STK[t].n).join(', ')})`:'기록했어요');
  if(FB.user){try{
   const keep=old&&old.mt&&it.math&&old.mtPick===mtSel&&MT.ok&&MT.logs.some(l=>l.id===old.mt.lid)?old.mt:null;if(old)await unlinkSess(keep?{...old,mt:null}:old);
   s.rds=[];s.rd=null;s.mt=null;
@@ -2223,7 +2455,7 @@ const A={
  backFinish:()=>{SH={t:'finish'};renderSheet()},
  nbLib:d=>{SH.title=$('#nb_t').value;SH.lib=d.id==='1';renderSheet()},
  nbSave:async()=>{const t=$('#nb_t').value.trim();if(!t){toast('제목을 써 줘');return}const it=item(P.it);try{const id=await rdNewItem(t,it.rcat,SH.lib,SH.isbn?{isbn:SH.isbn}:null);if(!P.rd.some(r=>r.id===id))rdAdd(id,it.rcat!=='heul');SH={t:'finish'};renderSheet();toast('책장에 넣었어요')}catch(e){console.error(e);toast('책장에 넣지 못했어요 ('+(e.code||e.message)+')')}},
- earPick:d=>earPick(d.id),nbUse:d=>{if(!P.rd.some(r=>r.id===d.id))rdToggle(d.id);SH={t:'finish'};renderSheet()},
+ earPick:d=>earPick(d.id),spkOpen:()=>SPK.open({pid:kid().rp}),spkTg:d=>{const r=P.rd.find(x=>x.id===d.id);if(r){r.spk=!r.spk;renderSheet()}},nbUse:d=>{if(!P.rd.some(r=>r.id===d.id))rdToggle(d.id);SH={t:'finish'};renderSheet()},
  sessDel:d=>{const s=S.sess[d.id];if(!s||!confirm('이 기록을 지울까요? 독서앱·수학앱에 같이 남긴 기록도 지워요.'))return;const cp=JSON.parse(JSON.stringify(s));remove('sess',s.id);closeSheet();render();unlinkSess(cp).then(()=>{if(U.view!=='timer'&&!SH)render()})},
  wake:()=>{const k=kid(),T=today(),id=k.id+'|'+T;const r=dayRec(k.id,T)||{id,ex:[]};r.wk=now();put('days',r);const pm=planMeta(k.id,T);let msg='좋은 아침이야!';if(pm.wake&&minOf(r.wk)<=toM(pm.wake)+10&&award(k,'ontime',T+'|wake',T))msg+=' 제때 일어나서 스티커를 받았어!';render();toast(msg)},
  sleep:()=>{const k=kid(),d=sleepDate(),id=k.id+'|'+d;const r=dayRec(k.id,d)||{id,ex:[]};r.sl=now();put('days',r);const pm=planMeta(k.id,d);let msg='잘 자! 오늘도 수고했어';if(pm.sleep&&sleepM(r.sl)<=toM(pm.sleep)+10&&award(k,'ontime',d+'|sleep',d))msg+=' 제때 자러 가서 스티커를 받았어!';render();toast(msg)},
