@@ -1960,10 +1960,13 @@ const GF='2026-12-25'; /* 이날부터 목표 골드 */
 const oldN=k=>stkOf(k).filter(s=>s.date<=GF).length;
 const gotKeep=k=>(((k.tt||{}).got)||[]).filter(x=>x[0]==='s'||KEEP.includes('o:'+x.slice(2))).length; /* 상자에서 나온 옷 중 빠진 것은 안 연 상자처럼 25로 */
 const migGold=k=>Math.max(0,stkOf(k).filter(s=>s.date<GF).length-(+k.spent||0))+25*Math.max(0,4-gotKeep(k));
+/* 선물 옷: 크리스마스 선물을 열면 의상 3벌은 무료. 이미 골드로 샀다면 그 값도 goneG로 돌려줘요 */
+const GIFTS=()=>Object.values(RTH).flatMap(t=>t.gift||[]);
+const giftOf=k=>thList(k).flatMap(x=>RTH[x.k].gift||[]);
 const isGone=x=>!KEEP.includes(x[1]===':'?x:ROLD[x]||'');
 /* 뺀 물건 값 돌려주기: 지금 가진 물건·쿠폰에 쓴 골드는 빼고, 실제로 옛 물건에 쓴 만큼까지만 (새로 산 것까지 돌려주면 안 돼요) */
 const buyP=(g,x)=>x[1]===':'?((g.buys||[]).filter(b=>b.id===x).pop()||{}).p||0:refundPrice(g,x);
-const goneG=k=>{const g=gdOf(k),own=g.own||[],sum=L=>L.reduce((t,x)=>t+(+buyP(g,x)||0),0),now0=sum(own.filter(x=>!isGone(x)))+(g.cpn||[]).reduce((t,c)=>t+(+c.p||0),0);return Math.min(Math.max(0,(+g.spent||0)-now0),sum(own.filter(isGone)))};
+const goneG=k=>{const g=gdOf(k),own=g.own||[],gf=giftOf(k),bk=x=>isGone(x)||gf.includes(x[1]===':'?x:ROLD[x]||''),sum=L=>L.reduce((t,x)=>t+(+buyP(g,x)||0),0),now0=sum(own.filter(x=>!bk(x)))+(g.cpn||[]).reduce((t,c)=>t+(+c.p||0),0);return Math.min(Math.max(0,(+g.spent||0)-now0),sum(own.filter(bk)))};
 function goldInfo(k,D){const g=gdOf(k),t=(d,id)=>({d,id,c:GOLD[0],dk:GOLD[1],gd:true}),L=D.list.filter(x=>x.gd);
  for(const s of stkOf(k))if(s.date>=GF){if(s.type==='task')L.push(t(s.date,String(s.key).split('|')[1]||''));else if(s.type==='goal')L.push(t(s.date,''),t(s.date,''))}
  L.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
@@ -1976,7 +1979,7 @@ function syncAward(k,date,id){if(!date||date<GF)return;const c=compute(k,date),G
 const LKB={friend:'bunny',ribbon:'pink',outfit:'none'};
 /* 테마는 '배경 · 입은 모습 · 구성품' 3가지가 모두 준비되면 넣어요 (set:1이면 한 세트로 팔아요)
    KEEP에 없는 예전 물건은 화면에서만 빠져요: 산 값은 goneG로 돌려주고, 찍어 둔 사진은 그대로 보여요. 다시 낼 때는 새 이름(k)으로 넣어요 */
-const RTH={xmas:{n:'크리스마스',it:['o:santa','o:deer','o:elf','p:balloon'],c:'#FBE0E0',s:['santagift','tree','party','rudolph']},snow:{n:'겨울 스포츠',it:['b:slope','o:board2','b:hill','o:ski3','b:rink','o:fig'],c:'#E3F1FA',s:[],set:['board','ski','fig']}};
+const RTH={xmas:{n:'크리스마스',it:['o:santa','o:deer','o:elf','p:balloon'],gift:['o:santa','o:deer','o:elf'],c:'#FBE0E0',s:['santagift','tree','party','rudolph']},snow:{n:'겨울 스포츠',it:['b:slope','o:board2','b:hill','o:ski3','b:rink','o:fig'],c:'#E3F1FA',s:[],set:['board','ski','fig']}};
 /* 한 테마 안의 세트: 배경 · 입은 모습 · 구성품(sh)을 한 묶음으로 사요. mv = 움직이는 영상 제목 */
 const RSET={board:{n:'스노보드',it:['b:slope','o:board2'],w:'모자, 고글, 목도리'},ski:{n:'스키',it:['b:hill','o:ski3'],w:'모자, 고글, 스키'},fig:{n:'피겨 스케이팅',it:['b:rink','o:fig'],w:'리본, 드레스, 스케이트',mv:'토토의 피겨 공연'}};
 const KEEP=['o:base','o:pajama','o:dress','o:school','o:santa','o:deer','o:elf','o:board2','o:ski3','o:fig','p:balloon','b:room','b:slope','b:hill','b:rink'];
@@ -2005,6 +2008,7 @@ function ownOf(k){const s=new Set(['o:base','b:room','p:glass']),n=oldN(k),u=unl
  for(const x of ((k.tt||{}).got)||[])if(x[0]!=='s')s.add('o:'+x.slice(2));
  for(const f of PALS)if(n>=(u[f]||0))s.add('f:'+f);
  for(const id of ['bg','tree'])if(decoFree(id))s.add(ROLD[id]);
+ for(const x of giftOf(k))s.add(x);
  for(const x of s)if(!KEEP.includes(x))s.delete(x);
  return s}
 const thList=k=>((k.rm||{}).th||[]).filter(x=>RTH[x.k]);
@@ -2070,7 +2074,7 @@ const thUse=(k,t)=>t==='basic'||thList(k).some(x=>x.k===t);
 const rkinds=(L,cur)=>`<div class="cat" style="grid-template-columns:repeat(${L.length},1fr)">${L.map(([c,n])=>`<button class="${cur===c?'on':''}" data-a="rKind" data-id="${c}">${n}${c==='c'&&U.cnew?' ●':''}</button>`).join('')}</div>`;
 /* 한 테마 안의 물건: shop=true면 값도 보여요 */
 function thBody(k,t,own,s,shop){const it=thD(t).it.filter(x=>shop?rOpen(k,x,own):own.has(x)),tr=shop?U.tr:'',act=shop?'rTry':'rUse',cur=x=>shop?tr===x:x[0]==='o'?s.o===x.slice(2):x[0]==='p'?s.on.includes(x.slice(2)):s.bg===x.slice(2);
- const pc=x=>!shop?'':`<br><span class="prc ${own.has(x)?'ok':''}">${own.has(x)?'가졌어요 ✓':'✦ '+rprice(x)}</span>`,one=(x,n)=>`<button class="it ${cur(x)?'on':''}" data-a="${act}" data-id="${x}">${rpic(k,x)}${n||rname(x)}${pc(x)}</button>`;
+ const pc=x=>!shop?'':`<br><span class="prc ${own.has(x)?'ok':''}">${own.has(x)?(GIFTS().includes(x)?'선물 ✓':'가졌어요 ✓'):'✦ '+rprice(x)}</span>`,one=(x,n)=>`<button class="it ${cur(x)?'on':''}" data-a="${act}" data-id="${x}">${rpic(k,x)}${n||rname(x)}${pc(x)}</button>`;
  const sets=thSets(t).map(([n,v])=>[n,v.filter(q=>it.includes('o:'+q))]).filter(x=>x[1].length),oc=(tr&&tr[0]==='o'?tr.slice(2):shop?U.vs:s.o),op=sets.find(x=>x[1].length>1&&x[1].includes(oc));
  const oth=it.filter(x=>x[0]!=='o');
  return `${sets.length?`<div class="sec">옷</div><div class="g3b">${sets.map(([n,v])=>{if(v.length===1)return one('o:'+v[0]);const a=v.includes(oc)?oc:v[0],h=v.filter(q=>own.has('o:'+q)).length;return `<button class="it ${v.includes(oc)?'on':''}" data-a="${act}" data-id="o:${a}">${rpic(k,'o:'+a)}${n}<br><span class="prc ${shop&&h===v.length?'ok':''}">${!shop?v.length+'가지':h===v.length?'모두 가졌어요 ✓':h?`${v.length}벌 중 ${h}벌`:v.length+'가지'}</span></button>`}).join('')}</div>`:''}
@@ -2096,7 +2100,7 @@ function vStickers(k){const sub=RTAB.some(x=>x[0]===U.sb)?U.sb:'jar';if(U.rk!==k
  return `<div class="wrap rw"><div class="j" style="font-size:24px;color:var(--pinkd)">보물</div>
  <div class="seg mt8">${RTAB.map(([m,n])=>`<button class="${sub===m?'on':''}" data-a="sb" data-id="${m}">${n}</button>`).join('')}</div>${sub==='shop'?vShop(k):sub==='room'?vRoom(k):sub==='album'?vAlbum(k):vJarTab(k)}<div style="height:12px"></div></div>`}
 function vJarTab(k){if(U.jarSel&&U.jarSel!=='gold')return vJar(k);
- if(U.cel&&U.cel!=='pick'&&RTH[U.cel]){const t=U.cel;return `<div class="cel" style="background:radial-gradient(circle at 50% 40%,#fff 8%,${RTH[t].c} 45%,#E78BAA)"><div class="j" style="font-size:22px;color:#9A3B60">${t==='xmas'?'메리 크리스마스!':'테마가 열렸어요!'}</div><div class="pol">${thView(t)}<div style="margin-top:6px">${RTH[t].n} · ${kDay(today())}</div></div><div style="background:rgba(255,255,255,.94);color:#5E2A44;border-radius:16px;padding:10px;font-size:14px"><span class="j" style="font-size:17px">골드샵에 새로 들어왔어요</span><br>${thIn(t)}</div></div><button class="big" data-a="rToShop" data-id="${t}">골드샵 구경하기</button><button class="bak1" style="width:100%" data-a="rCel" data-id="">‹ 보석으로</button>`}
+ if(U.cel&&U.cel!=='pick'&&RTH[U.cel]){const t=U.cel;return `<div class="cel" style="background:radial-gradient(circle at 50% 40%,#fff 8%,${RTH[t].c} 45%,#E78BAA)"><div class="j" style="font-size:22px;color:#9A3B60">${t==='xmas'?'메리 크리스마스!':'테마가 열렸어요!'}</div><div class="pol">${thView(t)}<div style="margin-top:6px">${RTH[t].n} · ${kDay(today())}</div></div><div style="background:rgba(255,255,255,.94);color:#5E2A44;border-radius:16px;padding:10px;font-size:14px"><span class="j" style="font-size:17px">${RTH[t].gift?'옷 3벌을 선물로 받았어요!':'골드샵에 새로 들어왔어요'}</span><br>${RTH[t].gift?RTH[t].gift.map(rname).join(' · ')+'<br>토토룸에서 바로 입어 봐요':thIn(t)}</div></div>${RTH[t].gift?`<button class="big" data-a="rGiftGo" data-id="${t}">토토룸에서 입어 보기</button>`:''}<button class="big" data-a="rToShop" data-id="${t}">골드샵 구경하기</button><button class="bak1" style="width:100%" data-a="rCel" data-id="">‹ 보석으로</button>`}
  const G=gemAll(k),shut=thShut(k),can=shut.filter(t=>!RTH[t].soon);
  if(U.cel==='pick'&&G.keys&&can.length)return `<h2 class="hh" style="margin:14px 2px 0">어떤 테마를 열까?</h2><div class="two">${shut.map(t=>RTH[t].soon?`<div class="thm" style="opacity:.6"><div class="im">${thPic(t)}</div>${RTH[t].n}<small>봄에 만나요</small></div>`:`<button class="thm" style="${U.peek===t?'border-color:#B9446F;background:#FFF0F5':''}" data-a="rPeek" data-id="${t}"><div class="im">${thPic(t)}</div>${RTH[t].n}<small>${thIn(t)}</small></button>`).join('')}</div>${can.includes(U.peek)?`<button class="big" data-a="rUnlock">${RTH[U.peek].n} 테마 열기</button>`:'<p class="hint">마음에 드는 테마를 눌러 봐요. 고르지 않은 테마도 다음에 열 수 있어요</p>'}<button class="bak1" style="width:100%" data-a="rCel" data-id="">‹ 나중에 고를래</button>`;
  const gift=!thList(k).some(x=>x.k==='xmas');
@@ -2117,7 +2121,7 @@ function vShop(k){const D=jarData(k),G=goldInfo(k,D),own=ownOf(k),s=rmOf(k,own);
  const kd=U.kd==='c'?'c':'th',KD=rkinds([['th','테마'],['c','쿠폰']],kd),gone=goneG(k);
  if(kd==='c')return head+KD+vCoup(k);
  if(kd==='th'&&!(U.th&&thD(U.th)&&thUse(k,U.th,own))){const op=thAll().filter(t=>thUse(k,t,own));
-  return head+(gone?`<p class="hint">정리한 옛 물건 값 ✦${gone}를 돌려받았어요</p>`:'')+KD+`<div class="tc">${op.map(t=>{const it=thD(t).it.filter(x=>rOpen(k,x,own)),h=it.filter(x=>own.has(x)).length;return `<button class="tcd" data-a="rTh" data-id="${t}"><div class="im" style="background:${thD(t).c}">${thImg(t)}</div>${thD(t).n}<small>${h===it.length?'모두 가졌어요 ✓':thD(t).set?(q=>`세트 ${q.length}개 중 ${q.filter(z=>!setCost(z,own)).length}개 가졌어요`)(thD(t).set):`${it.length}개 중 ${h}개 가졌어요`}</small></button>`}).join('')}</div>${rLocks(k)}`}
+  return head+(gone?`<p class="hint">옛 물건·선물 옷에 쓴 ✦${gone}를 돌려받았어요</p>`:'')+KD+`<div class="tc">${op.map(t=>{const it=thD(t).it.filter(x=>rOpen(k,x,own)),h=it.filter(x=>own.has(x)).length;return `<button class="tcd" data-a="rTh" data-id="${t}"><div class="im" style="background:${thD(t).c}">${thImg(t)}</div>${thD(t).n}<small>${h===it.length?'모두 가졌어요 ✓':thD(t).set?(q=>`세트 ${q.length}개 중 ${q.filter(z=>!setCost(z,own)).length}개 가졌어요`)(thD(t).set):`${it.length}개 중 ${h}개 가졌어요`}</small></button>`}).join('')}</div>${rLocks(k)}`}
 
  if(RTH[U.th]&&RTH[U.th].set)return head+vSet(k,U.th,own,s);
  /* 다른 테마 물건이 섞여 보이지 않게, 이 테마 것만 입혀서 보여요 */
@@ -2199,13 +2203,13 @@ function vMom(){const w=vals(S.cpn).filter(c=>c.s==='wait').sort((a,b)=>(a.at||0
  <div class="sec">골드샵에 있는 쿠폰</div>${cpnOn().map(c=>`<div class="coup"><div class="t"><b>${esc(c.n)}</b><small>${c.by==='kid'?nm(c.kid)+' 제안':'엄마 제안'} · ✦${c.g}</small></div><button class="m" data-a="cpPrice" data-id="${c.id}">골드 바꾸기</button><button data-a="cpOff" data-id="${c.id}">빼기</button></div>`).join('')}
  <button class="big" data-a="cpAdd">+ 쿠폰 추가하기</button>
  <div class="sec">테마 미리 보기</div><p class="hint">잠긴 테마도 엄마만 먼저 볼 수 있어요. 아이 보석과 골드는 그대로예요</p><button class="big" data-a="mpGo">테마 미리 보기 ›</button><p class="hint" style="text-align:center;margin-top:16px">앱 버전 ${APPV}</p><div style="height:30px"></div></div>`}
-const APPV='12월 25일 21:42';
+const APPV='12월 25일 21:51';
 /* 테마 미리 보기: 보는 상태는 U.mp에만 두고 아이 기록(S)은 건드리지 않아요 */
 const mpSets=()=>[['basic','기본'],...Object.keys(RTH).flatMap(t=>RTH[t].set?RTH[t].set.map(x=>[x,RSET[x].n]):[[t,RTH[t].n]])];
 const mpIt=id=>(RSET[id]||thD(id)).it;
 const mpNew=id=>{const I=mpIt(id),b=I.find(x=>x[0]==='b');return{id,o:I.find(x=>x[0]==='o').slice(2),bg:b?b.slice(2):'room',live:true,ride:false,on:[],sh:0}};
 function vMp(){const m=U.mp=U.mp&&mpSets().some(x=>x[0]===U.mp.id)?U.mp:mpNew(mpSets().slice(-1)[0][0]),k=kid(),p=rP(m.o),I=mpIt(m.id),G=c=>I.filter(x=>x[0]===c),on=x=>x[0]==='o'?m.o===x.slice(2):m.on.includes(x.slice(2)),
-  s={o:m.o,bg:m.bg,live:m.live,ride:m.ride,on:m.on,pal:'',act:'',pt:'',cp:null,pos:{}},one=x=>`<button class="it ${on(x)?'on':''}" data-a="mpUse" data-id="${x}">${rpic(k,x)}${rname(x)}<br><span class="prc">✦ ${rprice(x)}</span></button>`;
+  s={o:m.o,bg:m.bg,live:m.live,ride:m.ride,on:m.on,pal:'',act:'',pt:'',cp:null,pos:{}},one=x=>`<button class="it ${on(x)?'on':''}" data-a="mpUse" data-id="${x}">${rpic(k,x)}${rname(x)}<br><span class="prc ${GIFTS().includes(x)?'ok':''}">${GIFTS().includes(x)?'선물':'✦ '+rprice(x)}</span></button>`;
  return `<div class="wrap rw"><div class="row"><button class="btn sm" data-a="mpBack">‹ 엄마 화면</button><div class="j sp" style="font-size:20px;color:var(--pinkd);text-align:center">테마 미리 보기</div><span style="width:80px"></span></div>
  <div class="mpc">${mpSets().map(([id,n])=>`<button class="${id===m.id?'on':''}" data-a="mpT" data-id="${id}">${n}</button>`).join('')}</div>
  ${m.sh&&p.sh?`<div class="shx"><img src="${p.sh}" alt="구성품"></div>`:rstage(k,s,`${p.nd||m.ride?'':`<button class="tn" data-a="mpTurn">${m.live?'인형으로':'반짝! 변신'}</button>`}${p.r?`<button class="tn tn2" data-a="mpRide">${m.ride?'내리기':p.rn}</button>`:''}`,'sm')}
@@ -2221,6 +2225,7 @@ const RW_A={
  rCat:d=>{U.rcat=d.id;U.ps='';U.tr=null;render()},rKind:d=>{U.kd=d.id;U.th='';U.tr=null;U.vs='';U.ps='';render()},rTh:d=>{U.th=d.id;U.tr=null;U.vs='';U.ps='';U.sheet='';const e=document.querySelector('.rw .tr'),x=e?e.scrollLeft:0;render();const f=document.querySelector('.rw .tr');if(f)f.scrollLeft=x;else scrollTo(0,0)},rSheet:d=>{U.sheet=d.id;render()},rGoShop:()=>{U.kd='th';U.th='';goSb('shop')},rToShop:d=>{goSb('shop');U.kd='th';U.th=d.id;render()},
  rCel:d=>{U.cel=d.id;U.peek='';render();scrollTo(0,0)},
  rPeek:d=>{U.peek=d.id;render();const b=document.querySelector('[data-a=rUnlock]');if(b)b.scrollIntoView({block:'center'})},
+ rGiftGo:d=>{const k=kid(),x=RTH[d.id].gift[0].slice(2);if(!ownOf(k).has('o:'+x))return;rmPut(k,{o:x,ride:false});goSb('room')},
  rGift:()=>{const k=kid(),L=thList(k);if(notYet(k)||L.some(x=>x.k==='xmas'))return;rmPut(k,{th:L.concat({k:'xmas',at:today(),why:'gift'})});U.cel='xmas';render();scrollTo(0,0)},
  rUnlock:()=>{const k=kid(),t=U.peek,L=thList(k);if(notYet(k)||!RTH[t]||RTH[t].soon||L.some(x=>x.k===t)||!gemAll(k).keys)return;rmPut(k,{th:L.concat({k:t,at:today(),why:'gem'})});U.cel=t;U.peek='';render();scrollTo(0,0)},
  rTry:d=>{const k=kid();U.sheet='';U.vs=d.id[0]==='o'?d.id.slice(2):'';U.tr=ownOf(k).has(d.id)&&d.id[0]!=='o'?null:d.id;if(ownOf(k).has(d.id)&&d.id[0]!=='o'){render();return toast('이미 가졌어요. 토토룸에서 꾸며요')}render();const e=$('#rst');if(e&&e.getBoundingClientRect().top<0)e.scrollIntoView({block:'start',behavior:'smooth'})},rUn:()=>{U.tr=null;U.vs='';render()},
