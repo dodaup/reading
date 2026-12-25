@@ -2067,10 +2067,13 @@ function vRoom(k){const own=ownOf(k),s=rmOf(k,own),cat=RKN[U.rcat]&&U.rcat!=='c'
  return rstage(k,s,`${rfig(s).R&&!rP(s.o).rd?'':`<button class="tn" data-a="rTurn">${s.live?'인형으로':'반짝! 변신'}</button>`}${(rP(s.o)||{}).r?`<button class="tn tn2" data-a="rRide">${s.ride?'내리기':rP(s.o).rn}</button>`:''}${cam}`,'rm')+`<div class="try">${(n=>`<span>${n} 크기</span><button data-a="rSz" data-id="-1">작게</button><button data-a="rSz" data-id="1">크게</button><button data-a="rSz" data-id="0">처음대로</button>`)(rsel(k,s))}</div><p class="hint" style="margin-top:6px">토토${s.pal?'·친구':''}${s.on.length?'·소품':''}을 누르면 크기를, 꾹 눌러 끌면 자리를 바꿀 수 있어요</p>`+rcats(['o','p','f','b','a'],cat)
  +`<div class="gr">${L.map(v=>{const on=cat==='o'?s.o===v:cat==='p'?s.on.includes(v):cat==='b'?s.bg===v:cat==='a'?s.act===v:s.pal===v;return `<button class="it ${on?'on':''}" data-a="rUse" data-id="${cat}:${v}">${cat==='o'?`<div class="p">${rim(s.live?rP(v).l:rP(v).d)}</div>`:rpic(k,cat+':'+v)}${rname(cat+':'+v)}</button>`}).join('')}<button class="it" style="border-style:dashed;color:#9A3B60" data-a="rGoShop"><div class="p" style="font-size:30px">+</div>골드샵</button></div>
  <p class="hint">${cat==='p'?'소품 자리는 옷마다 따로 기억해요':'내가 가진 것만 보여요'}</p><button class="bak1" data-a="openDress">화면 위 캐릭터 바꾸기 ›</button>`}
-/* 화면 곳곳의 토토: 토토룸에서 꾸민 모습 그대로 (작을 때는 안경·왕관만) · k.rm.hd='old'면 예전 그림 */
+/* 화면 곳곳의 토토: 토토룸에서 꾸민 모습 그대로 · k.rm.hd='old'면 예전 그림 */
 function me(k,size,o){if((k.rm||{}).hd==='old')return char(Object.assign({look:k.look,size},o||{}));
- const s=Object.assign({},rmOf(k),{ride:false}),p=rP(s.o)||TTI.P[0],z=size/290,H=s.live&&!p.v?290:p.e[3];
- return `<span class="meT" style="width:${size}px;height:${size}px"><span style="transform:scale(${z.toFixed(4)});left:${(size/2-100).toFixed(1)}px"><img src="${s.live?p.l:p.d}" alt="" style="height:${H}px;left:50%;bottom:0;transform:translateX(-50%)">${s.on.filter(v=>rA(v)&&(size>100||v==='glass'||v==='crown')).map(v=>{const q=rpos(s,v);return `<img src="${rA(v).i}" alt="" style="width:${q.w.toFixed(1)}px;left:${q.x.toFixed(1)}px;top:${q.y.toFixed(1)}px;transform:translate(-50%,-50%)">`}).join('')}</span></span>`}
+ /* 옷·변신·타는 모습·소품을 모두 넣고, 넓어지면 칸에 맞게 줄여요 */
+ const s=rmOf(k),g=rfig(s),H=g.live?g.HL:g.e[3],W=(g.live&&!g.p.v?.6*H:H*g.e[2]),it=s.on.filter(rA).map(v=>[v,rpos(s,v)]);let L=100-W/2,R=100+W/2,T=290-H,B=290;
+ for(const[v,q]of it){const h=q.w/2,u=h*(rA(v).r||1);L=Math.min(L,q.x-h);R=Math.max(R,q.x+h);T=Math.min(T,q.y-u);B=Math.max(B,q.y+u)}
+ const z=Math.min(size/290,size*1.12/(R-L),size*1.06/(B-T)),x=v=>v.toFixed(1);
+ return `<span class="meT" style="width:${size}px;height:${size}px"><span style="transform-origin:0 0;bottom:auto;transform:translate(${x(size/2-(L+R)/2*z)}px,${x(size-B*z)}px) scale(${z.toFixed(4)});left:0;top:0"><img src="${s.live?g.l:g.d}" alt="" style="height:${H}px;left:50%;bottom:0;transform:translateX(-50%)">${it.map(([v,q])=>`<img src="${rA(v).i}" alt="" style="width:${x(q.w)}px;left:${x(q.x)}px;top:${x(q.y)}px;transform:translate(-50%,-50%)">`).join('')}</span></span>`}
 /* 즉석사진: 찍을 때의 무대 폭(s.w)으로 자리를 되살리고, 토토·친구·소품이 다 들어오게 구도를 잡아 틀을 꽉 채워요 */
 const PHR=1.1;/* s.k = 찍을 때 무대 비율 */
 const rstW=()=>{const e=$('#rst');return e&&e.offsetWidth||Math.min(600,innerWidth)-32};
