@@ -374,7 +374,7 @@ const TTI={"BG": {"slope": "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BA
 TTI.P.forEach(p=>{if(!p.d)p.d=p.l});
 /* 그림은 toto1.bin(옷·배경·소품) · toto2.bin(구성품·영상) · toto3.bin(이야기 장면)에 따로 있어요. 처음 한 번만 받아 기기에 저장하고, 그림이 바뀔 때(TTV)만 다시 받아요.
    받기 전에는 투명한 그림(#tt:이름)이 자리를 지키다가, 받으면 화면에 있는 것까지 바꿔 끼워요 */
-const TTV={"1": "aa260223", "2": "e7870019", "3": "fc2f1eb9"},ttP={};let ttBad=false;
+const TTV={"1": "aa260223", "2": "80e00209", "3": "fc2f1eb9"},ttP={};let ttBad=false;
 const ttRead=async b=>{const v=new DataView(b);if(b.byteLength<9||v.getUint32(0)!==0x544F544F)throw 0;const n=v.getUint32(4,true),h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,8,n)));return{h,b,o:8+n}};
 function ttFill({h,b,o}){const M={},re=/data:image\/gif;base64,[^#]*#tt:([\w.-]+)/g;for(const k in h.i){const[a,n,t]=h.i[k];M[k]=URL.createObjectURL(new Blob([new Uint8Array(b,o+a,n)],{type:t}))}
  const f=s=>s.replace(re,(z,k)=>M[k]||z),w=x=>{for(const k in x){const v=x[k];if(typeof v==='string'){if(v.includes('#tt:'))x[k]=f(v)}else if(v&&typeof v==='object')w(v)}};
@@ -2279,7 +2279,7 @@ function vMom(){const w=vals(S.cpn).filter(c=>c.s==='wait').sort((a,b)=>(a.at||0
  <div class="sec">Gold Shop에 있는 쿠폰</div>${cpnOn().map(c=>`<div class="coup"><div class="t"><b>${esc(c.n)}</b><small>${c.by==='kid'?nm(c.kid)+' 제안':'엄마 제안'} · ✦${c.g}</small></div><button class="m" data-a="cpPrice" data-id="${c.id}">골드 바꾸기</button><button data-a="cpOff" data-id="${c.id}">빼기</button></div>`).join('')}
  <button class="big" data-a="cpAdd">+ 쿠폰 추가하기</button>
  <div class="sec">테마 미리 보기</div><p class="hint">잠긴 테마도 엄마만 먼저 볼 수 있어요. 아이 보석과 골드는 그대로예요</p><button class="big" data-a="mpGo">테마 미리 보기 ›</button><p class="hint" style="text-align:center;margin-top:16px">앱 버전 ${APPV}</p><div style="height:30px"></div></div>`}
-const APPV='12월 26일 18:05';
+const APPV='12월 26일 19:58';
 /* 테마 미리 보기: 보는 상태는 U.mp에만 두고 아이 기록(S)은 건드리지 않아요 */
 const mpSets=()=>[['basic','Basic'],...Object.keys(RTH).flatMap(t=>RTH[t].set?RTH[t].set.filter(x=>RSET[x].it.some(q=>q[0]==='o')).map(x=>[x,RSET[x].n]).concat(RTH[t].story?[['@st','Story']]:[]):[[t,RTH[t].n]])];
 const mpIt=id=>(RSET[id]||thD(id)).it;
