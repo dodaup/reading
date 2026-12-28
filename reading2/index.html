@@ -830,7 +830,7 @@ function vGems(){
 const E3=['heul','jip','eng'];
 const ACT_ROWS=[['heul','흘듣'],['jip','집듣'],['eng','영책'],['e3','영어 3종'],['kor','한책']];
 /* 책 종류 색: 그림책 빨강 · 리더스 노랑 · 챕터북 스카이 블루 · 소설 네이비 · 지식책 보라 · 기타 그레이 (얼리챕터는 챕터북에, 만화는 기타에 넣어요) */
-const KCOL={'그림책':'#E5484D','리더스':'#FFD043','챕터북':'#5BB8F0','소설':'#1F3A78','지식책':'#9561CF','기타':'#9A979C','미정':'#DEDBE0'};
+const KCOL={'그림책':'#F23B49','리더스':'#FFC000','챕터북':'#00BBD6','소설':'#255897','지식책':'#A057AF','기타':'#9E9E9E','미정':'#D6D6D6'};
 const kGrp=k=>k==='얼리챕터'?'챕터북':k==='만화'?'기타':k||'미정';
 const EXTRA_COL=['#7F77DD','#1D9E75','#993556','#BA7517','#0F6E56'];
 function firstDate(pids){let f=null;for(const p of pids)for(const d in idx()[p]||{})if(!f||d<f)f=d;return f}
@@ -946,12 +946,12 @@ function statsYear(pids){
  const tot=[...Array(12)].map((_,m)=>order.reduce((s,k)=>s+kinds[k][m],0)),mx=Math.max(1,...tot),sum=tot.reduce((a,b)=>a+b,0);
  h+=`<div class="card"><div class="row"><span class="h sp">영어책 종류 · 월별 읽은 쪽수</span><span class="lab">${sel}년</span></div>`;
  if(!sum)h+=`<div class="mut" style="margin-top:6px">이 해에는 쪽수 기록이 없어요</div>`;
- else{const W=320,H=180,x0=34,ch=H-34,step=(W-x0-4)/12,bw=Math.min(18,step-4);const nice=v=>{const p=Math.pow(10,Math.floor(Math.log10(v)));return [.2,.25,.5,1,2].map(n=>n*p).find(n=>v/n<=5.5)||p*2};const st=nice(mx),top=Math.ceil(mx/st)*st;
-  let svg=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:460px;display:block;margin:6px auto 0;height:auto">`;
-  for(let v=0;v<=top;v+=st){const y=8+ch*(1-v/top);svg+=`<line x1="${x0}" x2="${W}" y1="${y}" y2="${y}" stroke="#F0E6EA"/><text x="${x0-4}" y="${y+3}" text-anchor="end" font-size="7" fill="#9C9A94">${fmtN(v)}</text>`}
-  for(let m=0;m<12;m++){let acc=0;const x=x0+m*step+(step-bw)/2;for(const k of order){const v=kinds[k][m];if(!v)continue;const hh=ch*v/top,y=8+ch*(1-(acc+v)/top);svg+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" fill="${col(k)}"><title>${m+1}월 ${esc(k)} ${v}쪽</title></rect>`;acc+=v}
-   svg+=`<text x="${(x+bw/2).toFixed(1)}" y="${H-14}" text-anchor="middle" font-size="7.5" fill="#9C9A94">${m+1}월</text>`;if(tot[m])svg+=`<text x="${(x+bw/2).toFixed(1)}" y="${(8+ch*(1-tot[m]/top)-3).toFixed(1)}" text-anchor="middle" font-size="6.5" fill="#6B6966">${fmtN(tot[m])}</text>`}
-  h+=svg+`</svg><div class="row" style="flex-wrap:wrap;gap:2px 10px;font-size:11px;color:var(--t2)">${order.map(k=>`<span><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${col(k)}"></i> ${esc(k)} ${fmtN(kinds[k].reduce((a,b)=>a+b,0))}쪽</span>`).join('')}</div><div class="mut" style="margin-top:4px">${sel}년 합계 ${fmtN(sum)}쪽</div>`}
+ else{const pct=U.st.kv==='p',KT={'리더스':'#4A3800','챕터북':'#003942','미정':'#4A464C'};h+=`<div class="chips" style="margin-top:6px"><button class="chip ${pct?'':'on'}" data-a="stKv" data-id="n">쪽수로 보기</button><button class="chip ${pct?'on':''}" data-a="stKv" data-id="p">비율로 보기</button></div>`;const W=320,H=210,x0=34,ch=H-34,step=(W-x0-4)/12,bw=Math.min(20,step-3);const nice=v=>{const p=Math.pow(10,Math.floor(Math.log10(v)));return [.2,.25,.5,1,2].map(n=>n*p).find(n=>v/n<=5.5)||p*2};const st=pct?20:nice(mx),top=pct?100:Math.ceil(mx/st)*st;
+  let svg=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:640px;display:block;margin:6px auto 0;height:auto">`;
+  for(let v=0;v<=top;v+=st){const y=8+ch*(1-v/top);svg+=`<line x1="${x0}" x2="${W}" y1="${y}" y2="${y}" stroke="#F0E6EA"/><text x="${x0-4}" y="${y+3}" text-anchor="end" font-size="7" fill="#9C9A94">${fmtN(v)}${pct?'%':''}</text>`}
+  for(let m=0;m<12;m++){let acc=0;const x=x0+m*step+(step-bw)/2;for(const k of order){const v0=kinds[k][m];if(!v0)continue;const q=v0/tot[m]*100,v=pct?q:v0;const hh=ch*v/top,y=8+ch*(1-(acc+v)/top);svg+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" fill="${col(k)}"><title>${m+1}월 ${esc(k)} ${fmtN(v0)}쪽 · ${Math.round(q)}%</title></rect>`;if(hh>=8.5&&q>=1)svg+=`<text x="${(x+bw/2).toFixed(1)}" y="${(y+hh/2+2.3).toFixed(1)}" text-anchor="middle" font-size="6.6" font-weight="700" fill="${KT[k]||'#fff'}">${Math.round(q)}%</text>`;acc+=v}
+   svg+=`<text x="${(x+bw/2).toFixed(1)}" y="${H-14}" text-anchor="middle" font-size="7.5" fill="#9C9A94">${m+1}월</text>`;if(tot[m])svg+=`<text x="${(x+bw/2).toFixed(1)}" y="${(8+ch*(1-(pct?100:tot[m])/top)-2.5).toFixed(1)}" text-anchor="middle" font-size="6.5" fill="#6B6966">${fmtN(tot[m])}</text>`}
+  h+=svg+`</svg><div class="row" style="flex-wrap:wrap;gap:2px 10px;font-size:11px;color:var(--t2)">${order.map(k=>`<span><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${col(k)}"></i> ${esc(k)} ${fmtN(kinds[k].reduce((a,b)=>a+b,0))}쪽 (${Math.round(kinds[k].reduce((a,b)=>a+b,0)/sum*100)}%)</span>`).join('')}</div><div class="mut" style="margin-top:4px">${sel}년 합계 ${fmtN(sum)}쪽 · 막대 안 숫자는 그달에 읽은 쪽수 가운데 비율이에요. 칸이 얇으면 숫자를 뺐어요${pct?'':' · 얇은 칸은 비율로 보기에서 더 잘 보여요'}</div>`}
  h+=`</div>`;
  const inY=o=>o.d.startsWith(sel+'-'),BD=EV.B.filter(o=>o.dn&&inY(o)),eb=BD.filter(o=>o.l==='e'),kb=BD.filter(o=>o.l==='k'),ed=eb,kd=kb,jd=EV.J.filter(inY);
  h+=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 8px"><div class="card" style="border-color:#B5D4F4"><div class="h" style="color:#0C447C">영어책 영역</div><div class="lab">${sel}년 완독 <b>${eb.length}권</b> · ${nwTxt(ed)}</div>${donut(countBy(eb,b=>b.area),ENG_PAL)}</div><div class="card" style="border-color:#F5C4B3"><div class="h" style="color:#712B13">한글책 영역</div><div class="lab">${sel}년 완독 <b>${kb.length}권</b> · ${nwTxt(kd)}</div>${donut(countBy(kb,b=>b.area),KOR_PAL)}</div></div>`+jipCard(jd,sel+'년');
@@ -1385,7 +1385,7 @@ const A={
  dtSave:()=>{for(const k of CK){const id=DT.pid+'|'+DT.d+'|'+k,v=DT.v[k];const ex=S.daily[id]&&!S.daily[id].del;if(v===''||v==null){if(ex)remove('daily',id)}else put('daily',{id,m:Math.max(0,Math.round(+v))},true)}saveLocal();closeSheet();render();toast('저장했어요')},
  /* 통계 */
  stPer:d=>{U.st.per=d.id;U.st.off=0;render()},
- stView:d=>{U.st.view=d.id;render()},stYm:d=>{U.st.ym=d.id;render()},stOpen:d=>{U.st.open=d.id;render()},stY:d=>{U.st.y=d.id;render()},stAe:d=>{U.st.ae=d.id;render()},
+ stView:d=>{U.st.view=d.id;render()},stYm:d=>{U.st.ym=d.id;render()},stOpen:d=>{U.st.open=d.id;render()},stY:d=>{U.st.y=d.id;render()},stKv:d=>{U.st.kv=d.id;render()},stAe:d=>{U.st.ae=d.id;render()},
  arCsv:()=>{const M={};for(const o of bkEv(curPids().filter(Boolean)).B)if(o.l==='e'&&o.ar==null){const m=M[o.id]=M[o.id]||{o,p:0,n:0};m.p+=o.p;m.n+=o.dn?1:0}
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',L=Object.values(M).sort((a,b)=>b.p-a.p),x=[['id','제목','작가','시리즈','J단계','어림한 AR','읽은 쪽수','완독 횟수','AR'].map(q).join(',')].concat(L.map(({o,p,n})=>[o.id,o.t,o.a,o.s,o.j?'J'+o.j:'',o.ae!=null?o.ae.toFixed(1):'',p,n,''].map(q).join(',')));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+x.join('\r\n')],{type:'text/csv'}));a.download='AR-모르는-책-'+today()+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast(`${L.length}권 목록을 저장했어요`)},
@@ -1708,8 +1708,8 @@ const PG=(()=>{const root=document.getElementById('pg');const set=d=>{D=d;Y=d.Y;
 let D=null,Y=[],NM={},MN=[],DD={},RED={},GR={},CL={};
 const SC=['#D9D3D6','#FBE08A','#F8C15C','#F29A5B','#E8697A','#C04B8E','#8148A6','#4C4AA8','#2B5C9E','#1C7A8C','#125B52'];
 const TC={흘듣:'#A8DCC6',집듣:'#5FBF97',영책:'#22805A',한책:'#A593DD',수학:'#7DB2E3'};
-const KN=['그림책','그림책 같은 리더스','리더스북','챕터북','소설','지식책','종류 모름'],KC=['#E5484D','#F5954A','#FFD043','#5BB8F0','#1F3A78','#9561CF','#CFCBD1'];
-const MC=['#E5484D','#FFD043','#5BB8F0','#1F3A78','#9561CF','#CFCBD1'],GN=['그림책','리더스','챕터북','소설','지식책','종류 모름'],GC=['#C9363B','#946B00','#1B78B0','#1F3A78','#7E4BB8','#6B5A63'];
+const KN=['그림책','그림책 같은 리더스','리더스북','챕터북','소설','지식책','종류 모름'],KC=['#F23B49','#FFC000','#79B833','#00BBD6','#255897','#A057AF','#C0C0C0'];
+const MC=['#F23B49','#FFC000','#00BBD6','#255897','#A057AF','#C0C0C0'],GN=['그림책','리더스','챕터북','소설','지식책','종류 모름'],GC=['#C9242F','#8A6500','#007A8C','#255897','#85439A','#6B5A63'];
 const XC=[['흘듣','#A8DCC6','#1D4A37'],['집듣','#5FBF97','#123B28'],['영책','#22805A','#fff'],['한책','#7D66C4','#fff']];
 const S={cal:'s',lm:'j',ma:0,xn:'4',xk:'all',xo:null,la:'',lc:'j',ls:'new',ly:'all',ln:0,lo:null,cv:'l',ty:'all',h:'all',hs:'',hk:0,a:'전체',v:'g',l:'e',m:'p',y:2026,t:'영책',k:'st',c:null,q:''};
 const sum=a=>a.reduce((x,y)=>x+y,0),F=n=>n.toLocaleString('ko-KR'),E=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
