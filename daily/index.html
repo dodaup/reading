@@ -613,7 +613,7 @@ const rdPut=(M,v)=>{const o=M[v.id];if(!o||(+v.upd||0)>=(+o.upd||0))M[v.id]=v};c
 async function rdLoad(){if(!FB.user)return;const F=FB.F;
  try{const m=await F.getDoc(F.doc(FB.db,'fam','main','d','meta'));const it=(m.exists()&&m.data().it)||{};
   RD.profiles=[];RD.folders=[];for(const k in it){const v=it[k];if(!v||v.del)continue;if(k.startsWith('profiles~'))RD.profiles.push(v);if(k==='settings~settings')RD.settings=v;if(k.startsWith('folders~')&&v.k==='lib')RD.folders.push(v)}
-  RD.profiles.sort((a,b)=>(a.ord||0)-(b.ord||0));
+  RD.profiles.sort((a,b)=>(a.ord||0)-(b.ord||0));if(m.exists())plansIn();
   const qs=await F.getDocs(rngQ(['fam','main','d'],'items_'));RD.items={};qs.forEach(d=>{const x=d.data().it||{};for(const k in x){const v=x[k];if(v&&v.id&&k.startsWith('items~'))rdPut(RD.items,v)}});rdClean(RD.items);
   const pids=[...new Set(vals(S.kids).map(k=>k.rp).filter(Boolean))];RD.entries={};
   RD.daily={};for(const p of pids){const qd=await F.getDocs(rngQ(['fam','main','d'],'day_'+p+'_'));qd.forEach(d=>{const x=d.data().it||{};for(const k in x){const v=x[k];if(v&&v.id&&k.startsWith('daily~'))rdPut(RD.daily,v)}})}rdClean(RD.daily);
@@ -1064,7 +1064,21 @@ const kid=()=>S.kids[U.kid]&&!S.kids[U.kid].del?S.kids[U.kid]:kids()[0];
 const items=()=>vals(S.items).sort((a,b)=>(a.ord||0)-(b.ord||0));
 const item=id=>S.items[id]&&!S.items[id].del?S.items[id]:null;
 const C=it=>COL[(it&&it.col)||'gray']||COL.gray;
-const goalOf=(k,it)=>{const g=k&&k.goals&&k.goals[it.id];return g!=null&&g!==''?+g:(+it.goal||0)};
+/* 학습계획 (독서앱에서 세우고 daily앱도 같이 읽어요): plans=[{ym,n,a,b,c,s:[{k,n,w:[월~일 분]}],x:[{m:월요일,s}]}]
+   live: 하루 목표로 쓸 때 — 계획이 없는 달은 바로 앞 계획을 이어 쓰고, 지난 달에 나중에 적은 계획은 쓰지 않아요 */
+const plOk=p=>p&&!p.del&&p.s&&p.s.length,plWd=d=>(new Date(d+'T00:00').getDay()+6)%7;
+function plRow(p,d,base){const i=plWd(d),m=addD(d,-i),o=base?null:(p.x||[]).find(x=>x.m===m);return(o?o.s:p.s).map(r=>({k:r.k,n:r.n,v:+r.w[i]||0}))}
+function plFor(L,d,live){L=(L||[]).filter(plOk);const p=L.find(q=>q.ym===d.slice(0,7));if(p&&d>=p.a&&d<=p.b&&(!live||p.b>=p.c))return plRow(p,d);if(!live)return null;
+ const q=L.filter(q=>q.b>=q.c&&q.b<d).sort((a,b)=>a.b<b.b?1:-1)[0];return q?plRow(q,d,1):null}
+/* 하루 목표 = 독서앱 학습계획. 계획이 없는 아이·날은 이 앱에 적어 둔 목표를 써요 */
+let PLN=lsGet('dl_plans',{})||{},PLX={};
+const planDay=(k,d)=>{if(!k||!k.rp||!d)return null;const i=k.rp+'|'+d;if(!(i in PLX))PLX[i]=plFor(PLN[k.rp],d,1);return PLX[i]};
+const planKey=it=>{const c=it.rcat||(it.math?'math':'');return c&&items().find(x=>['daily','extra'].includes(x.kind)&&(c==='math'?x.math:x.rcat===c))===it?c:it.id};
+const planVal=(k,it,d)=>{const L=planDay(k,d);if(!L)return null;const r=L.find(r=>r.k===planKey(it));return r?r.v:it.rcat||it.math?0:null};
+const goalOf=(k,it,d)=>{const v=planVal(k,it,d||today());if(v!=null)return v;const g=k&&k.goals&&k.goals[it.id];return g!=null&&g!==''?+g:(+it.goal||0)};
+/* 독서앱에서 새로 넣은 과목은 여기에도 만들어요 */
+function plansIn(){const N={};for(const p of RD.profiles)if(p.plans&&p.plans.length)N[p.id]=p.plans;if(JSON.stringify(N)!==JSON.stringify(PLN)){PLN=N;lsSet('dl_plans',N)}PLX={};
+ const T=today();for(const k of vals(S.kids))for(const p of (PLN[k.rp]||[]).filter(plOk))if(p.b>=T&&p.b>=p.c)for(const r of p.s){if(['heul','jip','eng','kor','math'].includes(r.k)||(S.items[r.k]&&!S.items[r.k].del))continue;const o=S.items[r.k]||{id:r.k,name:r.n,kind:'extra',col:'coral',goal:0,ord:19,rcat:'',math:false,ic:'pencil'};delete o.del;put('items',o)}}
 const isVac=d=>{const c=cfg();return !!(c.vacFrom&&c.vacTo&&d>=c.vacFrom&&d<=c.vacTo)};
 function planOf(kidId,date){const p=S.plans[kidId+'|'+(isVac(date)?'v':'s')+'|'+parseD(date).getDay()];return ((p&&!p.del&&p.blocks)||[]).filter(b=>item(b.it)).slice().sort((a,b)=>toM(a.s)-toM(b.s))}
 function planMeta(kidId,date){const p=S.plans[kidId+'|'+(isVac(date)?'v':'s')+'|'+parseD(date).getDay()];return{wake:(p&&p.wake)||'',sleep:(p&&p.sleep)||''}}
@@ -1090,13 +1104,13 @@ function sessOf(kidId,date){return vals(S.sess).filter(s=>s.kid===kidId&&s.date=
 const pausedMs=(ps,until)=>(ps||[]).reduce((t,p)=>t+Math.max(0,(p[1]||until)-p[0]),0);
 const netMin=s=>Math.max(0,((s.en||now())-s.st-pausedMs(s.ps,s.en||now()))/60000-(+s.brk||0));
 function taskList(k,date){const dr=dayRec(k.id,date)||{},ex=dr.ex||[],hid=dr.hide||[];const done=new Set(sessOf(k.id,date).map(s=>s.it));
- return items().filter(it=>done.has(it.id)&&['daily','extra'].includes(it.kind)||(it.kind==='daily'&&goalOf(k,it)>0&&!hid.includes(it.id))||(it.kind==='extra'&&ex.includes(it.id)))}
+ return items().filter(it=>done.has(it.id)&&['daily','extra'].includes(it.kind)||(it.kind==='daily'&&goalOf(k,it,date)>0&&!hid.includes(it.id))||(it.kind==='extra'&&(ex.includes(it.id)||(planVal(k,it,date)>0&&!hid.includes(it.id)))))}
 const bKey=b=>b.s+'|'+b.it;const bName=(b,it)=>(b&&b.n)||(it&&it.name)||'';
 function compute(k,date){
  const T=today(),nowM=date===T?minOf(now()):date<T?1e9:-1;
  const plan=planOf(k.id,date),al=sessOf(k.id,date),ss=al.filter(s=>!s.nt),nt=al.filter(s=>s.nt),own=ss.filter(s=>!s.ext);const run=S.run[k.id]&&!S.run[k.id].del&&dateOf(S.run[k.id].st)===date?S.run[k.id]:null;
  const per={};let study=0,freeS=0;al.forEach(s=>{const n=netMin(s);per[s.it]=(per[s.it]||0)+n;const kd=(item(s.it)||{}).kind;if(kd==='free')freeS+=n;else if(kd!=='life'&&kd!=='fixed')study+=n});const skip=(dayRec(k.id,date)||{}).skip||[];
- const tasks=taskList(k,date);const goals={};tasks.forEach(it=>{const g=goalOf(k,it);if(g>0)goals[it.id]=g});
+ const tasks=taskList(k,date);const goals={};tasks.forEach(it=>{const g=goalOf(k,it,date)||(it.kind==='extra'?+it.goal||0:0);if(g>0)goals[it.id]=g});
  let doneAt=-1;const cum={};const left=new Set(Object.keys(goals));
  if(left.size){for(const s of al.slice().sort((a,b)=>a.en-b.en)){cum[s.it]=(cum[s.it]||0)+netMin(s);if(left.has(s.it)&&cum[s.it]>=goals[s.it]-0.01){left.delete(s.it);if(!left.size){doneAt=minOf(s.en);break}}}}else doneAt=plan.length?toM(plan[0].s):0;
  const allDone=!left.size;
@@ -1248,7 +1262,7 @@ function goalBlocks(k,c,its){const run=c.run;const D=its.map(it=>{const g=c.goal
  ${over?`<div class="row mt8" style="gap:8px;background:linear-gradient(90deg,#FFF6D6,#FFEFB0);border-radius:12px;padding:7px 10px;font-size:13px;color:#7A5B00"><span style="width:22px">${gemBlockSvg('#FFD23F','#C98A0B',11)}</span><span class="sp">목표보다 더 한 <b>보석 블록 ${over}개</b>! ${overTxt.join(' · ')}</span></div>`:''}`}
 function goalBars(k,c){const its=c.tasks.filter(it=>c.goals[it.id]);if(!its.length)return '';const run=c.run;const gv=U.gv||'blk';
  const blocks=its.reduce((t,it)=>t+Math.floor(((c.per[it.id]||0)+(run&&run.it===it.id?netMin(run):0))/10+1e-6),0);
- const head=`<div class="row" style="margin-bottom:4px"><span class="j sp" style="font-size:15px">오늘 목표 <span class="mut" style="font-family:var(--b)">${gv==='blk'?'블록 '+blocks+'개':'목표 대비 한 시간'}</span></span><span style="display:inline-flex;background:#FBE3EC;border-radius:10px;padding:2px;gap:2px">${[['blk','블록'],['bar','막대']].map(([v,n])=>`<button style="border:0;border-radius:8px;padding:4px 10px;font-size:12px;font-family:inherit;color:var(--pinkd);background:${gv===v?'#fff':'transparent'}" data-a="gv" data-id="${v}">${n}</button>`).join('')}</span></div>`;
+ const head=`<div class="row" style="margin-bottom:4px"><span class="j sp" style="font-size:15px">${planDay(k,c.date||today())?'오늘 계획':'오늘 목표'} <span class="mut" style="font-family:var(--b)">${gv==='blk'?'블록 '+blocks+'개':'계획 대비 진행'}</span></span><span style="display:inline-flex;background:#FBE3EC;border-radius:10px;padding:2px;gap:2px">${[['blk','블록'],['bar','막대']].map(([v,n])=>`<button style="border:0;border-radius:8px;padding:4px 10px;font-size:12px;font-family:inherit;color:var(--pinkd);background:${gv===v?'#fff':'transparent'}" data-a="gv" data-id="${v}">${n}</button>`).join('')}</span></div>${planDay(k,today())?`<div style="font-size:13px;color:#8A3A57;margin:0 0 6px">${(e=>(e?`영어 ${fmtMin(e)} · `:'')+`모두 ${fmtMin(its.reduce((t,it)=>t+c.goals[it.id],0))}`)(its.filter(it=>['heul','jip','eng'].includes(it.rcat)).reduce((t,it)=>t+c.goals[it.id],0))}</div>`:''}`;
  if(gv==='blk')return `<div class="card mt8" style="padding:10px 12px">${head}${goalBlocks(k,c,its)}</div>`;
  return `<div class="card mt8" style="padding:10px 12px">${head}${its.map(it=>{const g=c.goals[it.id],m=(c.per[it.id]||0)+(run&&run.it===it.id?netMin(run):0),cc=C(it),done=m>=g-0.01;
   const pc=Math.round(m/g*100);return `<div style="display:grid;grid-template-columns:66px minmax(0,1fr) 38px 70px;align-items:center;gap:6px;min-height:28px"><span class="row" style="gap:4px;font-size:13px">${itIcon(it,18)}${esc(it.name)}</span><div style="height:10px;background:${cc.soft};border-radius:999px;overflow:hidden"><div style="width:${Math.min(100,pc)}%;height:100%;background:${(GEMC[it.id]||[cc.ring])[0]};border-radius:999px"></div></div><span class="j" style="font-size:13px;text-align:right;color:${pc>100?'#1F8A5B':pc===100?'#2F6FD0':'#D2455A'}">${pc}%</span><span style="font-size:12px;text-align:right;color:${done?'#1F6B53':'var(--tx2)'}">${fmtMin(Math.floor(m))} / ${fmtMin(g)}${done?' ✓':''}</span></div>`}).join('')}</div>`}
@@ -1262,7 +1276,7 @@ function jarData(k){const M={};const add=(d,id,m)=>{const key=d+'|'+id;M[key]=(M
  const ord={};items().forEach((x,i)=>ord[x.id]=i);
  const keys=Object.keys(M).filter(key=>{const it=item(key.split('|')[1]);return it&&['daily','extra'].includes(it.kind)}).sort((a,b)=>{const[da,ia]=a.split('|'),[db,ib]=b.split('|');return da<db?-1:da>db?1:(ord[ia]||0)-(ord[ib]||0)});
  const T=today(),list=[],by={};let gold=0,tod=0;
- for(const key of keys){const[d,id]=key.split('|'),it=item(id),n=Math.floor(M[key]/10+1e-6);if(!n)continue;const g=goalOf(k,it),slots=g>0?Math.ceil(g/10):Infinity;const[c,dk]=gemC(it);
+ for(const key of keys){const[d,id]=key.split('|'),it=item(id),n=Math.floor(M[key]/10+1e-6);if(!n)continue;const g=goalOf(k,it,d),slots=g>0?Math.ceil(g/10):Infinity;const[c,dk]=gemC(it);
   for(let i=0;i<n;i++){const gd=i>=slots;list.push({d,id,c:gd?GOLD[0]:c,dk:gd?GOLD[1]:dk,gd});if(gd)gold++;if(d===T)tod++}
   by[id]=(by[id]||0)+n}
  const cap=jarCap(),full=Math.floor(list.length/cap);
@@ -1316,7 +1330,7 @@ function jarFrom(key,J,cap,first,name){const prev=JARP[key];JARP[key]=J.n;if(pre
  if(name&&Math.floor(prev/cap)<J.full)setTimeout(()=>toast(`${name} 병이 가득 찼어! 새 병에 담아요 🎉`),300);return Math.max(0,prev-J.full*cap)}
 /* 영역(할 일 항목)마다 병 하나 */
 function jarAreas(k,D){const exAdded=new Set();for(const r of vals(S.days))if(r&&r.id&&r.id.startsWith(k.id+'|'))(r.ex||[]).forEach(x=>exAdded.add(x));
- const ids=items().filter(it=>['daily','extra'].includes(it.kind)&&(D.by[it.id]||(it.kind==='daily'&&goalOf(k,it)>0)||(it.kind==='extra'&&exAdded.has(it.id)))).map(it=>it.id);
+ const ids=items().filter(it=>['daily','extra'].includes(it.kind)&&(D.by[it.id]||(it.kind==='daily'&&goalOf(k,it)>0)||(it.kind==='extra'&&(exAdded.has(it.id)||planVal(k,it,today())>0)))).map(it=>it.id);
  return ids.map(id=>{const it=item(id),L=D.list.filter(t=>t.id===id&&!t.gd);return{id,it,L,J:jarOf(L,D.cap),tod:L.filter(t=>t.d===today()).length,gold:D.list.filter(t=>t.id===id&&t.gd).length}})}
 function jarCard(k){const D=jarData(k),A2=jarAreas(k,D);
  let cells=A2.map(a=>{const from=jarFrom(k.id+'|t|'+a.id,a.J,D.cap,null,a.it.name);return `<span style="display:flex;flex-direction:column;align-items:center;min-width:0">${jarSvg(a.J.cur,D.cap,{w:40,from,id:'t'+a.id})}<span style="font-size:10px;color:var(--tx2);white-space:nowrap;margin-top:2px">${esc(a.it.name)}</span><span class="j" style="font-size:12px;color:${gemC(a.it)[1]}">${a.J.n}${a.tod?`<span style="font-size:10px;color:#C99A1E"> +${a.tod}</span>`:''}</span></span>`}).join('');
@@ -1816,11 +1830,12 @@ function vPlan(k){const ex=(dayRec(k.id,today())||{}).ex||[];const id=k.id+'|'+U
  if(!bl.length)h+=`<div class="mut" style="padding:18px 0;text-align:center">아직 일과가 없어요. 아래에서 추가해 보세요.</div>`;
  h+=`<div class="grid2 mt"><button class="btn dash" data-a="blEdit" data-id="-1">+ 일과 추가</button><button class="btn" data-a="copyDays">다른 요일에 복사</button></div></div>${planTotals(k)}
  <button class="card mt row" style="width:100%;text-align:left" data-a="goalsTog"><span class="h2 sp" style="margin:0">매일 목표 시간 <span class="mut" style="font-family:var(--b)">(${esc(k.name)})</span></span><span class="mut">${U.goalsOpen?'접기 ⌃':'펼치기 ⌄'}</span></button>`;
- if(U.goalsOpen){h+=`<div class="card" style="margin-top:-8px;border-top:0;border-radius:0 0 22px 22px">`;
+ if(U.goalsOpen&&planDay(k,today())){h+=`<div class="card" style="margin-top:-8px;border-top:0;border-radius:0 0 22px 22px">${planDay(k,today()).filter(r=>r.v).map(r=>{const it=items().find(x=>planKey(x)===r.k),cc=C(it);return `<div class="row" style="min-height:42px"><span class="j sp" style="font-size:16px">${esc(it?it.name:r.n)}</span><span class="j" style="min-width:72px;text-align:center;background:${cc.soft};color:${cc.fg};border-radius:10px;padding:5px 0">${fmtMin(r.v)}</span></div>`}).join('')}<div class="mut">오늘의 계획이에요. 독서앱 통계 › 학습계획에서 정해요</div></div>`}
+ else if(U.goalsOpen){h+=`<div class="card" style="margin-top:-8px;border-top:0;border-radius:0 0 22px 22px">`;
  for(const it of items().filter(x=>x.kind==='daily')){const g=goalOf(k,it),cc=C(it);h+=`<div class="row" style="min-height:46px"><span class="j sp" style="font-size:16px">${esc(it.name)}</span><button class="ib" style="width:38px;height:38px" data-a="goal" data-id="${it.id}" data-v="-10" aria-label="줄이기">−</button><span class="j" style="min-width:62px;text-align:center;background:${cc.soft};color:${cc.fg};border-radius:10px;padding:5px 0">${fmtMin(g)}</span><button class="ib" style="width:38px;height:38px" data-a="goal" data-id="${it.id}" data-v="10" aria-label="늘리기">+</button></div>`}
  h+=`<div class="mut">목표를 0m으로 하면 오늘 할 일에서 빠져요</div></div>`}
  h+=`
- <div class="card mt"><div class="h2">오늘만 하는 공부</div><div class="mut" style="margin-bottom:10px">고르면 오늘 할 일에 들어가요</div><div class="row" style="flex-wrap:wrap">${items().filter(x=>x.kind==='extra').map(it=>`<button class="chip${ex.includes(it.id)?' on':''}" data-a="exTog" data-id="${it.id}">${ex.includes(it.id)?'✓ ':''}${esc(it.name)}</button>`).join('')}<button class="chip" data-a="openSettings" data-id="items">+ 항목 관리</button></div></div><div style="height:12px"></div></div>`;
+ <div class="card mt"><div class="h2">오늘만 하는 공부</div><div class="mut" style="margin-bottom:10px">고르면 오늘 할 일에 들어가요</div><div class="row" style="flex-wrap:wrap">${items().filter(x=>x.kind==='extra'&&!(planVal(k,x,today())>0)).map(it=>`<button class="chip${ex.includes(it.id)?' on':''}" data-a="exTog" data-id="${it.id}">${ex.includes(it.id)?'✓ ':''}${esc(it.name)}</button>`).join('')}<button class="chip" data-a="openSettings" data-id="items">+ 항목 관리</button></div></div><div style="height:12px"></div></div>`;
  return h}
 function planTotals(k){const ws=[1,2,3,4,5,6,0];const study=items().filter(x=>x.kind==='daily'||x.kind==='extra');const sel=(U.ptSel||['i_eng','i_kor','i_math']).filter(id=>study.some(x=>x.id===id));
  const tot=ws.map(w=>{const p=S.plans[k.id+'|'+U.pm+'|'+w];const o={};((p&&!p.del&&p.blocks)||[]).forEach(b=>{const d=toM(b.e)-toM(b.s);if(d>0)o[b.it]=(o[b.it]||0)+d});return o});
@@ -1945,12 +1960,12 @@ function rvWeek(k){const T=today();const mon=addD(T,-((parseD(T).getDay()+6)%7)+
  C7.forEach((c,i)=>{const d=days[i];const tt=tot(c);const sg=segs(c).filter(x=>x[2]>0).reverse();const col=tt>0?`<div style="font-size:10px;color:#6B5A63;margin-bottom:2px;white-space:nowrap">${fmtC(tt)}</div><div style="width:37px;border-radius:8px;overflow:hidden;display:flex;flex-direction:column">${sg.map(x=>`<div title="${esc(x[0]==='etc'?'기타':item(x[0]).name)} ${Math.round(x[2])}m" style="height:${Math.max(2,Math.round(x[2]*S2))}px;background:${x[1]};border-top:1px solid #fff;display:flex;align-items:center;justify-content:center;font-size:${x[2]>=60?9.5:10}px;letter-spacing:-.2px;line-height:1;color:${x[0]==='i_eng'?'#fff':'#3A2E35'};overflow:hidden">${Math.round(x[2]*S2)>=11?fmtC(x[2]):''}</div>`).join('')}</div>`:`<div style="width:28px;height:6px;border-radius:6px;background:#F1EDF0"></div>`;
   h+=`<button style="border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0" data-a="rvGoDay" data-id="${d}"><div style="height:172px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center">${col}</div><span style="font-size:12px;color:${d===T?'#B8577A':'#6B5A63'}">${WD[parseD(d).getDay()]}</span></button>`});
  h+=`</div><div class="legend" style="justify-content:center">${SK.map(([id,col])=>`<span><i class="lg" style="background:${col}"></i>${esc(item(id).name)}</span>`).join('')}${hasEtc?'<span><i class="lg" style="background:#FFE58A"></i>기타</span>':''}</div><div class="mut" style="text-align:center;margin-top:4px">막대 맨 위는 그날 공부한 총 시간, 칸 안은 항목별 시간이에요</div></div>`}
- h+=goalCard(k,C7,'이번 주 목표, 얼마나 채웠을까?');
+ h+=goalCard(k,C7,'이번 주 목표, 얼마나 채웠을까?',days);
  h+=wakeCard(k,days);
  const on=stkOf(k).filter(s=>s.type==='ontime'&&s.date>=mon&&s.date<=days[6]).length;
  h+=`<div class="card mt row">${IC.sun('#B7A5EC',28)}<div class="sp" style="font-size:14px">계획 시간에 <span class="j" style="color:#4E3D86">제때 시작한 일</span>이 <span class="j" style="color:#4E3D86">${on}번</span>이에요</div></div>`;return h}
-function goalCard(k,CC,title){const sum=(A,f)=>A.reduce((t,c)=>t+(c?f(c):0),0);const nd=CC.filter(Boolean).length;let h=`<div class="card mt"><div class="h2">${title}</div>`,any=false;
- for(const it of items().filter(x=>x.kind==='daily'||x.kind==='extra')){const m=sum(CC,c=>c.per[it.id]||0);const g=it.kind==='daily'?goalOf(k,it)*nd:0;if(!m&&!g)continue;any=true;const cc=C(it);
+function goalCard(k,CC,title,DL){const sum=(A,f)=>A.reduce((t,c)=>t+(c?f(c):0),0);const nd=CC.filter(Boolean).length;let h=`<div class="card mt"><div class="h2">${title}</div>`,any=false;
+ for(const it of items().filter(x=>x.kind==='daily'||x.kind==='extra')){const m=sum(CC,c=>c.per[it.id]||0);const g=DL&&DL.some(d=>planDay(k,d))?CC.reduce((t,c,i)=>t+(c&&(it.kind==='daily'||planVal(k,it,DL[i])>0)?goalOf(k,it,DL[i]):0),0):it.kind==='daily'?goalOf(k,it)*nd:0;if(!m&&!g)continue;any=true;const cc=C(it);
   const pc=g?Math.round(m/g*100):0;h+=`<div style="display:grid;grid-template-columns:58px minmax(0,1fr) 40px 100px;align-items:center;gap:6px;min-height:32px"><span class="j" style="font-size:14px">${esc(it.name)}</span>${g?`<div style="height:10px;background:#F6EEF2;border-radius:999px;overflow:hidden"><div style="width:${Math.min(100,pc)}%;height:100%;background:${(GEMC[it.id]||[cc.ring])[0]};border-radius:999px"></div></div><span class="j" style="font-size:13px;text-align:right;color:${pc>=100?'#1F6B53':cc.fg}">${pc}%</span>`:`<span class="mut" style="font-size:12px;grid-column:span 2">오늘만 하는 공부</span>`}<span style="font-size:12px;color:#6B5A63;text-align:right;white-space:nowrap">${m>=1?fmtC(m):'0m'}${g?' / '+fmtC(g):''}</span></div>`}
  return h+(any?'':'<div class="mut">아직 기록이 없어요</div>')+`</div>`}
 function wakeCard(k,days){const wsr=days.map(d=>{const r=dayRec(k.id,d)||{},r2=dayRec(k.id,addD(d,1))||{};let du=null;if(r.sl&&r2.wk){du=minOf(r2.wk)+1440-sleepM(r.sl);if(du<180||du>16*60)du=null}return{d,wk:r.wk,sl:r.sl,du,pm:planMeta(k.id,d)}});const dus=wsr.filter(x=>x.du!=null);const hmD=m=>`${Math.floor(m/60)}h${Math.round(m%60)?' '+Math.round(m%60)+'m':''}`;const wks=wsr.filter(x=>x.wk),sls=wsr.filter(x=>x.sl);if(!wks.length&&!sls.length)return '';
@@ -2616,7 +2631,7 @@ function openSheet(t,o){SH=Object.assign({t},o||{});renderSheet();$('#sheet').cl
 function closeSheet(){scanStop();$('#sheet').classList.remove('on');SH=null}
 function renderSheet(){if(!SH)return;const t=SH.t;let h='';
  if(SCH_SH[t])h=SCH_SH[t]();else if(t==='bkForm')h=shBkForm();else if(t==='extLog')h=shExtLog();else if(t==='bkFind')h=shBkFind();else if(t==='recAdd')h=shRecAdd();else if(t==='finish')h=shFinish();else if(t==='block')h=shBlock();else if(t==='copy')h=shCopy();
- else if(t==='extra'){const k=kid(),ex=(dayRec(k.id,today())||{}).ex||[];const hid=(dayRec(k.id,today())||{}).hide||[];h=`<div class="shh"><span class="t">오늘 할 일 넣기</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div><div class="mut">고르면 오늘 할 일에 들어가요. 한 번 더 누르면 빠져요</div><div class="row mt" style="flex-wrap:wrap">${items().filter(x=>x.kind==='extra'||(x.kind==='daily'&&goalOf(k,x)===0)).map(it=>`<button class="chip${ex.includes(it.id)?' on':''}" data-a="exTog" data-id="${it.id}">${ex.includes(it.id)?'✓ ':''}${esc(it.name)}</button>`).join('')}</div>${hid.length?`<div class="mut mt">오늘 뺀 할 일 · 누르면 다시 들어가요</div><div class="row mt8" style="flex-wrap:wrap">${hid.map(id=>item(id)).filter(Boolean).map(it=>`<button class="chip" data-a="unhide" data-id="${it.id}">+ ${esc(it.name)}</button>`).join('')}</div>`:''}<button class="btn pri full mt" data-a="closeSheet">닫기</button>`}
+ else if(t==='extra'){const k=kid(),ex=(dayRec(k.id,today())||{}).ex||[];const hid=(dayRec(k.id,today())||{}).hide||[];h=`<div class="shh"><span class="t">오늘 할 일 넣기</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div><div class="mut">고르면 오늘 할 일에 들어가요. 한 번 더 누르면 빠져요</div><div class="row mt" style="flex-wrap:wrap">${items().filter(x=>(x.kind==='extra'&&!(planVal(k,x,today())>0))||(x.kind==='daily'&&goalOf(k,x)===0)).map(it=>`<button class="chip${ex.includes(it.id)?' on':''}" data-a="exTog" data-id="${it.id}">${ex.includes(it.id)?'✓ ':''}${esc(it.name)}</button>`).join('')}</div>${hid.length?`<div class="mut mt">오늘 뺀 할 일 · 누르면 다시 들어가요</div><div class="row mt8" style="flex-wrap:wrap">${hid.map(id=>item(id)).filter(Boolean).map(it=>`<button class="chip" data-a="unhide" data-id="${it.id}">+ ${esc(it.name)}</button>`).join('')}</div>`:''}<button class="btn pri full mt" data-a="closeSheet">닫기</button>`}
  else if(t==='manual'){const k=kid();const opts=[['daily','매일 할 일'],['extra','가끔 하는 공부'],['free','내 시간 · 놀이'],['life','생활']].map(([kd,n])=>{const its=items().filter(x=>x.kind===kd);return its.length?`<optgroup label="${n}">${its.map(it=>`<option value="${it.id}" ${SH.it===it.id?'selected':''}>${esc(it.name)}</option>`).join('')}</optgroup>`:''}).join('');const d=SH.st?new Date(atMin(today(),toM(SH.st))):new Date(now()-30*60000);
   h=`<div class="shh"><span class="t">시간 넣기</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div><div class="mut">타이머를 못 켰을 때 여기에 넣어요</div><label class="lb" for="mn_it">뭐 했어?</label><select id="mn_it">${opts}</select><div class="grid2"><div><label class="lb" for="mn_s">시작한 시간</label><input type="time" id="mn_s" value="${hm2(d.getHours()*60+d.getMinutes())}"></div><div><label class="lb" for="mn_m">한 시간 (m)</label><input type="number" id="mn_m" value="30" min="1"></div></div><div class="row mt8" style="flex-wrap:wrap;gap:6px">${[10,20,30,40,60].map(m=>`<button class="chip" style="min-height:38px" data-a="mnMin" data-id="${m}">${m}m</button>`).join('')}</div><div class="mut mt8">개인 타이머로 잰 시간도 여기에 넣으면 돼요</div><button class="btn pri full mt" data-a="mnNext">다음</button>`}
  else if(t==='fixStart'){const run=S.run[kid().id];h=`<div class="shh"><span class="t">시작 시간 고치기</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div><div class="mut">실제로 시작한 시간을 넣어 줘</div><input type="time" id="fs_t" class="mt8" value="${hm2(minOf(run.st))}"><button class="btn pri full mt" data-a="fsSave">고치기</button>`}
@@ -2868,10 +2883,10 @@ const yLab=(k,y)=>{const g=gradeLab(k,y);return `${y}년${g?` (${g})`:''}`};
 const STUDY=()=>items().filter(x=>x.kind==='daily'||x.kind==='extra').map(x=>x.id);
 /* 주 · 요일별 표 */
 function weekTable(k,C7,days){const T=today();const nd=C7.filter(Boolean).length||1;
- const g1=id=>{const it=item(id);return it&&it.kind==='daily'?goalOf(k,it):0};
+ const g1=id=>{const it=item(id);return it&&it.kind==='daily'?goalOf(k,it):0},pw=days.some(d=>planDay(k,d));
  const COLS=[['흘듣',['i_heul']],['집듣',['i_jip']],['영책',['i_eng']],['영어3종',['i_heul','i_jip','i_eng'],1],['한책',['i_kor']],['수학',['i_math']],['total',null,2]];
  const val=(c,ids)=>!c?0:ids?ids.reduce((t,id)=>t+(c.per[id]||0),0):STUDY().reduce((t,id)=>t+(c.per[id]||0),0);
- const goalW=ids=>(ids||STUDY()).reduce((t,id)=>t+g1(id),0)*nd;
+ const goalW=ids=>pw?(ids||STUDY()).reduce((t,id)=>{const it=item(id);return t+C7.reduce((q,c,i)=>q+(c&&it&&(it.kind==='daily'||planVal(k,it,days[i])>0)?goalOf(k,it,days[i]):0),0)},0):(ids||STUDY()).reduce((t,id)=>t+g1(id),0)*nd;
  const g=`display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr));gap:2px;align-items:center`;
  const hl=(i,txt,extra='')=>{const c=COLS[i];const bg=c[2]===1?'#E3F6EE':c[2]===2?'#FFF3F6':'transparent';return `<span style="text-align:center;font-size:11px;padding:4px 0;background:${bg};${extra}">${txt}</span>`};
  let h=`<div style="${g};border-bottom:1.5px solid var(--line);padding-bottom:3px"><span></span>${COLS.map((c,i)=>hl(i,`<b style="font-weight:${c[2]?700:400};color:${c[2]===1?'#1F6B53':c[2]===2?'var(--pinkd)':'var(--tx2)'}">${c[0]}</b>`,'border-radius:6px 6px 0 0')).join('')}</div>`;
@@ -3004,7 +3019,7 @@ const A={
  fixTap:d=>openSheet('fix',{key:d.id,date:U.view?today():(U.tab==='rec'?rvRange()[0]:today())}),
  fixSet:d=>{const k=kid(),id=k.id+'|'+SH.date;const r=dayRec(k.id,SH.date)||{id,ex:[]};r.skip=(r.skip||[]).filter(x=>x!==SH.key);if(d.id==='0')r.skip.push(SH.key);put('days',r);closeSheet();render()},
  fixRec:()=>{const[s]=SH.key.split('|');openSheet('manual',{st:s})},
- hideTask:d=>{const k=kid(),T=today(),id=k.id+'|'+T;const r=dayRec(k.id,T)||{id,ex:[]};r.hide=r.hide||[];const it=item(d.id);if(it.kind==='extra')r.ex=(r.ex||[]).filter(x=>x!==d.id);else if(!r.hide.includes(d.id))r.hide.push(d.id);put('days',r);closeSheet();render();toast('오늘 할 일에서 뺐어요. "+ 다른 공부"에서 다시 넣을 수 있어요')},
+ hideTask:d=>{const k=kid(),T=today(),id=k.id+'|'+T;const r=dayRec(k.id,T)||{id,ex:[]};r.hide=r.hide||[];const it=item(d.id);if(it.kind==='extra')r.ex=(r.ex||[]).filter(x=>x!==d.id);if((it.kind!=='extra'||planVal(k,it,T)>0)&&!r.hide.includes(d.id))r.hide.push(d.id);put('days',r);closeSheet();render();toast('오늘 할 일에서 뺐어요. "+ 다른 공부"에서 다시 넣을 수 있어요')},
  unhide:d=>{const k=kid(),T=today(),id=k.id+'|'+T;const r=dayRec(k.id,T)||{id,ex:[]};r.hide=(r.hide||[]).filter(x=>x!==d.id);put('days',r);renderSheet();render()},
  cancelRun:()=>{if(!confirm('타이머를 끄고 기록하지 않을까요?'))return;const k=kid();remove('run',k.id);U.view=null;render();toast('타이머를 껐어요')},
  weekTap:d=>{const[w,i]=d.id.split(':');U.pw=+w;A.blEdit({id:i})},weekAdd:d=>{U.pw=+d.id;A.blEdit({id:-1})},ptSel:d=>{const a=U.ptSel||['i_eng','i_kor','i_math'];U.ptSel=a.includes(d.id)?a.filter(x=>x!==d.id):[...a,d.id];saveU();render()},
