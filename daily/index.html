@@ -630,8 +630,9 @@ function autoMap(){for(const k of vals(S.kids)){let ch=false;
 const olCover=isbn=>isbn?'https://covers.openlibrary.org/b/isbn/'+String(isbn).replace(/[^0-9X]/gi,'')+'-M.jpg?default=false':'';
 const covUrl=u=>String(u||'').trim().replace(/^\/\//,'https://').replace(/^http:\/\//i,'https://').replace('&edge=curl','');
 const covSrc=b=>b?(covUrl(b.cover)||(b.type!=='video'?olCover(b.isbn):'')):'';
-function rdTot(pid,cat){const D={};for(const e of Object.values(RD.entries)){if(e.pid!==pid||e.cat!==cat)continue;for(const l of e.logs||[]){if(!l.date)continue;D[l.date]=(D[l.date]||0)+(+l.min||0)}}
- for(const d of Object.values(RD.daily)){const[p,dt,c]=String(d.id).split('|');if(p===pid&&c===cat)D[dt]=+d.m||0}return Object.values(D).reduce((t,v)=>t+v,0)}
+const rdTot=(pid,cat)=>Object.values(rdDays(pid,cat)).reduce((t,v)=>t+v,0);
+function rdDays(pid,cat){const D={};for(const e of Object.values(RD.entries)){if(e.pid!==pid||e.cat!==cat)continue;for(const l of e.logs||[]){if(!l.date)continue;D[l.date]=(D[l.date]||0)+(+l.min||0)}}
+ for(const d of Object.values(RD.daily)){const[p,dt,c]=String(d.id).split('|');if(p===pid&&c===cat)D[dt]=+d.m||0}return D}
 function gemsOf(pid,addE=0,addK=0){const gm=+RD.settings.gemMin||60;const e=rdTot(pid,'eng')+addE,k=rdTot(pid,'kor')+addK;return{e,k,gm,se:Math.floor(e/gm),sk:Math.floor(k/gm),re:Math.ceil(gm-e%gm),rk:Math.ceil(gm-k%gm)}}
 const gemSvg=(c,s=22)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true"><path d="M7 4h10l4 5-9 11L3 9z" fill="${c}" stroke="rgba(0,0,0,.18)" stroke-width="1" stroke-linejoin="round"/><path d="M3 9h18M9 4l3 5 3-5M12 9v11" stroke="rgba(255,255,255,.55)" stroke-width="1" fill="none"/></svg>`;
 const SAPH='#4F86D9',RUBY='#E0496B';
@@ -2092,11 +2093,16 @@ const RK=.86,rk=w=>+(RK*Math.min(1,w/358)).toFixed(3);
 /* 지울 때는 null로 남겨요 (동기화가 합쳐 저장하기 때문이에요) */
 function rpSet(k,s,v,q){const K=rpk(s),pos=Object.assign({},(k.rm||{}).pos);pos[K]=Object.assign({},pos[K],{[v]:q});rmPut(k,{pos})}
 /* ----- 큰 보석 = 테마 열쇠 ----- */
+/* 큰 보석을 받은 날 (날짜별 분을 더해 가며 작은 보석 10개가 찬 날). 먼저 모은 보석부터 테마에 써요 */
+function bigDays(D,gm,n){const L=[],T=today();let t=0;for(const d of Object.keys(D).sort()){t+=D[d];while(L.length<n&&t>=gm*10*(L.length+1)-1e-6)L.push(d)}while(L.length<n)L.push(T);return L}
 function gemAll(k){const M=gemsM(k),C=lsGet('dl_gem',{});let c=C[k.id],on=!!(k.rp&&RD.ok),G=null;
- if(on){const[a,b]=gemLive(k);G=gemsOf(k.rp,a,b);if(!c||c.e!==G.se||c.k!==G.sk){c=C[k.id]={e:G.se,k:G.sk};lsSet('dl_gem',C)}}
+ if(on){const[a,b]=gemLive(k);G=gemsOf(k.rp,a,b);if(!c||c.e!==G.se||c.k!==G.sk){c=C[k.id]={e:G.se,k:G.sk,o:(c||{}).o};lsSet('dl_gem',C)}}
  const L=[];if(on||(k.rp&&c))L.push({c:SAPH,n:'사파이어',s:'영책',bg:'#EAF1FD',fg:'#1E4C78',v:c.e,r:on?G.re:null,gm:on?G.gm:60},{c:RUBY,n:'루비',s:'한책',bg:'#FDECF0',fg:'#8E2440',v:c.k,r:on?G.rk:null,gm:on?G.gm:60});
  L.push({c:EMER,n:'에메랄드',s:'수학',bg:'#E6F7EF',fg:'#17694A',v:M.sm,r:M.rm,gm:M.gm});
- const big=L.flatMap(g=>Array(Math.floor(g.v/10)).fill(g.c)),used=thList(k).filter(x=>x.why==='gem').length*2,left=big.slice(used);
+ const mD={};for(const s of vals(S.sess))if(s.kid===k.id&&(item(s.it)||{}).math)mD[s.date]=(mD[s.date]||0)+netMin(s);
+ const ds=g=>{const n=Math.floor(g.v/10);if(g.c===EMER)return bigDays(mD,g.gm,n);const q=g.c===SAPH?'eng':'kor';if(on)return bigDays(rdDays(k.rp,q),g.gm,n);const o=(c.o||{})[q]||[];return Array.from({length:n},(_,i)=>o[i]||'')};
+ const all=L.map(g=>[g.c,ds(g)]);if(on){const o={eng:all[0][1],kor:all[1][1]};if(JSON.stringify(c.o)!==JSON.stringify(o)){c.o=o;C[k.id]=c;lsSet('dl_gem',C)}}
+ const big=all.flatMap(([c,D],i)=>D.map(d=>({c,d,i}))).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.i-b.i).map(x=>x.c),used=thList(k).filter(x=>x.why==='gem').length*2,left=big.slice(used);
  return{L,on,left,keys:Math.floor(left.length/2)}}
 const bigGem=(c,w)=>`<svg viewBox="0 0 40 34" width="${w}" aria-hidden="true" style="flex:none"><path d="M10 2H30L38 12L20 32L2 12Z" fill="${c}"/><path d="M10 2L14 12L20 2L26 12L30 2M2 12H38M14 12L20 32L26 12" stroke="#fff" stroke-opacity=".65" fill="none" stroke-linejoin="round"/></svg>`;
 function gemBanner(k){const A2=gemAll(k).L.filter(g=>g.r!=null).sort((a,b)=>a.r-b.r),g=A2[0];if(!g)return '';
@@ -2320,7 +2326,7 @@ function shCpn(){const t=SH,nm=t.m==='kid'||t.m==='mom';return `<div class="shh"
  ${nm?`<input type="text" id="cpT" maxlength="24" value="${esc(t.n||'')}" placeholder="${t.m==='kid'?'예: 친구랑 놀이터 가기':'예: 주말 늦잠 쿠폰'}" aria-label="보상 이름">`:`<div class="j" style="font-size:18px">${esc(t.n)}</div>`}
  <div class="row mt" style="justify-content:center;gap:16px"><button class="btn" style="width:52px;font-size:22px;padding:0" data-a="cpStep" data-id="-5" aria-label="줄이기">−</button><span class="j" style="font-size:26px;color:#7A5B00;min-width:84px;text-align:center">✦ ${t.g}</span><button class="btn" style="width:52px;font-size:22px;padding:0" data-a="cpStep" data-id="5" aria-label="늘리기">+</button></div>
  <button class="btn pri full mt" data-a="cpSave">${{kid:'엄마에게 보내기',mom:'Gold Shop에 올리기',count:'아이에게 물어보기',price:'저장'}[t.m]}</button>`}
-const APPV='12월 29일';
+const APPV='12월 31일';
 /* 테마 미리 보기: 보는 상태는 U.mp에만 두고 아이 기록(S)은 건드리지 않아요 */
 const mpSets=()=>[['basic','Basic'],...Object.keys(RTH).flatMap(t=>RTH[t].set?RTH[t].set.filter(x=>RSET[x].it.some(q=>q[0]==='o')).map(x=>[x,RSET[x].n]).concat(RTH[t].story?[['@st','Story']]:[]):[[t,RTH[t].n]])];
 const mpIt=id=>(RSET[id]||thD(id)).it;
