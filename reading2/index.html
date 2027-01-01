@@ -427,7 +427,7 @@ async function fbStart(){
   Object.assign(FB,{A,Au,F});
   FB.app=A.getApps().length?A.getApp():A.initializeApp(conf);
   FB.auth=Au.getAuth(FB.app);FB.db=F.getFirestore(FB.app);
-  Au.onAuthStateChanged(FB.auth,u=>{FB.user=u;if(u){listen();ddListen();psSync();SPK.upload()}else{stopListen();if(ddUn){ddUn();ddUn=null}setSync('login')}});
+  Au.onAuthStateChanged(FB.auth,u=>{FB.user=u;if(u){listen();ddListen();psSync();SPK.upload()}else{stopListen();if(ddUn){ddUn();ddUn=null}if(psMUn){psMUn();psMUn=null}setSync('login')}});
  }catch(e){console.error(e);setSync('error','Firebase를 불러오지 못했어요 ('+(e.message||e)+')')}}
 function stopListen(){if(FB.unsub){FB.unsub();FB.unsub=null}}
 function mergeOne(key,r){const i=key.indexOf('~');const coll=key.slice(0,i),id=key.slice(i+1);if(!['profiles','items','folders','entries','daily','px','spk','settings'].includes(coll))return false;const l=getObj(coll,id);if(!l||(r.upd||0)>(l.upd||0)){setObj(coll,id,r);return true}return false}
@@ -647,7 +647,7 @@ function vRec(){
  const pids=curPids().filter(Boolean);if(!pids.length)return empty('아이를 먼저 추가해 주세요.');
  const r=U.rc,cats=RK.filter(k=>r.cats.includes(k)),[from,to]=recRange(),td=today(),I=idx(),W=wbIdx(pids);
  const wl=(p,d,k)=>((W[p]||{})[d]||{})[k]||[];
- const cmin=(p,d,k)=>WBC[k]?wl(p,d,k).reduce((s,x)=>s+(+x[1].min||0),0):dc(p,d,k).min;
+ const own=(p,d,k)=>WBC[k]?wl(p,d,k).reduce((s,x)=>s+(+x[1].min||0),0):dc(p,d,k).min,ml=(p,d)=>cats.includes('math')?mLogs(p,d):d?[]:{},cmin=(p,d,k)=>own(p,d,k)+(k==='math'?ml(p,d).reduce((s,x)=>s+x.m,0):0);psMath();
  const dayTot=d=>pids.reduce((s,p)=>s+cats.reduce((a,c)=>a+cmin(p,d,c),0),0);
  let h=`<div class="row" style="margin-top:6px"><div class="seg sp">${R_MODES.map(m=>`<button class="${r.mode===m[0]?'on':''}" data-a="rcMode" data-id="${m[0]}">${m[1]}</button>`).join('')}</div><button class="btn sm pri" data-a="rec"><i class="ti ti-plus"></i>기록</button></div><button class="btn full" style="margin-top:8px;min-height:44px" data-a="memoAll">감상·메모 모아보기 ›</button>`;
  if(r.mode==='range')h+=`<div class="row" style="margin-top:8px"><input type="date" class="sp" value="${from}" data-ch="rcFrom"><span class="mut">~</span><input type="date" class="sp" value="${to}" data-ch="rcTo"></div><div class="mut" style="margin-top:3px">달력에서 시작일과 끝날을 차례로 눌러도 돼요${r.pick?' · <b style="color:var(--accfg)">끝날을 눌러 주세요</b>':''}</div>`;
@@ -659,18 +659,18 @@ function vRec(){
  h+=`<div class="chips" style="margin-top:8px"><button class="chip ${cats.length===RK.length?'on':''}" data-a="rcCatAll">전체</button>${RK.map(k=>{const on=cats.includes(k),C=ALLC[k];return `<button class="chip" style="${on?`background:${C.bg};color:${C.fg};border-color:${C.c}`:''}" data-a="rcCat" data-id="${k}">${C.s}</button>`}).join('')}</div>`;
  if(!cats.length)return h+empty('활동을 하나 이상 골라 주세요.');
  const end=to>td?td:to,nd=end>=from?dayDiff(from,end)+1:0;
- const wsum=k=>{let s=0;for(const p of pids)for(const d in W[p]||{})if(d>=from&&d<=to)s+=cmin(p,d,k);return s};
+ const wsum=k=>{let s=0;for(const p of pids)for(const d of new Set([...Object.keys(W[p]||{}),...(k==='math'?Object.keys(ml(p)):[])]))if(d>=from&&d<=to)s+=cmin(p,d,k);return s};
  const sums=Object.fromEntries(cats.map(k=>[k,WBC[k]?wsum(k):sumR(pids,from,to,(x,c)=>c===k?x.min:0)])),T=Object.values(sums).reduce((a,b)=>a+b,0);
  const title=r.mode==='day'?fmtD(from):r.mode==='month'?`${yG(from.slice(0,4))} ${+from.slice(5,7)}월`:`${fmtD(from)} ~ ${fmtD(to)}`;
  h+=`<div class="card" style="background:var(--accbg);border-color:var(--accbg);color:var(--accfg)"><div class="row" style="flex-wrap:wrap"><b class="sp">${title}${r.mode!=='day'&&nd?' · '+nd+'일':''}</b><span style="font-size:12px">총 ${fmtMin(T)}${r.mode!=='day'&&nd?' · 일평균 '+fmtMin(T/nd):''}</span></div><div class="chips" style="margin-top:6px">${cats.filter(k=>sums[k]||!WBC[k]).map(k=>`<span class="chip" style="background:${ALLC[k].bg};color:${ALLC[k].fg};border-color:${ALLC[k].bg}">${ALLC[k].s} ${fmtMin(sums[k])}${r.mode!=='day'&&nd?' · 하루 '+fmtMin(sums[k]/nd):''}</span>`).join('')}</div></div>`;
  const set=new Set();for(const p of pids){for(const d in I[p]||{})if(d>=from&&d<=to&&cats.some(c=>{const x=I[p][d][c];return x&&(x.logs.length||x.man!=null||x.done)}))set.add(d);
-  for(const d in W[p]||{})if(d>=from&&d<=to&&cats.some(c=>wl(p,d,c).length))set.add(d)}
+  for(const d in W[p]||{})if(d>=from&&d<=to&&cats.some(c=>wl(p,d,c).length))set.add(d);for(const d in ml(p))if(d>=from&&d<=to)set.add(d)}
  if(r.mode==='day')set.add(from);
  const dates=[...set].sort().reverse();
  for(const d of dates.slice(0,U.recN)){let any=false;
   h+=`<div class="card" style="padding:10px 10px 12px"><div class="row" style="padding:0 2px"><b class="sp">${fmtD(d)}${d===td?' · 오늘':''}</b><span class="mut">${fmtMin(dayTot(d))}</span></div>`;
   for(const p of pids){const P=prof(p),D=(I[p]||{})[d]||{};let ph='';
-   for(const k of cats){const L=WBC[k]?wl(p,d,k):(D[k]||Z).logs,tot=cmin(p,d,k),man=!WBC[k]&&(D[k]||Z).man!=null;if(!L.length&&!tot)continue;ph+=recCatCard(k,p,d,L,tot,man)}
+   for(const k of cats){const L=WBC[k]?wl(p,d,k):(D[k]||Z).logs,tot=own(p,d,k),man=!WBC[k]&&(D[k]||Z).man!=null;if(k==='math')ph+=recMath(p,d);if(!L.length&&!tot)continue;ph+=recCatCard(k,p,d,L,tot,man)}
    if(ph){any=true;h+=(pids.length>1?`<div class="row" style="margin-top:10px">${av(P,22)}<b style="font-size:13px">${esc(P.name)}</b></div>`:'')+ph}}
   if(!any)h+=`<div class="row" style="padding:8px 2px 0"><span class="mut sp">이 날은 기록이 없어요</span>${pids.length===1?`<button class="chip" data-a="dayTime" data-pid="${pids[0]}" data-d="${d}">하루 시간 직접 넣기</button>`:''}</div>`;
   h+=`</div>`}
@@ -833,7 +833,7 @@ function renderShelfList(){
 
 /* ---------- 보상: daily앱의 골드 · 보석병 · 쿠폰을 같이 봐요 (fam/daily/d/meta) ---------- */
 let DD=null,ddUn=null,OFR=null;const DCP=[{n:'free 30m',d:'놀고 싶은 거 30m 더',g:40},{n:'간식 고르기',d:'오늘 간식은 내가 골라요',g:30},{n:'늦잠 쿠폰',d:'주말에 30m 늦게 일어나기',g:50},{n:'영화 밤',d:'주말 저녁 영화 한 편',g:80}];
-function ddListen(){if(ddUn){ddUn();ddUn=null}if(!FB.user||!FB.F.onSnapshot)return;
+function ddListen(){setTimeout(psMath,0);if(ddUn){ddUn();ddUn=null}if(!FB.user||!FB.F.onSnapshot)return;
  ddUn=FB.F.onSnapshot(FB.F.doc(FB.db,'fam','daily','d','meta'),d=>{const it=(d.exists()&&d.data().it)||{},N={cpn:{},rwd:{},kids:{},cfg:null};for(const k in it){const v=it[k],i=k.indexOf('~'),c=k.slice(0,i);if(!v||v.del)continue;if(c==='cfg')N.cfg=v;else if(N[c])N[c][k.slice(i+1)]=v}
   if(JSON.stringify(N)===JSON.stringify(DD))return;DD=N;if(DB)idbPut('dd',N).catch(()=>{});ddShow()},e=>console.warn('daily meta',e))}
 function ddShow(){if(!sheetStack.length&&(U.tab==='gems'||U.tab==='today'))render();else renderTop()}
@@ -1805,7 +1805,7 @@ const h36=s=>hash(s).toString(36);
 const pnt=t=>String(t||'').toLowerCase().replace(/: minalima edition/,'').replace(/\((?:colour edition|영국판|미국판|개정판|[^()]*#[^()]*)\)/g,'').replace(/^[^:]*#\s*\d+\s*[:\-]\s*/,'').replace(/[^0-9a-z가-힣]/g,'');
 const pser=s=>String(s||'').replace(/\s*#\s*[\d.]+\s*$/,'');
 const psPid=()=>P0&&prof(P0.pid)?P0.pid:'';
-async function psLoad(){if(!DB)return;try{const j=await idbGet('past');if(j)psUse(j);PSM=(await idbGet('psm'))||null;PUP=(await idbGet('psup'))||null;const dm=await idbGet('psdm');if(dm)dmUse(dm);DMU=(await idbGet('psdmu'))||0;DX=(await idbGet('dx'))||null;DD=(await idbGet('dd'))||null;DEV=(await idbGet('dev'))||null}catch(e){console.warn('past',e)}}
+async function psLoad(){if(!DB)return;try{const j=await idbGet('past');if(j)psUse(j);{const q=(await idbGet('psm'))||null;if(!PSM)PSM=q}PUP=(await idbGet('psup'))||null;const dm=await idbGet('psdm');if(dm)dmUse(dm);DMU=(await idbGet('psdmu'))||0;DX=(await idbGet('dx'))||null;DD=(await idbGet('dd'))||null;DEV=(await idbGet('dev'))||null}catch(e){console.warn('past',e)}}
 function psUse(j){P0=j;PVER++;PMX=null;const I=new Map(),T=new Map(),L=new Map();j.b.forEach((b,i)=>{b.id='b'+h36([b[0],b[1],b[2],b[3],b[5],b[6]].join('|'));I.set(b.id,i);const k=b[0]+pnt(b[2]);T.has(k)?T.get(k).push(i):T.set(k,[i])});
  j.j.forEach((x,i)=>{x.id='j'+h36(pnt(x[1])+'|'+pnt(pser(x[2])));I.set(x.id,i);const k=pnt(x[1]);L.has(k)?L.get(k).push(i):L.set(k,[i])});j.h.forEach(x=>{x.id='h'+h36(pnt(String(x[1]).replace(/시리즈.*$/,'')))});
  P0.I=I;P0.T=T;P0.L=L}
@@ -1853,16 +1853,28 @@ async function psUpload(){if(psUpOn||!PUP||!FB.user||!P0||PUP.v!==P0.v||!navigat
   await F.setDoc(doc('pst_m'),{v:P0.v,n:J.length,c:P0.cn.length,pid:P0.pid});PUP=null;await idbPut('psup',null);psBusy='';toast('지난 기록을 모두 올렸어요. 이제 다른 기기에서도 보여요');if(U.tab==='stats')render()}catch(e){console.error('past upload',e);psBusy='올리기를 잠시 멈췄어요. 곧 이어서 올려요'+(e.code?' ('+e.code+')':'');const x=$('#psst');if(x)x.textContent=psBusy;setTimeout(()=>{psUpload()},30000)}
  psUpOn=false}
 let psChk=0;
-async function psSync(){if(!FB.user||!DB)return;if(P0)psMath();if(PUP){psUpload();return}if(now()-psChk<6e5)return;psChk=now();await dmSync();const F=FB.F;
+async function psSync(){if(!FB.user||!DB)return;psMath();if(PUP){psUpload();return}if(now()-psChk<6e5)return;psChk=now();await dmSync();const F=FB.F;
  try{const m=await F.getDoc(F.doc(FB.db,'fam','main','d','pst_m'));if(!m.exists())return;const x=m.data();if(!P0||P0.v!==x.v||P0.pid!==x.pid){psBusy='지난 기록을 받는 중…';if(U.tab==='stats')render();let s='';for(let i=0;i<x.n;i++){const d=await F.getDoc(F.doc(FB.db,'fam','main','d','pst_'+i));if(!d.exists()||d.data().v!==x.v)throw new Error('조각이 아직 덜 올라왔어요');s+=d.data().s}
    const j=JSON.parse(s);if(P0&&P0.v!==j.v)for(let i=0;i<60;i++)await idbPut('psc_'+i,null);await idbPut('past',j);psUse(j);psBusy='';render()}
   psMath()}catch(e){console.warn('past sync',e);psBusy='';psChk=0}}
 /* 수학 시간은 수학앱 기록에서 가져와요 */
-let psMOn=0;
 const psKid=pid=>{const p=prof(pid);return PSM&&p?PSM.k.find(x=>x[1]===p.name)||PSM.k[profs().findIndex(x=>x.id===pid)]:null};
-async function psMath(){if(!FB.user||psMOn||(PSM&&PSM.d&&now()-PSM.t<36e5))return;psMOn=1;try{const qs=await FB.F.getDocs(FB.F.collection(FB.db,'fam','math','d')),K={},L={},V={};qs.forEach(d=>{const x=d.data().it||{};for(const k in x){const v=x[k],i=k.indexOf('~'),c=k.slice(0,i),id=k.slice(i+1),u=(v&&v._u)||0;if(c!=='kids'&&c!=='logs')continue;if((V[k]||0)>u)continue;V[k]=u;const M=c==='kids'?K:L;if(!v||v._del)delete M[id];else M[id]=v}});
-  const m={},dd={};for(const l of Object.values(L)){if(!l.date||!+l.min)continue;const k=l.kidId,q=l.date.slice(0,7);(m[k]=m[k]||{})[q]=(m[k][q]||0)+ +l.min;(dd[k]=dd[k]||{})[l.date]=(dd[k][l.date]||0)+ +l.min}
-  PSM={t:now(),k:Object.entries(K).map(([id,k])=>[id,k.name||'',k._i??99]).sort((a,b)=>a[2]-b[2]),m,d:dd};PMX=null;if(DB)idbPut('psm',PSM);if(pgOn())PG.redraw();else if(U.tab==='stats')render()}catch(e){console.warn('math',e)}psMOn=0}
+/* 수학앱 기록: 로그인해 있는 동안 이어 받아서 새로 적은 것이 바로 들어와요 */
+let psMUn=null,psMW=null,psMErr=0;
+function psMath(){if(!FB.user||!FB.F||!FB.F.onSnapshot){return}if(psMUn&&psMW===FB.user.uid)return;if(psMErr&&now()-psMErr<3e4)return;if(psMUn)psMUn();psMW=FB.user.uid;
+ psMUn=FB.F.onSnapshot(FB.F.collection(FB.db,'fam','math','d'),qs=>{if(qs.metadata&&qs.metadata.fromCache&&PSM&&PSM.n)return;try{psBuild(qs)}catch(e){console.warn('math',e)}},e=>{console.warn('math',e);psMUn=null;psMErr=now()})}
+function psBuild(qs){const M={kids:{},logs:{},books:{}},V={};qs.forEach(d=>{const x=d.data().it||{};for(const k in x){const v=x[k],i=k.indexOf('~'),c=k.slice(0,i),id=k.slice(i+1),u=(v&&v._u)||0;if(!M[c])continue;if((V[k]||0)>u)continue;V[k]=u;if(!v||v._del)delete M[c][id];else M[c][id]=v}});
+ const m={},dd={},n={},bk={};for(const l of Object.values(M.logs)){if(!l.date)continue;const k=l.kidId,min=+l.min||0;if(min){const q=l.date.slice(0,7);(m[k]=m[k]||{})[q]=(m[k][q]||0)+min;(dd[k]=dd[k]||{})[l.date]=(dd[k][l.date]||0)+min}
+  const b=M.books[l.bookId],u=b&&(b.units||[]).find(x=>String(x.id)===String(l.unitId));let st='';if(u&&l.stageId){const ms=u.mids&&u.mids.length?u.mids:[{name:'',stages:u.stages||[]}];for(const q of ms){const z=(q.stages||[]).find(y=>y.id===l.stageId);if(z)st=(q.name?q.name+' ':'')+z.name}}
+  if(b)bk[l.bookId]={n:b.name||'',c:b.cover||b.img||''};
+  ((n[k]=n[k]||{})[l.date]=n[k][l.date]||[]).push({b:b?l.bookId:'',t:b?'':String(l.t||(l.ex?'기타':'수학')).replace(' (하루일과 앱)',''),u:[u?u.name:'',l.kind?(l.kind==='r0'?'당일 다시 풀기':'오답 '+String(l.kind).slice(1)+'회'):st].filter(Boolean).join(' · '),p:l.sp&&l.ep?l.sp+'~'+l.ep+'쪽':l.sp?l.sp+'쪽부터':'',m:min,_:l._u||0})}
+ for(const k in n)for(const d in n[k])n[k][d].sort((a,b)=>a._-b._);
+ PSM={t:now(),k:Object.entries(M.kids).map(([id,k])=>[id,k.name||'',k._i??99]).sort((a,b)=>a[2]-b[2]),m,d:dd,n,bk};PMX=null;if(DB)idbPut('psm',PSM).catch(()=>{});if(pgOn())PG.redraw();else if(['today','rec','stats'].includes(U.tab)&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||''))render()}
+/* 그날 수학앱에 적힌 것 */
+const mLogs=(pid,d)=>{const k=PSM&&PSM.n&&psKid(pid),q=k&&PSM.n[k[0]];return q?d?q[d]||[]:q:d?[]:{}};
+function recMath(pid,d){const L=mLogs(pid,d);if(!L.length)return '';const C=ALLC.math,G={},tot=L.reduce((a,x)=>a+x.m,0);for(const x of L)(G[x.b||'t:'+x.t]=G[x.b||'t:'+x.t]||[]).push(x);const K=Object.keys(G);
+ const cv=(b,n)=>b&&b.c?`<img src="${esc(b.c)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" style="width:40px;height:54px;object-fit:cover;border-radius:5px;flex-shrink:0">`:`<span style="width:40px;height:54px;border-radius:5px;background:${C.bg};color:${C.fg};font-size:10px;line-height:1.2;padding:4px;overflow:hidden;flex-shrink:0;box-sizing:border-box">${esc(n)}</span>`;
+ return `<div class="rcat" style="border-color:${C.l}"><div class="rch" style="background:${C.bg};color:${C.fg}"><i class="ti ${C.ic}" style="font-size:20px;color:${C.fg}"></i><b class="sp" style="font-size:15px">${C.s}</b><span style="font-size:12px;opacity:.8">${K.length>1?K.length+'권 · ':''}${L.length}개</span><b style="font-size:16px">${fmtMin(tot)}</b></div><div class="rcb">${K.map(k=>{const b=PSM.bk[k],nm=b?b.n:k.slice(2),X=G[k];return `<div style="display:flex;gap:10px;padding:6px 0">${cv(b,nm)}<div class="sp" style="min-width:0"><div class="row"><b class="sp" style="min-width:0">${esc(nm)}</b>${K.length>1?`<span class="mut">${fmtMin(X.reduce((a,x)=>a+x.m,0))}</span>`:''}</div>${X.map(x=>{const t=[x.u,x.p].filter(Boolean).join(' · ');return `<div class="row" style="font-size:13px;color:var(--t2)"><span class="sp" style="min-width:0">${esc(t||'단원·쪽 없음')}</span>${x.m?`<span>${fmtMin(x.m)}</span>`:''}</div>`}).join('')}</div></div>`}).join('')}<div class="mut" style="font-size:11px">daily앱·수학앱에서 적은 기록이에요 · 고치기도 그곳에서 해요</div></div></div>`}
 
 /* J단계를 모르면 AR로 어림 (두 값을 다 아는 책 302권으로 맞춰 본 기준: 63% 일치, 96%는 한 단계 안) */
 const ar2j=a=>'J'+(a<1?2:a<2?3:a<3?4:a<4.5?5:a<5.5?6:a<6.5?7:a<7.5?8:9);
