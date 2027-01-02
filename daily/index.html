@@ -1151,6 +1151,8 @@ const getSess=id=>S.sess[id]||extAll().list.find(s=>s.id===id);
 const extMsg=s=>toast(`${s.src}에서 적은 기록이에요. ${s.src}에서 고쳐 주세요`);
 function sessOf(kidId,date){return vals(S.sess).filter(s=>s.kid===kidId&&s.date===date).concat(extAll().by[kidId+'|'+date]||[]).sort((a,b)=>a.st-b.st)}
 const pausedMs=(ps,until)=>(ps||[]).reduce((t,p)=>t+Math.max(0,(p[1]||until)-p[0]),0);
+/* 기록 한 건은 분으로 반올림해서 더해요 (독서앱·수학앱에 남는 분과 같게) */
+const nR=s=>Math.round(netMin(s));
 const netMin=s=>Math.max(0,((s.en||now())-s.st-pausedMs(s.ps,s.en||now()))/60000-(+s.brk||0));
 function taskList(k,date){const dr=dayRec(k.id,date)||{},ex=dr.ex||[],hid=dr.hide||[];const done=new Set(sessOf(k.id,date).map(s=>s.it));
  return items().filter(it=>done.has(it.id)&&['daily','extra'].includes(it.kind)||(it.kind==='daily'&&goalOf(k,it,date)>0&&!hid.includes(it.id))||(it.kind==='extra'&&(ex.includes(it.id)||(planVal(k,it,date)>0&&!hid.includes(it.id)))))}
@@ -1158,10 +1160,11 @@ const bKey=b=>b.s+'|'+b.it;const bName=(b,it)=>(b&&b.n)||(it&&it.name)||'';
 function compute(k,date){
  const T=today(),nowM=date===T?minOf(now()):date<T?1e9:-1;
  const plan=planOf(k.id,date),al=sessOf(k.id,date),ss=al.filter(s=>!s.nt),nt=al.filter(s=>s.nt),own=ss.filter(s=>!s.ext);const run=S.run[k.id]&&!S.run[k.id].del&&dateOf(S.run[k.id].st)===date?S.run[k.id]:null;
- const per={};let study=0,freeS=0;al.forEach(s=>{const n=netMin(s);per[s.it]=(per[s.it]||0)+n;const kd=(item(s.it)||{}).kind;if(kd==='free')freeS+=n;else if(kd!=='life'&&kd!=='fixed')study+=n});const skip=(dayRec(k.id,date)||{}).skip||[];
+ const per={};let study=0,freeS=0;const pX={};al.forEach(s=>{const n=nR(s);pX[s.it]=(pX[s.it]||0)+netMin(s);per[s.it]=(per[s.it]||0)+n;const kd=(item(s.it)||{}).kind;if(kd==='free')freeS+=n;else if(kd!=='life'&&kd!=='fixed')study+=n});const skip=(dayRec(k.id,date)||{}).skip||[];
  const tasks=taskList(k,date);const goals={};tasks.forEach(it=>{const g=goalOf(k,it,date)||(it.kind==='extra'?+it.goal||0:0);if(g>0)goals[it.id]=g});
- let doneAt=-1;const cum={};const left=new Set(Object.keys(goals));
- if(left.size){for(const s of al.slice().sort((a,b)=>a.en-b.en)){cum[s.it]=(cum[s.it]||0)+netMin(s);if(left.has(s.it)&&cum[s.it]>=goals[s.it]-0.01){left.delete(s.it);if(!left.size){doneAt=minOf(s.en);break}}}}else doneAt=plan.length?toM(plan[0].s):0;
+ /* 이미 채운 목표가 반올림 때문에 풀리지 않게 */for(const i in goals)if((pX[i]||0)>=goals[i]-0.01&&per[i]<goals[i])per[i]=goals[i];
+ let doneAt=-1;const cum={},cR={};const left=new Set(Object.keys(goals));
+ if(left.size){for(const s of al.slice().sort((a,b)=>a.en-b.en)){cum[s.it]=(cum[s.it]||0)+netMin(s);cR[s.it]=(cR[s.it]||0)+nR(s);if(left.has(s.it)&&Math.max(cum[s.it],cR[s.it])>=goals[s.it]-0.01){left.delete(s.it);if(!left.size){doneAt=minOf(s.en);break}}}}else doneAt=plan.length?toM(plan[0].s):0;
  const allDone=!left.size;
  let ws=plan.length?toM(plan[0].s):(ss[0]?minOf(ss[0].st):null),we=plan.length?Math.max(...plan.map(b=>toM(b.e))):(ss.length?minOf(ss[ss.length-1].en):null);
  ss.forEach(s=>{ws=Math.min(ws,minOf(s.st));we=Math.max(we,minOf(s.en))});
@@ -1680,7 +1683,7 @@ function openFinish(k,p){P=p;P.brk=P.brk||0;P.rd=P.rd||[];P.mtPick=P.mtPick===un
  openSheet('finish')}
 const pNet=()=>Math.max(0,(P.en-P.st-pausedMs(P.ps,P.en))/60000-(+P.brk||0));
 function shFinish(){const k=kid(),it=item(P.it)||{name:'?'};const T=P.date||dateOf(P.st);const c=compute(k,T);const g=c.goals[it.id]||0;const n=pNet();
- const other=P.edit?(c.per[it.id]||0)-netMin(S.sess[P.edit]||{st:0,en:0}):(c.per[it.id]||0);const tot=other+n;
+ const other=P.edit?(c.per[it.id]||0)-nR(S.sess[P.edit]||{st:0,en:0}):(c.per[it.id]||0);const tot=other+n;
  const brkOpts=[0,5,10,15];const brkShown=Math.round(+P.brk||0);
  let h=`<div class="shh"><span class="t">${P.edit?'기록 고치기':P.fromRun?'':esc(it.name)+' 기록하기'}</span><button class="ib" data-a="closeSheet" aria-label="닫기">${IC.x}</button></div>`;
  if(P.fromRun)h+=`<div style="display:flex;flex-direction:column;align-items:center">${me(k,112,{pose:'happy'})}<div class="j" style="font-size:26px;color:var(--pinkd)">${esc(it.name)} 끝!</div></div>`;
@@ -1951,7 +1954,7 @@ function recCal(k,from,to){const T=today(),mode=U.rdm||'day';const base=parseD(m
  <div class="row" style="margin-top:4px"><button class="ib" style="width:40px;height:40px;font-size:20px;color:var(--pinkd)" data-a="rcm" data-id="-1" aria-label="이전 달">‹</button><span class="j sp" style="text-align:center;font-size:16px">${yLab(k,y)} ${m+1}월</span><button class="ib" style="width:40px;height:40px;font-size:20px;color:var(--pinkd)" data-a="rcm" data-id="1" aria-label="다음 달" ${y*12+m>=+T.slice(0,4)*12+(+T.slice(5,7))-1?'disabled style="width:40px;height:40px;font-size:20px;opacity:.35"':''}>›</button></div>
  <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px">${[1,2,3,4,5,6,0].map(w=>`<span style="font-size:10px;color:var(--tx3);text-align:center">${WD[w]}</span>`).join('')}`;
  const lead=(new Date(y,m,1).getDay()+6)%7;for(let i=0;i<lead;i++)h+='<span></span>';
- for(let i=1;i<=nD;i++){const d=ds(new Date(y,m,i));const ss=d>T?[]:sessOf(k.id,d);const mn=ss.reduce((t2,s)=>t2+netMin(s),0);const inR=d>=from&&d<=to,edge=d===from||d===to;
+ for(let i=1;i<=nD;i++){const d=ds(new Date(y,m,i));const ss=d>T?[]:sessOf(k.id,d);const mn=ss.reduce((t2,s)=>t2+nR(s),0);const inR=d>=from&&d<=to,edge=d===from||d===to;
   const bg=d>T?'#fff':mn>=120?'#5CC79F':mn>=60?'#8FDBBE':mn>0?'#CDEFE0':'#F3EEF1';const fg=mn>=120?'#fff':d>T?'#D8C9D1':'var(--tx)';
   h+=`<button style="height:34px;border-radius:9px;border:${edge?'2px solid #F08AAE':inR&&mode!=='day'?'2px solid #F7C6D6':'1px solid transparent'};background:${bg};color:${fg};font-size:12px;padding:0;font-family:inherit;position:relative" ${d>T?'disabled':''} data-a="rcDay" data-id="${d}">${i}${d===T?'<span style="position:absolute;left:50%;bottom:2px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#F08AAE"></span>':''}</button>`}
  h+=`</div><div class="row" style="gap:8px;flex-wrap:wrap;font-size:10px;color:var(--tx3);margin-top:6px"><span class="row" style="gap:3px"><i style="width:10px;height:10px;border-radius:3px;background:#F3EEF1"></i>기록 없음</span><span class="row" style="gap:3px"><i style="width:10px;height:10px;border-radius:3px;background:#CDEFE0"></i>1h 안</span><span class="row" style="gap:3px"><i style="width:10px;height:10px;border-radius:3px;background:#8FDBBE"></i>1h~2h</span><span class="row" style="gap:3px"><i style="width:10px;height:10px;border-radius:3px;background:#5CC79F"></i>2h 넘게</span></div>
@@ -1964,16 +1967,16 @@ function recBoard(k,from,to){const ss=[],DS=[];for(let d=to;d>=from;d=addD(d,-1)
  const F=(U.rcf||[]).filter(id=>ids.includes(id)),show=F.length?ids.filter(id=>F.includes(id)):ids;
  if(ids.length>1)h+=`<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px"><button class="chip${!F.length?' on':''}" style="min-height:34px;font-size:13px" data-a="rcf" data-id="">전체</button>${ids.map(id=>{const it=item(id)||{id,name:'(지운 항목)'},on=F.includes(id),cc=C(it);return `<button class="chip" style="min-height:34px;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:0 10px;${on?`background:${cc.soft};border-color:${cc.ring};color:${cc.fg}`:''}" data-a="rcf" data-id="${id}">${itIcon(it,16)}${esc(it.name)}</button>`}).join('')}</div>`;
  const shown=DS.map(([d,x])=>[d,x.filter(s=>show.includes(s.it))]).filter(x=>x[1].length),N=U.recN||7;
- h+=`</div>`;for(const[d,x]of shown.slice(0,N))h+=`<div class="card mt" style="padding:12px 10px"><div class="row" style="padding:0 2px 8px"><span class="j sp" style="font-size:17px">${+d.slice(5,7)}월 ${+d.slice(8)}일 ${WD[parseD(d).getDay()]}${d===today()?' · 오늘':''}</span><span class="j" style="color:var(--pinkd)">${fmtMin(x.reduce((t,s)=>t+netMin(s),0))}</span></div><div style="display:flex;flex-direction:column;gap:8px">${recCats(k,x)}</div></div>`;
+ h+=`</div>`;for(const[d,x]of shown.slice(0,N))h+=`<div class="card mt" style="padding:12px 10px"><div class="row" style="padding:0 2px 8px"><span class="j sp" style="font-size:17px">${+d.slice(5,7)}월 ${+d.slice(8)}일 ${WD[parseD(d).getDay()]}${d===today()?' · 오늘':''}</span><span class="j" style="color:var(--pinkd)">${fmtMin(x.reduce((t,s)=>t+nR(s),0))}</span></div><div style="display:flex;flex-direction:column;gap:8px">${recCats(k,x)}</div></div>`;
  if(shown.length>N)h+=`<button class="btn dash full mt" data-a="recMore">더 보기 (${shown.length-N}일 남음)</button>`;
  return h}
 /* 하루 기록을 영역별로 묶어요 */
 function recCats(k,ss){const order=items().map(x=>x.id),G={};ss.forEach(s=>{(G[s.it]=G[s.it]||[]).push(s)});const show=Object.keys(G).sort((a,b)=>order.indexOf(a)-order.indexOf(b));let h='';
  const whn=s=>s.nt?s.src:hm(minOf(s.st))+(s.ext?' '+s.src:'');
- for(const id of show){const it=item(id)||{id,name:'(지운 항목)'};const L=G[id].sort((a,b)=>a.st-b.st);const mn=L.reduce((t2,s)=>t2+netMin(s),0);const pa=GEMC[id]||[C(it).soft,C(it).ring],fg=C(it).fg;
+ for(const id of show){const it=item(id)||{id,name:'(지운 항목)'};const L=G[id].sort((a,b)=>a.st-b.st);const mn=L.reduce((t2,s)=>t2+nR(s),0);const pa=GEMC[id]||[C(it).soft,C(it).ring],fg=C(it).fg;
   const E=[],ix={};const addE=(key,mk)=>{if(!(key in ix)){ix[key]=E.length;E.push(Object.assign({ss:[],min:0,rows:[]},mk()))}return E[ix[key]]};
-  for(const s of L){const n=netMin(s);const bks=(s.books||[]).filter(x=>RD.items[x.id]);
-   if(bks.length){for(const x of bks){const b=RD.items[x.id];const e=addE('b'+x.id,()=>({book:x.id,cov:w=>covImg(b,w,Math.round(w*4/3),5),title:b.title}));e.ss.push(s);e.min+=n/bks.length;if(x.done){e.done=true;e.star=bkStar(s,x)||(s.ext?+x.star||0:0)||e.star}if(+x.pn)e.pn=(e.pn||0)+x.pn;if(+x.ep||+x.sp){const q=e.pg=e.pg||{sp:0,ep:0};if(+x.sp&&(!q.sp||+x.sp<q.sp))q.sp=+x.sp;if(+x.ep>q.ep)q.ep=+x.ep}}}
+  for(const s of L){const n=nR(s);const bks=(s.books||[]).filter(x=>RD.items[x.id]);
+   if(bks.length){const ec=Math.floor(n/bks.length);let rs=n-ec*bks.length;for(const x of bks){const b=RD.items[x.id];const e=addE('b'+x.id,()=>({book:x.id,cov:w=>covImg(b,w,Math.round(w*4/3),5),title:b.title}));e.ss.push(s);e.min+=ec+(rs-->0?1:0);if(x.done){e.done=true;e.star=bkStar(s,x)||(s.ext?+x.star||0:0)||e.star}if(+x.pn)e.pn=(e.pn||0)+x.pn;if(+x.ep||+x.sp){const q=e.pg=e.pg||{sp:0,ep:0};if(+x.sp&&(!q.sp||+x.sp<q.sp))q.sp=+x.sp;if(+x.ep>q.ep)q.ep=+x.ep}}}
    else if(it.math&&(s.mtPick||s.mt)){const Q=mtParts(s),sh=mtShare(Q,n),B={};Q.forEach((x,i)=>{const D=mtDetail(x),b=B[D.key]=B[D.key]||{D,m:0,t:[]};b.m+=Q.length>1?sh[i]:n;b.t.push([D.unit,D.pg].filter(Boolean).join(' · ')||D.name)});const V=Object.values(B);
     for(const{D,m,t}of V){const e=addE('m'+D.key,()=>({cov:w=>D.b?mtCovImg(D.b,w,Math.round(w*4/3),5):phCov(D.name||it.name,w,Math.round(w*4/3),5,'','#CDE6FA','#285A87'),title:D.name||it.name}));e.ss.push(s);e.min+=m;e.rows.push(Q.length>1?{s,txt:whn(s)+' · '+(V.length>1?'함께 '+fmtMin(n)+' 중 '+fmtMin(m):fmtMin(n)),ls:t}:{s,txt:[whn(s),D.unit,D.pg,fmtMin(n)].filter(Boolean).join(' · ')})}}
    else if(s.wb){const e=addE('w'+s.wb,()=>({cov:w=>wbCovImg(s.wb,w,Math.round(w*4/3),5),title:s.wb}));e.ss.push(s);e.min+=n;e.rows.push({s,txt:[whn(s),wpTxt(s),s.note,fmtMin(n)].filter(Boolean).join(' · ')})}
@@ -1982,7 +1985,7 @@ function recCats(k,ss){const order=items().map(x=>x.id),G={};ss.forEach(s=>{(G[s
   const act=e=>e.book?`data-a="recBook" data-id="${e.book}|${[...new Set(e.ss.map(s=>s.id))].join(',')}"`:`data-a="sessEdit" data-id="${e.ss[0].id}"`;
   h+=`<div style="border-radius:16px;border:1.5px solid ${pa[1]}55;overflow:hidden"><div class="row" style="gap:8px;background:${pa[0]}66;padding:8px 12px">${itIcon(it,22)}<span class="j sp" style="font-size:16px">${esc(it.name)}</span><span class="mut" style="font-size:12px">${CV.length>1?CV.length+'권 · ':''}${L.length}번</span><span class="j" style="font-size:16px;color:${fg}">${fmtMin(mn)}</span></div><div style="padding:8px 10px">`;
   if(CV.length){h+=`<div class="covrow">${CV.map((e,i)=>`<button ${act(e)} aria-label="${esc(e.title)}">${many?`<span class="no">${i+1}</span>`:''}${e.cov(40)}</button>`).join('')}</div><div style="margin-top:6px">`;
-   CV.forEach((e,i)=>{const num=many?`<span class="nn" style="background:${pa[0]};color:${fg}">${i+1}</span>`:'';
+   CV.forEach((e,i)=>{const num=many?`<span class="nn" style="background:${pa[0]};color:${id==='i_eng'?'#fff':fg}">${i+1}</span>`:'';
     if(e.book){const sb=[e.pg?pgTxt(e.pg):e.pn?e.pn+'쪽':'',e.done?'다 읽음':'',starTxt(e.star)].filter(Boolean).join(' · ');h+=`<button class="rl" ${act(e)}>${num}<span class="tt" style="white-space:normal">${esc(e.title)}${sb?`<span style="display:block;font-size:12px;color:${fg}">${sb}</span>`:''}</span><span class="mm">${e.ss.length>1?e.ss.length+'번':whn(e.ss[0])} · ${fmtMin(e.min)}</span></button>`}
     else h+=`<div class="rl">${num}<span class="tt" style="white-space:normal">${esc(e.title)}</span><span class="mm">${e.rows.length>1?e.rows.length+'번 · ':''}${fmtMin(e.min)}</span></div><div class="row" style="flex-wrap:wrap;gap:5px;margin:0 0 6px ${many?24:0}px">${e.rows.map(r=>`<button class="chip" style="min-height:30px;font-size:12px;padding:${r.ls?'7px 12px':'0 9px'};border-color:${pa[1]}88${r.ls?';height:auto;text-align:left;border-radius:14px;line-height:1.6;white-space:normal':''}" data-a="sessEdit" data-id="${r.s.id}">${r.ls?`<span style="display:block"><b>${esc(r.txt)}</b>${r.ls.map(x=>`<span style="display:block">${esc(x)}</span>`).join('')}</span>`:esc(r.txt)}</button>`).join('')}</div>`});
    h+=`</div>`}
@@ -2399,7 +2402,7 @@ function shCpn(){const t=SH,nm=t.m==='kid'||t.m==='mom';return `<div class="shh"
  ${nm?`<input type="text" id="cpT" maxlength="24" value="${esc(t.n||'')}" placeholder="${t.m==='kid'?'예: 친구랑 놀이터 가기':'예: 주말 늦잠 쿠폰'}" aria-label="보상 이름">`:`<div class="j" style="font-size:18px">${esc(t.n)}</div>`}
  <div class="row mt" style="justify-content:center;gap:16px"><button class="btn" style="width:52px;font-size:22px;padding:0" data-a="cpStep" data-id="-5" aria-label="줄이기">−</button><span class="j" style="font-size:26px;color:#7A5B00;min-width:84px;text-align:center">✦ ${t.g}</span><button class="btn" style="width:52px;font-size:22px;padding:0" data-a="cpStep" data-id="5" aria-label="늘리기">+</button></div>
  <button class="btn pri full mt" data-a="cpSave">${{kid:'엄마에게 보내기',mom:'Gold Shop에 올리기',count:'아이에게 물어보기',price:'저장'}[t.m]}</button>`}
-const APPV='1월 2일 밤';
+const APPV='1월 2일 17시 10분';
 /* 테마 미리 보기: 보는 상태는 U.mp에만 두고 아이 기록(S)은 건드리지 않아요 */
 const mpSets=()=>[['basic','Basic'],...Object.keys(RTH).flatMap(t=>RTH[t].set?RTH[t].set.filter(x=>RSET[x].it.some(q=>q[0]==='o')).map(x=>[x,RSET[x].n]).concat(RTH[t].story?[['@st','Story']]:[]):[[t,RTH[t].n]])];
 const mpIt=id=>(RSET[id]||thD(id)).it;
@@ -3003,7 +3006,7 @@ function weekTable(k,C7,days){const T=today();const nd=C7.filter(Boolean).length
 /* 지난 기록이 있는 아이는 독서앱처럼 지난 기록(달별 시간)과 이어요 */
 const PHM=['i_heul','i_jip','i_eng','i_kor','i_math'],hasPast=k=>!!(P0&&P0.hm&&k.rp&&P0.pid===k.rp);
 function studyFirst(k){if(hasPast(k))return P0.ts+'-01';const ST=STUDY();let f='';for(const s of vals(S.sess).concat(extAll().list))if(s.kid===k.id&&s.date&&ST.includes(s.it)&&netMin(s)>0&&(!f||s.date<f))f=s.date;return f}
-function monthAgg(k,y){const M=[...Array(12)].map(()=>({}));const ys=String(y),ph=hasPast(k);for(const s of vals(S.sess).concat(extAll().list)){if(s.kid!==k.id||!s.date||s.date.slice(0,4)!==ys)continue;if(ph&&PHM.includes(s.it)&&s.date<(s.it==='i_math'?P0.cut.slice(0,7)+'-01':P0.cut))continue;const m=+s.date.slice(5,7)-1;M[m][s.it]=(M[m][s.it]||0)+netMin(s)}if(ph)for(const ym in P0.hm)if(ym>=P0.ts&&ym.slice(0,4)===ys)P0.hm[ym].forEach((v,i)=>{const o=M[+ym.slice(5)-1];o[PHM[i]]=(o[PHM[i]]||0)+(+v||0)});return M}
+function monthAgg(k,y){const M=[...Array(12)].map(()=>({}));const ys=String(y),ph=hasPast(k);for(const s of vals(S.sess).concat(extAll().list)){if(s.kid!==k.id||!s.date||s.date.slice(0,4)!==ys)continue;if(ph&&PHM.includes(s.it)&&s.date<(s.it==='i_math'?P0.cut.slice(0,7)+'-01':P0.cut))continue;const m=+s.date.slice(5,7)-1;M[m][s.it]=(M[m][s.it]||0)+nR(s)}if(ph)for(const ym in P0.hm)if(ym>=P0.ts&&ym.slice(0,4)===ys)P0.hm[ym].forEach((v,i)=>{const o=M[+ym.slice(5)-1];o[PHM[i]]=(o[PHM[i]]||0)+(+v||0)});return M}
 function yearStudy(k,y){const T=today();const M=monthAgg(k,y),F0=studyFirst(k);const view=U.yv||'table',mode=U.ymode||'sum';
  const dCount=m=>{const ym=`${y}-${String(m+1).padStart(2,'0')}`,f=F0.slice(0,7);if(!F0||ym<f||ym>T.slice(0,7))return 0;return (ym===T.slice(0,7)?+T.slice(8,10):new Date(y,m+1,0).getDate())-(ym===f?+F0.slice(8,10)-1:0)};
  const COLS=[['흘듣',['i_heul'],'#A8DCC6'],['집듣',['i_jip'],'#5FBF97'],['영어3종',['i_heul','i_jip','i_eng'],null,1],['한책',['i_kor'],'#A593DD'],['수학',['i_math'],'#7DB2E3'],['total',null,null,2]];
