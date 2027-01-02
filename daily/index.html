@@ -596,7 +596,7 @@ async function fbStart(){const conf=loadConf();if(!conf){setSync('off');return}
  try{setSync('syncing');const base=`https://www.gstatic.com/firebasejs/${FBV}/`;
   const[A,Au,F]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
   Object.assign(FB,{A,Au,F});FB.app=A.getApps().length?A.getApp():A.initializeApp(conf);FB.auth=Au.getAuth(FB.app);FB.db=F.getFirestore(FB.app);
-  Au.onAuthStateChanged(FB.auth,u=>{FB.user=u;if(u){listen();extLoad();(ttRun||Promise.resolve()).then(ttGo)}else{if(FB.unsub){FB.unsub();FB.unsub=null}setSync('login')}if(U.view==='settings')render()});
+  Au.onAuthStateChanged(FB.auth,u=>{FB.user=u;if(u){listen();extLoad();plListen();(ttRun||Promise.resolve()).then(ttGo)}else{if(plUn){plUn();plUn=null}if(FB.unsub){FB.unsub();FB.unsub=null}setSync('login')}if(U.view==='settings')render()});
  }catch(e){console.error(e);setSync('error','Firebase를 불러오지 못했어요 ('+(e.message||e)+')')}}
 function mergeOne(key,r){const i=key.indexOf('~');const c=key.slice(0,i),id=key.slice(i+1);if(!COLLS.includes(c)||!r)return false;const l=S[c][id];if(!l||(r.upd||0)>(l.upd||0)){S[c][id]=fromWire(JSON.parse(JSON.stringify(r)));return true}return false}
 function listen(){if(FB.unsub)FB.unsub();setSync('syncing');const F=FB.F;const last=FB.full?lsGet(LSY,0):0;FB.full=true;
@@ -613,7 +613,7 @@ async function flush(){if(flushing||!FB.user||!navigator.onLine||!Object.keys(Q)
  flushing=false;if(Object.keys(Q).length&&FB.user)setTimeout(flush,fail?15000:300)}
 addEventListener('online',()=>flush());
 /* 다른 앱에서 적고 돌아오면 10분에 한 번까지 다시 불러와요 */
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&FB.user&&exT&&now()-exT>600000)extLoad()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&FB.user){plListen();if(exT&&now()-exT>600000)extLoad()}});
 
 /* ============ 독서앱 · 수학앱 연동 ============ */
 const RD={ok:false,profiles:[],items:{},entries:{},settings:{},daily:{}},MT={ok:false,kids:[],books:[],logs:[]};
@@ -621,10 +621,13 @@ let exT=0;async function extLoad(){exT=now();await Promise.allSettled([rdLoad(),
 const rngQ=(path,pre)=>{const F=FB.F;return F.query(F.collection(FB.db,...path),F.where(F.documentId(),'>=',pre),F.where(F.documentId(),'<',pre+''))};
 /* 같은 책이 여러 조각(샤드)에 남아 있을 수 있어서, 가장 최근에 고친 것(upd)을 써요 */
 const rdPut=(M,v)=>{const o=M[v.id];if(!o||(+v.upd||0)>=(+o.upd||0))M[v.id]=v};const rdClean=M=>{for(const k in M)if(M[k].del)delete M[k];return M};
+function rdMeta(it){RD.profiles=[];RD.folders=[];for(const k in it){const v=it[k];if(!v||v.del)continue;if(k.startsWith('profiles~'))RD.profiles.push(v);if(k==='settings~settings')RD.settings=v;if(k.startsWith('folders~')&&v.k==='lib')RD.folders.push(v)}
+  RD.profiles.sort((a,b)=>(a.ord||0)-(b.ord||0));plansIn();}
+/* 학습계획: 앱이 열려 있는 동안 독서앱에서 바꾸면 바로 따라와요 */
+let plUn=null;function plListen(){if(!FB.user||!FB.F||!FB.F.onSnapshot||plUn)return;const F=FB.F;plUn=F.onSnapshot(F.doc(FB.db,'fam','main','d','meta'),d=>{if(!d.exists()||d.metadata&&d.metadata.fromCache)return;const o=JSON.stringify(PLN);try{rdMeta(d.data().it||{})}catch(e){return console.warn('plan',e)}if(JSON.stringify(PLN)!==o&&U.view!=='timer'&&!document.querySelector('#sheet.on')&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||''))render()},e=>{console.warn('plan',e);plUn=null})}
 async function rdLoad(){if(!FB.user)return;const F=FB.F;
  try{const m=await F.getDoc(F.doc(FB.db,'fam','main','d','meta'));const it=(m.exists()&&m.data().it)||{};
-  RD.profiles=[];RD.folders=[];for(const k in it){const v=it[k];if(!v||v.del)continue;if(k.startsWith('profiles~'))RD.profiles.push(v);if(k==='settings~settings')RD.settings=v;if(k.startsWith('folders~')&&v.k==='lib')RD.folders.push(v)}
-  RD.profiles.sort((a,b)=>(a.ord||0)-(b.ord||0));if(m.exists())plansIn();
+  if(m.exists())rdMeta(it);
   const qs=await F.getDocs(rngQ(['fam','main','d'],'items_'));RD.items={};qs.forEach(d=>{const x=d.data().it||{};for(const k in x){const v=x[k];if(v&&v.id&&k.startsWith('items~'))rdPut(RD.items,v)}});rdClean(RD.items);
   const pids=[...new Set(vals(S.kids).map(k=>k.rp).filter(Boolean))];RD.entries={};
   RD.daily={};for(const p of pids){const qd=await F.getDocs(rngQ(['fam','main','d'],'day_'+p+'_'));qd.forEach(d=>{const x=d.data().it||{};for(const k in x){const v=x[k];if(v&&v.id&&k.startsWith('daily~'))rdPut(RD.daily,v)}})}rdClean(RD.daily);
@@ -1300,7 +1303,7 @@ function goalBars(k,c){const its=c.tasks.filter(it=>c.goals[it.id]);if(!its.leng
  const head=`<div class="row" style="margin-bottom:4px"><span class="j sp" style="font-size:15px">${planDay(k,c.date||today())?'오늘 계획':'오늘 목표'} <span class="mut" style="font-family:var(--b)">${gv==='blk'?'블록 '+blocks+'개':'계획 대비 진행'}</span></span><span style="display:inline-flex;background:#FBE3EC;border-radius:10px;padding:2px;gap:2px">${[['blk','블록'],['bar','막대']].map(([v,n])=>`<button style="border:0;border-radius:8px;padding:4px 10px;font-size:12px;font-family:inherit;color:var(--pinkd);background:${gv===v?'#fff':'transparent'}" data-a="gv" data-id="${v}">${n}</button>`).join('')}</span></div>${planDay(k,today())?`<div style="font-size:13px;color:#8A3A57;margin:0 0 6px">${(e=>(e?`영어 ${fmtMin(e)} · `:'')+`모두 ${fmtMin(its.reduce((t,it)=>t+c.goals[it.id],0))}`)(its.filter(it=>['heul','jip','eng'].includes(it.rcat)).reduce((t,it)=>t+c.goals[it.id],0))}</div>`:''}`;
  if(gv==='blk')return `<div class="card mt8" style="padding:10px 12px">${head}${goalBlocks(k,c,its)}</div>`;
  return `<div class="card mt8" style="padding:10px 12px">${head}${its.map(it=>{const g=c.goals[it.id],m=(c.per[it.id]||0)+(run&&run.it===it.id?netMin(run):0),cc=C(it),done=m>=g-0.01;
-  const pc=Math.round(m/g*100);return `<div style="display:grid;grid-template-columns:66px minmax(0,1fr) 38px 70px;align-items:center;gap:6px;min-height:28px"><span class="row" style="gap:4px;font-size:13px">${itIcon(it,18)}${esc(it.name)}</span><div style="height:10px;background:${cc.soft};border-radius:999px;overflow:hidden"><div style="width:${Math.min(100,pc)}%;height:100%;background:${(GEMC[it.id]||[cc.ring])[0]};border-radius:999px"></div></div><span class="j" style="font-size:13px;text-align:right;color:${pc>100?'#1F8A5B':pc===100?'#2F6FD0':'#D2455A'}">${pc}%</span><span style="font-size:12px;text-align:right;color:${done?'#1F6B53':'var(--tx2)'}">${fmtMin(Math.floor(m))} / ${fmtMin(g)}${done?' ✓':''}</span></div>`}).join('')}</div>`}
+  const pc=Math.round(m/g*100);return `<div style="display:grid;grid-template-columns:66px minmax(0,1fr) 40px auto;align-items:center;gap:6px;min-height:28px"><span class="row" style="gap:4px;font-size:13px">${itIcon(it,18)}${esc(it.name)}</span><div style="height:10px;background:${cc.soft};border-radius:999px;overflow:hidden"><div style="width:${Math.min(100,pc)}%;height:100%;background:${(GEMC[it.id]||[cc.ring])[0]};border-radius:999px"></div></div><span class="j" style="font-size:13px;text-align:right;color:${pc>100?'#1F8A5B':pc===100?'#2F6FD0':'#D2455A'}">${pc}%</span><span style="font-size:12px;text-align:right;white-space:nowrap;min-width:92px;color:${done?'#1F6B53':'var(--tx2)'}">${done?'✓ ':''}${fmtMin(Math.floor(m))} / ${fmtMin(g)}</span></div>`}).join('')}</div>`}
 /* ----- 보석 유리병: 지난 날의 블록을 모두 모아 담아요 ----- */
 /* 따로 저장하지 않고 기록(세션)에서 날마다 다시 세요. 기록을 고치거나 지우면 병 안의 블록도 같이 맞춰지고, 가족 동기화도 그대로 돼요 */
 const GOLD=['#FFD23F','#C98A0B'];
@@ -2385,7 +2388,7 @@ function shCpn(){const t=SH,nm=t.m==='kid'||t.m==='mom';return `<div class="shh"
  ${nm?`<input type="text" id="cpT" maxlength="24" value="${esc(t.n||'')}" placeholder="${t.m==='kid'?'예: 친구랑 놀이터 가기':'예: 주말 늦잠 쿠폰'}" aria-label="보상 이름">`:`<div class="j" style="font-size:18px">${esc(t.n)}</div>`}
  <div class="row mt" style="justify-content:center;gap:16px"><button class="btn" style="width:52px;font-size:22px;padding:0" data-a="cpStep" data-id="-5" aria-label="줄이기">−</button><span class="j" style="font-size:26px;color:#7A5B00;min-width:84px;text-align:center">✦ ${t.g}</span><button class="btn" style="width:52px;font-size:22px;padding:0" data-a="cpStep" data-id="5" aria-label="늘리기">+</button></div>
  <button class="btn pri full mt" data-a="cpSave">${{kid:'엄마에게 보내기',mom:'Gold Shop에 올리기',count:'아이에게 물어보기',price:'저장'}[t.m]}</button>`}
-const APPV='1월 1일';
+const APPV='1월 2일';
 /* 테마 미리 보기: 보는 상태는 U.mp에만 두고 아이 기록(S)은 건드리지 않아요 */
 const mpSets=()=>[['basic','Basic'],...Object.keys(RTH).flatMap(t=>RTH[t].set?RTH[t].set.filter(x=>RSET[x].it.some(q=>q[0]==='o')).map(x=>[x,RSET[x].n]).concat(RTH[t].story?[['@st','Story']]:[]):[[t,RTH[t].n]])];
 const mpIt=id=>(RSET[id]||thD(id)).it;
@@ -3207,7 +3210,7 @@ const A={
  confSave:()=>{try{const c=parseConf($('#confIn').value);lsSet(LSC,c);fbStart().then(render);toast('저장했어요. 로그인해 주세요.')}catch(e){toast('설정을 읽지 못했어요: '+e.message)}},
  login:async()=>{try{await FB.Au.signInWithEmailAndPassword(FB.auth,$('#lgE').value.trim(),$('#lgP').value);toast('로그인했어요')}catch(e){toast(/invalid|wrong|user-not-found/.test(e.code||'')?'이메일이나 비밀번호가 맞지 않아요':'로그인 실패: '+(e.code||e.message))}},
  logout:async()=>{if(!confirm('로그아웃할까요? 이 기기의 기록은 그대로 남아요.'))return;await FB.Au.signOut(FB.auth);render()},
- syncNow:async()=>{flush();FB.full=false;listen();await extLoad();toast('다시 불러왔어요');render()},
+ syncNow:async()=>{flush();FB.full=false;listen();plListen();await extLoad();toast('다시 불러왔어요');render()},
  export:()=>{const b=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='우리집하루_백업_'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)},
  import:()=>$('#fileIn').click()};
 Object.assign(A,JAR_A,REC_A,RW_A);
