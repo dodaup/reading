@@ -393,7 +393,7 @@ async function loadStore(){
 function saveLocal(){IDX=null;IDXT++;persist('state')}
 function getObj(coll,id){return coll==='settings'?S.settings:S[coll][id]}
 function setObj(coll,id,o){if(coll==='settings')S.settings=Object.assign(blank().settings,o);else S[coll][id]=o}
-function put(coll,o,quiet){if(coll==='items'&&o.gone&&o.hold&&o.hold!=='none')o.gone='';if(coll==='items'&&P0&&o.type==='book'&&!o.pb&&!o.pj)pastFill(o);o.upd=now();setObj(coll,o.id,o);markDirty(coll,o.id);if(!quiet)saveLocal()}
+function put(coll,o,quiet){if(coll==='items'&&o.gone&&o.hold&&o.hold!=='none')o.gone='';if(coll==='items'&&P0&&o.type==='book'&&!o.pb&&!o.pj)pastFill(o);o.upd=Math.max(now(),(+o.upd||0)+1,(+(getObj(coll,o.id)||{}).upd||0)+1);setObj(coll,o.id,o);markDirty(coll,o.id);if(!quiet)saveLocal()}
 function remove(coll,id){const o=getObj(coll,id);if(!o)return;const t={id,del:1,upd:now()};if(o.pid)t.pid=o.pid;if(o.created)t.created=o.created;S[coll][id]=t;markDirty(coll,id);saveLocal()}
 const prof=id=>{const p=S.profiles[id];return p&&!p.del?p:null};
 const profs=()=>vals(S.profiles).sort((a,b)=>(a.ord||0)-(b.ord||0));
@@ -431,6 +431,21 @@ async function fbStart(){
  }catch(e){console.error(e);setSync('error','Firebase를 불러오지 못했어요 ('+(e.message||e)+')')}}
 function stopListen(){if(FB.unsub){FB.unsub();FB.unsub=null}}
 function mergeOne(key,r){const i=key.indexOf('~');const coll=key.slice(0,i),id=key.slice(i+1);if(!['profiles','items','folders','entries','daily','px','spk','settings'].includes(coll))return false;const l=getObj(coll,id);if(!l||(r.upd||0)>(l.upd||0)){setObj(coll,id,r);return true}return false}
+/* 다른 기기가 예전 것을 늦게 올려 클라우드가 더 옛것이면, 이 기기의 새것을 다시 올려요 */
+function healOne(key,r){const i=key.indexOf('~'),coll=key.slice(0,i),id=key.slice(i+1);if(!['profiles','settings','folders','items','entries'].includes(coll))return;const l=getObj(coll,id);if(!l||!(l.upd>(+(r&&r.upd)||0)))return;const sh=shard(coll,l);if(Q[sh]&&Q[sh][key])return;markDirty(coll,id)}
+/* 학습계획이 클라우드(=daily앱이 읽는 곳)에 그대로 있는지 확인 */
+const plSig=L=>JSON.stringify((L||[]).filter(plOk).map(p=>{const f=s=>s.map(r=>[r.k,r.w]);return[p.ym,p.a,p.b,p.c,f(p.s),(p.x||[]).map(x=>[x.m,f(x.s)])]}));
+let PLC={st:'',t:0,bad:[],e:''},plcB=0;
+async function plCheck(fix){if(plcB||!FB.user||!FB.db)return;plcB=1;const o=PLC.st+PLC.bad.join()+PLC.e;try{const g=async()=>{const d=await FB.F.getDoc(FB.F.doc(FB.db,'fam','main','d','meta'));return(d.exists()&&d.data().it)||{}},cmp=it=>profs().filter(p=>(p.plans||[]).length&&plSig(p.plans)!==plSig((it['profiles~'+p.id]||{}).plans)).map(p=>p.id);
+  let it=await g(),bad=cmp(it);if(bad.length){for(const id of bad){const p=prof(id),r=it['profiles~'+id];if(r&&(+r.upd||0)>(+p.upd||0)&&!fix){if(mergeOne('profiles~'+id,r)){saveLocal();render()}}else if(fix||!r||(+p.upd||0)>=(+r.upd||0)){p.upd=Math.max(now(),(+(r&&r.upd)||0)+1);markDirty('profiles',id)}}saveLocal();
+   for(let i=0;i<20&&flushing;i++)await new Promise(r=>setTimeout(r,300));await flush();bad=cmp(await g())}
+  PLC={st:bad.length?'bad':'ok',t:now(),bad,e:bad.length?FB.msg||'':''}}catch(e){console.warn('plan check',e);PLC={st:'err',t:now(),bad:[],e:e.message||String(e)}}
+ plcB=0;if(PLC.st+PLC.bad.join()+PLC.e!==o&&U.tab==='stats'&&U.st.view==='plan'&&U.st.pl!=='set')render()}
+const plSync=pid=>{if(!plans(pid).length)return '';const box=(c,b,t,x)=>`<div class="row" style="gap:8px;margin-top:8px;background:${b};color:${c};border-radius:12px;padding:8px 12px;font-size:13px"><span class="sp">${t}</span>${x||''}</div>`,re='<button class="chip" data-a="plRe">다시 보내기</button>';
+ if(!FB.user)return box('#8A5A12','#FDF3DF','동기화에 로그인해야 계획이 daily앱에 가요');if(!PLC.st)return box('#77716B','#F5F1EE','daily앱에 계획이 갔는지 확인하는 중…');if(PLC.st==='err'||PLC.bad.includes(pid))return box('#9A3F36','#FBE9E6','계획이 아직 daily앱에 가지 않았어요'+(PLC.e?`<br><span style="font-size:12px">${esc(PLC.e)}</span>`:''),re);
+ const t=today(),r=(plLive(pid,t)||[]).filter(x=>x.v).map(x=>esc(x.n||plC(x.k).s)+' '+fmtMin(x.v)).join(' · '),K=DD&&DD.kids&&Object.values(DD.kids).filter(k=>!k.del),L=K&&K.find(k=>k.rp===pid);
+ if(K&&K.length&&!L)return box('#9A3F36','#FBE9E6',`daily앱에서 ${esc((prof(pid)||{}).name||'')}와(과) 연결된 아이가 없어요. daily앱 설정에서 독서앱 아이를 연결해 주세요`);
+ return box('#1F6B53','#E8F6F0',`✓ daily앱에 보낸 계획 · 오늘(${WD[parseD(t).getDay()]})${L?' · '+esc(L.name||''):''}<br>${r||'오늘은 계획이 없어요'}`,re)};
 function listen(){
  stopListen();setSync('syncing');const F=FB.F;
  if(!localStorage.getItem('rd2_px')){localStorage.removeItem(LSY);localStorage.setItem('rd2_px','1')}
@@ -440,14 +455,14 @@ function listen(){
  let initial=true;const seen={};
  FB.unsub=F.onSnapshot(q,snap=>{
   let maxU=+localStorage.getItem(LSY)||0,changed=false;
-  let jlCh=false;snap.docChanges().forEach(ch=>{const d=ch.doc.data();if(d.jl&&!JLUP){JLD=Object.assign(JLD||{},d.jl);jlCh=true}if((d.u||0)>maxU)maxU=d.u;const it=d.it||{};for(const k in it){seen[k]=it[k].upd||0;if(mergeOne(k,it[k]))changed=true}});
+  let jlCh=false;snap.docChanges().forEach(ch=>{const d=ch.doc.data();if(d.jl&&!JLUP){JLD=Object.assign(JLD||{},d.jl);jlCh=true}if((d.u||0)>maxU)maxU=d.u;const it=d.it||{};for(const k in it){seen[k]=it[k].upd||0;if(mergeOne(k,it[k]))changed=true;else if(!snap.metadata.fromCache&&!ch.doc.metadata.hasPendingWrites)healOne(k,it[k])}});
   if(initial&&!snap.metadata.fromCache){initial=false;if(first){
    for(const coll of ['profiles','items','folders','entries','daily','px','spk'])for(const id in S[coll]){const k=coll+'~'+id;if(!(k in seen)||(S[coll][id].upd||0)>seen[k])markDirty(coll,id)}
    if(!('settings~settings' in seen)||(S.settings.upd||0)>seen['settings~settings'])markDirty('settings','settings')}}
   if(!snap.metadata.fromCache)localStorage.setItem(LSY,maxU);
   if(jlCh){persist('jl');if(sheetStack.length)renderSheet()}
   if(changed){migrateRec();psFillAll();saveLocal();render();SPK.refresh()}
-  setSync(Object.keys(Q).length?'syncing':'on');flush();
+  setSync(Object.keys(Q).length?'syncing':'on');flush();if(!PLC.st&&!snap.metadata.fromCache)setTimeout(plCheck,1500);
  },err=>{console.error(err);setSync('error',err.code==='permission-denied'?'권한이 없어요. 보안 규칙의 UID를 확인해 주세요.':(err.message||err.code))});
 }
 let flushing=false,ft=null;
@@ -1147,7 +1162,7 @@ const plNo=(ym,t)=>`<div class="mut" style="margin:14px 0 8px;text-align:center"
 const plTi=ym=>`${yG(ym.slice(0,4))} ${+ym.slice(5)}월`;
 function statsPlan(pids){if(pids.length!==1)return `<div class="card"><div class="h">누구의 계획을 볼까요?</div><div class="chips" style="margin-top:8px">${profs().map(p=>`<button class="chip" data-a="pick" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div></div>`;
  const pid=pids[0],v=U.st.pl||'mon',t=today(),ym=U.st.pm||t.slice(0,7);if(v==='mon'||v==='wk'||v==='day')setTimeout(()=>dxLoad(pid,[...new Set([ym,(U.st.pd||t).slice(0,7)])]),0);
- return `<div class="chips" style="margin-top:10px">${[['mon','월간'],['wk','주별'],['day','하루'],['yr','연간 목표'],['set','계획 세우기']].map(x=>pChip('plV',x[0],x[1],v===x[0])).join('')}</div>`+(v==='wk'?plWeek(pid,ym):v==='day'?plDay(pid,U.st.pd||t):v==='yr'?plYear(pid):v==='set'?plEdit(pid):plMon(pid,ym))}
+ return `<div class="chips" style="margin-top:10px">${[['mon','월간'],['wk','주별'],['day','하루'],['yr','연간 목표'],['set','계획 세우기']].map(x=>pChip('plV',x[0],x[1],v===x[0])).join('')}</div>`+(v==='set'||v==='yr'?'':plSync(pid))+(v==='wk'?plWeek(pid,ym):v==='day'?plDay(pid,U.st.pd||t):v==='yr'?plYear(pid):v==='set'?plEdit(pid):plMon(pid,ym))}
 function plMon(pid,ym){const t=today(),S0=plSet(pid,ym);let h=`<div class="card">${pNav('l',false,ym>=ymAdd(t.slice(0,7),12),plTi(ym))}`;if(!S0){const l=ym>=t.slice(0,7)&&plLive(pid,ym===t.slice(0,7)?t:ym+'-01');return h+plNo(ym,l?'이 달의 계획이 아직 없어서 앞 계획의 하루 시간을 이어 쓰고 있어요':'이 달에는 계획이 없어요')+'</div>'}
  const{p,D,W,all,e3,pl,ac,rt,nm}=S0,L=D.filter(d=>d<=t),R=D.length-L.length,end=!R,st=!L.length;
  h+=`<div class="lab" style="text-align:center">${p.n?esc(p.n)+' · ':''}${+p.a.slice(5,7)}.${+p.a.slice(8)}~${+p.b.slice(5,7)}.${+p.b.slice(8)} (${D.length}일)</div>`;
@@ -1208,7 +1223,8 @@ const PLA={
  plPrev:()=>{const l=plans(PLD.pid).filter(p=>p.ym<PLD.ym).sort((a,b)=>a.ym<b.ym?1:-1)[0];if(!l)return toast('아직 지난 계획이 없어요');PLD.s=plCp(l.s);PLD.x=[];PLD.wk='';PLD.d7=l.s.some(r=>r.w.slice(0,5).some(v=>v!==r.w[0])||r.w[5]!==r.w[6]);render();toast(`${+l.ym.slice(5)}월 계획을 가져왔어요`)},
  plFill:()=>{const m=ymAdd(today().slice(0,7),-1),n=tDays([PLD.pid],m+'-01',mEnd(m));if(!n)return toast('지난달 기록이 없어요');for(const r of plTgt())if(ALLC[r.k])r.w=Array(7).fill(Math.round(tMin([PLD.pid],m+'-01',mEnd(m),r.k)/n/10)*10);render()},
  plSave:()=>{const D=PLD;if(D.a>D.b)return toast('끝나는 날이 시작하는 날보다 앞이에요');if(!D.s.some(r=>r.w.some(v=>v>0)))return toast('하루 계획 시간을 정해 주세요');const Ws=new Set(plDays(D.a,D.b).map(d=>addD(d,-plWd(d)))),o={ym:D.ym,n:D.n.trim(),a:D.a,b:D.b,c:D.c||today(),s:plCp(D.s),x:D.x.filter(x=>Ws.has(x.m)&&JSON.stringify(x.s)!==JSON.stringify(D.s)).map(x=>({m:x.m,s:plCp(x.s)}))};
-  plPut(D.pid,P=>{P.plans=(P.plans||[]).filter(p=>p.ym!==o.ym).concat([o]).sort((a,b)=>a.ym<b.ym?-1:1)});U.st.pm=D.ym;U.st.pl='mon';PLD=null;render();scrollTo(0,0);toast(`${+o.ym.slice(5)}월 계획을 저장했어요`)},
+  plPut(D.pid,P=>{P.plans=(P.plans||[]).filter(p=>p.ym!==o.ym).concat([o]).sort((a,b)=>a.ym<b.ym?-1:1)});U.st.pm=D.ym;U.st.pl='mon';PLD=null;render();scrollTo(0,0);toast(`${+o.ym.slice(5)}월 계획을 저장했어요`);PLC.st='';setTimeout(()=>plCheck(),1500)},
+ plRe:()=>{PLC={st:'',t:0,bad:[],e:''};render();plCheck(1).then(()=>toast(PLC.st==='ok'?'계획을 다시 보냈어요':'계획을 보내지 못했어요'))},
  plDel:()=>{if(!PLD.del1){PLD.del1=1;render();return}const D=PLD;plPut(D.pid,P=>{P.plans=(P.plans||[]).filter(p=>p.ym!==D.ym)});U.st.pm=D.ym;U.st.pl='mon';PLD=null;render();toast('계획을 지웠어요')}};
 function plMove(c,n){const t=today(),ym=U.st.pm||t.slice(0,7);if(c==='l'){U.st.pm=ymAdd(ym,n);U.st.pw=''}
  else if(c==='d'){U.st.pd=addD(U.st.pd||t,n);U.st.pm=U.st.pd.slice(0,7)}else if(c==='g')U.st.pyr=Math.max(2027,+U.st.pyr||+t.slice(0,4))+n
