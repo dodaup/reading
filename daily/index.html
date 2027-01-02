@@ -603,7 +603,7 @@ function listen(){if(FB.unsub)FB.unsub();setSync('syncing');const F=FB.F;const l
  const q=F.query(F.collection(FB.db,'fam','daily','d'),F.where('u','>',Math.max(0,last-600000)));
  FB.unsub=F.onSnapshot(q,snap=>{let mx=lsGet(LSY,0),ch=false;
   snap.docChanges().forEach(c=>{const d=c.doc.data();if((d.u||0)>mx)mx=d.u;const it=d.it||{};for(const k in it)if(mergeOne(k,it[k]))ch=true});if(ch)cpnSync();
-  lsSet(LSY,mx);if(!snap.metadata.fromCache)for(const x of kids())ensureSchool(x);if(ch){saveLocal();if(!document.querySelector('#sheet.on'))render()}setSync(Object.keys(Q).length?'syncing':'on');flush()},
+  lsSet(LSY,mx);if(!snap.metadata.fromCache)FB.seen=1;if(ch&&RD.ok)sessFixQ();if(!snap.metadata.fromCache)for(const x of kids())ensureSchool(x);if(ch){saveLocal();if(!document.querySelector('#sheet.on'))render()}setSync(Object.keys(Q).length?'syncing':'on');flush()},
  err=>{console.error(err);setSync('error',err.code==='permission-denied'?'권한이 없어요. Firebase 보안 규칙에서 fam/daily 경로를 허용해 주세요.':(err.message||err.code))})}
 let flT=null,flushing=false;function schedFlush(){clearTimeout(flT);flT=setTimeout(flush,600)}
 async function flush(){if(flushing||!FB.user||!navigator.onLine||!Object.keys(Q).length)return;flushing=true;let fail=false;
@@ -630,13 +630,24 @@ let plUn=null,plRT=null;
 function plDraw(n){clearTimeout(plRT);if(U.view==='timer'||document.querySelector('#sheet.on')||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')){if(n<60)plRT=setTimeout(()=>plDraw(n+1),5000);return}plRT=setTimeout(render,200)}
 function rdLive(id,it){if(id==='meta'){const o=JSON.stringify(PLN);rdMeta(it);return JSON.stringify(PLN)!==o}if(!RD.ok)return false;const c=id.startsWith('ent_')?'entries':id.startsWith('items_')?'items':id.startsWith('day_')?'daily':'';if(!c)return false;const M=RD[c],P=new Set(vals(S.kids).map(k=>k.rp).filter(Boolean));let ch=false;
  for(const k in it){const v=it[k];if(!v||!v.id||!k.startsWith(c+'~'))continue;const ds=Object.getOwnPropertyDescriptor(M,v.id),al=!!(ds&&ds.get);if(v.del){if(al?v.to&&M[v.id]!==M[v.to]:ds&&(+v.upd||0)>=(+M[v.id].upd||0)){rdAl(M,v.id,v.to);ch=true}continue}if(al)delete M[v.id];const o=M[v.id];if(c==='entries'&&!P.has(v.pid)||c==='daily'&&!P.has(String(v.id).split('|')[0]))continue;if(!o||(+v.upd||0)>(+o.upd||0)){M[v.id]=v;ch=true}}return ch}
-/* 독서앱에서 기록의 책을 다른 책으로 바꾸면, 여기 날짜별 기록도 같은 책으로 맞춰요 (기록 번호 lid로 찾아요) */
+/* 독서앱에서 기록의 책을 다른 책으로 바꾸면, 여기 날짜별 기록도 같은 책으로 맞춰요.
+   기록 번호(lid)로 찾고, 번호가 없거나 안 맞으면 같은 날·같은 시각에 여기서 보낸 기록 가운데 주인 없는 것 하나로 찾아요 */
 let sfT=null;
-function sessFixQ(){clearTimeout(sfT);sfT=setTimeout(()=>{if(document.querySelector('#sheet.on'))return sessFixQ();try{if(sessFix())plDraw(0)}catch(e){console.warn('sess fix',e)}},2500)}
-function sessFix(){if(!RD.ok||!FB.user)return 0;const M=new Map();for(const e of Object.values(RD.entries))if(e&&!e.del)for(const l of e.logs||[]){const o=M.get(l.id);if(!o||(+e.upd||0)>=(+o.upd||0))M.set(l.id,e)}let n=0;
- for(const s0 of vals(S.sess)){const ch=(s0.rds||[]).map((r,i)=>[i,r,M.get(r.lid)]).filter(([,r,e])=>e&&r.id&&e.itemId!==r.id&&RD.items[e.itemId]&&RD.items[e.itemId]!==RD.items[r.id]);if(!ch.length)continue;
-  const s=JSON.parse(JSON.stringify(s0));for(const[i,r,e]of ch){const x=(s.books||[]).find(b=>b.id===r.id);if(x){if((s.books||[]).some(b=>b!==x&&b.id===e.itemId))s.books=s.books.filter(b=>b!==x);else x.id=e.itemId}s.rds[i]=Object.assign({},r,{id:e.itemId,eid:e.id})}
-  const T=s.rds.map(r=>(RD.items[r.id]||{}).title||'');s.rdT=T.length>1?T[0]+' 외 '+(T.length-1)+'권':T[0]||'';put('sess',s);n++}
+function sessFixQ(){clearTimeout(sfT);sfT=setTimeout(()=>{if(!FB.seen||document.querySelector('#sheet.on'))return sessFixQ();try{if(sessFix())plDraw(0)}catch(e){console.warn('sess fix',e)}},600)}
+function sessFix(){if(!RD.ok||!FB.user)return 0;const M=new Map(),DL={},B=id=>RD.items[id],same=(a,b)=>a===b||!!B(a)&&B(a)===B(b);let n=0;
+ for(const e of Object.values(RD.entries))if(e&&!e.del)for(const l of e.logs||[]){const o=M.get(l.id);if(!o||(+e.upd||0)>=(+o.e.upd||0))M.set(l.id,{e,l})}
+ const SS=vals(S.sess).filter(s=>(item(s.it)||{}).rcat&&(s.books||[]).length),used=new Set();for(const s of SS)for(const r of s.rds||[])used.add(r.lid);
+ for(const{e,l}of M.values())if(l.dl&&!used.has(l.id)){const k=e.pid+'|'+e.cat+'|'+l.date;(DL[k]=DL[k]||[]).push({e,l})}
+ for(const s0 of SS){const rp=(S.kids[s0.kid]||{}).rp,cat=item(s0.it).rcat;if(!rp)continue;const s=JSON.parse(JSON.stringify(s0));s.rds=s.rds||[];let ch=0;
+  const own=new Map(),free=s.rds.filter(r=>{const x=s.books.find(b=>!own.has(b)&&b.id===r.id);if(x)own.set(x,r);return !x}),left=s.books.filter(b=>!own.has(b));
+  if(free.length===1&&left.length===1)own.set(left[0],free[0]);
+  for(const x of s.books.slice()){let r=own.get(x),m=r&&M.get(r.lid);
+   if(!m){const k=rp+'|'+cat+'|'+s.date,t=hm2(minOf(s.st)|0),L=(DL[k]||[]).filter(o=>!used.has(o.l.id)&&(!o.l.t||o.l.t===t)),c=L.filter(o=>same(o.e.itemId,x.id)),lost=s.books.filter(b=>{const q=own.get(b);return !(q&&M.get(q.lid))&&!L.some(o=>same(o.e.itemId,b.id))});
+    const o=c[0]||(lost.length===1&&lost[0]===x&&(()=>{const z=L.filter(o=>!s.books.some(b=>same(b.id,o.e.itemId)));return z.length===1?z[0]:null})());
+    if(!o||same(o.e.itemId,x.id))continue;m=o;used.add(o.l.id);if(!r){r={eid:o.e.id,lid:o.l.id,wasDone:!!x.done,id:x.id};s.rds.push(r);own.set(x,r)}else r.lid=o.l.id}
+   const id=m.e.itemId;if(!B(id)||same(id,x.id)&&same(id,r.id))continue;r.id=id;r.eid=m.e.id;ch=1;
+   if(s.books.some(b=>b!==x&&same(b.id,id)))s.books=s.books.filter(b=>b!==x);else x.id=id}
+  if(!ch)continue;const T=s.books.map(b=>(B(b.id)||{}).title||'');s.rdT=T.length>1?T[0]+' 외 '+(T.length-1)+'권':T[0]||'';put('sess',s);n++}
  return n}
 function plListen(){if(!FB.user||!FB.F||!FB.F.onSnapshot||plUn)return;const F=FB.F;let un1=null,un2=null;const er=e=>{console.warn('rd live',e);if(un1)un1();if(un2)un2();plUn=null},on=(d,c)=>{try{if(rdLive(d.id,d.data().it||{})){plDraw(0);sessFixQ()}}catch(e){console.warn('rd live',e)}};
  plUn=()=>{if(un1)un1();if(un2)un2()};
@@ -2410,7 +2421,7 @@ function shCpn(){const t=SH,nm=t.m==='kid'||t.m==='mom';return `<div class="shh"
  ${nm?`<input type="text" id="cpT" maxlength="24" value="${esc(t.n||'')}" placeholder="${t.m==='kid'?'예: 친구랑 놀이터 가기':'예: 주말 늦잠 쿠폰'}" aria-label="보상 이름">`:`<div class="j" style="font-size:18px">${esc(t.n)}</div>`}
  <div class="row mt" style="justify-content:center;gap:16px"><button class="btn" style="width:52px;font-size:22px;padding:0" data-a="cpStep" data-id="-5" aria-label="줄이기">−</button><span class="j" style="font-size:26px;color:#7A5B00;min-width:84px;text-align:center">✦ ${t.g}</span><button class="btn" style="width:52px;font-size:22px;padding:0" data-a="cpStep" data-id="5" aria-label="늘리기">+</button></div>
  <button class="btn pri full mt" data-a="cpSave">${{kid:'엄마에게 보내기',mom:'Gold Shop에 올리기',count:'아이에게 물어보기',price:'저장'}[t.m]}</button>`}
-const APPV='1월 2일 23시 40분';
+const APPV='1월 3일 0시 20분';
 /* 테마 미리 보기: 보는 상태는 U.mp에만 두고 아이 기록(S)은 건드리지 않아요 */
 const mpSets=()=>[['basic','Basic'],...Object.keys(RTH).flatMap(t=>RTH[t].set?RTH[t].set.filter(x=>RSET[x].it.some(q=>q[0]==='o')).map(x=>[x,RSET[x].n]).concat(RTH[t].story?[['@st','Story']]:[]):[[t,RTH[t].n]])];
 const mpIt=id=>(RSET[id]||thD(id)).it;
