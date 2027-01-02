@@ -623,8 +623,15 @@ const rngQ=(path,pre)=>{const F=FB.F;return F.query(F.collection(FB.db,...path),
 const rdPut=(M,v)=>{const o=M[v.id];if(!o||(+v.upd||0)>=(+o.upd||0))M[v.id]=v};const rdClean=M=>{for(const k in M)if(M[k].del)delete M[k];return M};
 function rdMeta(it){RD.profiles=[];RD.folders=[];for(const k in it){const v=it[k];if(!v||v.del)continue;if(k.startsWith('profiles~'))RD.profiles.push(v);if(k==='settings~settings')RD.settings=v;if(k.startsWith('folders~')&&v.k==='lib')RD.folders.push(v)}
   RD.profiles.sort((a,b)=>(a.ord||0)-(b.ord||0));plansIn();}
-/* 학습계획: 앱이 열려 있는 동안 독서앱에서 바꾸면 바로 따라와요 */
-let plUn=null;function plListen(){if(!FB.user||!FB.F||!FB.F.onSnapshot||plUn)return;const F=FB.F;plUn=F.onSnapshot(F.doc(FB.db,'fam','main','d','meta'),d=>{if(!d.exists()||d.metadata&&d.metadata.fromCache)return;const o=JSON.stringify(PLN);try{rdMeta(d.data().it||{})}catch(e){return console.warn('plan',e)}if(JSON.stringify(PLN)!==o&&U.view!=='timer'&&!document.querySelector('#sheet.on')&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||''))render()},e=>{console.warn('plan',e);plUn=null})}
+/* 앱이 열려 있는 동안 독서앱·다른 기기에서 바뀐 계획과 책 기록을 바로 받아요 (보석·골드·책장이 늦게 바뀌지 않게) */
+let plUn=null,plRT=null;
+function plDraw(n){clearTimeout(plRT);if(U.view==='timer'||document.querySelector('#sheet.on')||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')){if(n<60)plRT=setTimeout(()=>plDraw(n+1),5000);return}plRT=setTimeout(render,200)}
+function rdLive(id,it){if(id==='meta'){const o=JSON.stringify(PLN);rdMeta(it);return JSON.stringify(PLN)!==o}if(!RD.ok)return false;const c=id.startsWith('ent_')?'entries':id.startsWith('items_')?'items':id.startsWith('day_')?'daily':'';if(!c)return false;const M=RD[c],P=new Set(vals(S.kids).map(k=>k.rp).filter(Boolean));let ch=false;
+ for(const k in it){const v=it[k];if(!v||!v.id||!k.startsWith(c+'~'))continue;const o=M[v.id];if(v.del){if(o&&(+v.upd||0)>=(+o.upd||0)){delete M[v.id];ch=true}continue}if(c==='entries'&&!P.has(v.pid)||c==='daily'&&!P.has(String(v.id).split('|')[0]))continue;if(!o||(+v.upd||0)>(+o.upd||0)){M[v.id]=v;ch=true}}return ch}
+function plListen(){if(!FB.user||!FB.F||!FB.F.onSnapshot||plUn)return;const F=FB.F;let un1=null,un2=null;const er=e=>{console.warn('rd live',e);if(un1)un1();if(un2)un2();plUn=null},on=(d,c)=>{try{if(rdLive(d.id,d.data().it||{}))plDraw(0)}catch(e){console.warn('rd live',e)}};
+ plUn=()=>{if(un1)un1();if(un2)un2()};
+ un1=F.onSnapshot(F.doc(FB.db,'fam','main','d','meta'),d=>{if(d.exists()&&!(d.metadata&&d.metadata.fromCache))on(d)},er);
+ un2=F.onSnapshot(F.query(F.collection(FB.db,'fam','main','d'),F.where('u','>',now()-600000)),q=>{if(q.metadata&&q.metadata.fromCache)return;q.docChanges().forEach(c=>{if(c.type!=='removed'&&c.doc.id!=='meta')on(c.doc)})},er)}
 async function rdLoad(){if(!FB.user)return;const F=FB.F;
  try{const m=await F.getDoc(F.doc(FB.db,'fam','main','d','meta'));const it=(m.exists()&&m.data().it)||{};
   if(m.exists())rdMeta(it);
@@ -2388,7 +2395,7 @@ function shCpn(){const t=SH,nm=t.m==='kid'||t.m==='mom';return `<div class="shh"
  ${nm?`<input type="text" id="cpT" maxlength="24" value="${esc(t.n||'')}" placeholder="${t.m==='kid'?'예: 친구랑 놀이터 가기':'예: 주말 늦잠 쿠폰'}" aria-label="보상 이름">`:`<div class="j" style="font-size:18px">${esc(t.n)}</div>`}
  <div class="row mt" style="justify-content:center;gap:16px"><button class="btn" style="width:52px;font-size:22px;padding:0" data-a="cpStep" data-id="-5" aria-label="줄이기">−</button><span class="j" style="font-size:26px;color:#7A5B00;min-width:84px;text-align:center">✦ ${t.g}</span><button class="btn" style="width:52px;font-size:22px;padding:0" data-a="cpStep" data-id="5" aria-label="늘리기">+</button></div>
  <button class="btn pri full mt" data-a="cpSave">${{kid:'엄마에게 보내기',mom:'Gold Shop에 올리기',count:'아이에게 물어보기',price:'저장'}[t.m]}</button>`}
-const APPV='1월 2일';
+const APPV='1월 2일 오후';
 /* 테마 미리 보기: 보는 상태는 U.mp에만 두고 아이 기록(S)은 건드리지 않아요 */
 const mpSets=()=>[['basic','Basic'],...Object.keys(RTH).flatMap(t=>RTH[t].set?RTH[t].set.filter(x=>RSET[x].it.some(q=>q[0]==='o')).map(x=>[x,RSET[x].n]).concat(RTH[t].story?[['@st','Story']]:[]):[[t,RTH[t].n]])];
 const mpIt=id=>(RSET[id]||thD(id)).it;
