@@ -768,7 +768,7 @@ function readRange(){const sh=U.sh,o=sh.roff||0,t=today();
   case 'range':{let a=sh.rfrom||t.slice(0,8)+'01',b=sh.rto||t;if(a>b)[a,b]=[b,a];return[a,b,fmtD(a)+' ~ '+fmtD(b)]}}
  return['0000-00-00','9999-12-31','전체 기간']}
 function shelfBooks(){
- const sh=U.sh,q=sh.q.trim().toLowerCase(),dm=doneByMap(),rd={};
+ const sh=U.sh,q=sh.q.trim().toLowerCase(),SM=seenMaps(),dm=SM.rd,rd={};
  const pids=curPids(),CM={};let L=vals(S.items).filter(x=>x.type==='book');
  if(q){const has=new Set(vals(S.entries).map(e=>e.itemId));L=L.filter(b=>!isGone(b)||has.has(b.id))}else if(sh.tab==='all')L=L.filter(b=>!isGone(b));else if(sh.tab==='own')L=L.filter(b=>b.hold==='own'||wasOwn(b));else if(sh.tab==='lib'&&sh.lfolder==='__ret')L=L.filter(isRet).map(b=>b);else if(sh.tab==='lib'){L=L.filter(b=>b.hold==='lib');const lf=sh.lfolder;if(lf&&lf!=='__all'){if(lf==='__none')L=L.filter(b=>!(b.lf&&S.folders[b.lf]&&!S.folders[b.lf].del));else if(S.folders[lf]&&!S.folders[lf].del)L=L.filter(b=>b.lf===lf);else sh.lfolder='__all'}}else if(sh.tab==='wish')L=isJF(sh.folder)?L.filter(b=>b.jl===+sh.folder.slice(1)):sh.folder==='__allrec'?L.filter(b=>isRec(b)&&(b.hold==='wish'||b.hold==='lib')):L.filter(b=>inWish(b,sh.folder));
  else if(sh.tab==='read'){const[ra,rb]=readRange();for(const p of pids){const G=readIdx(p,sh.jp).G;for(const k in G)for(const x of G[k])if(x.d>=ra&&x.d<=rb){(CM[x.e.itemId]=CM[x.e.itemId]||[]).push(x);if(!rd[x.e.itemId]||x.d>rd[x.e.itemId])rd[x.e.itemId]=x.d}}const rk=rkOf();const li=rk==='jip'?jpIn(pids,ra,rb):null;L=L.filter(b=>(rd[b.id]||li&&li.has(b.id))&&(rk==='jip'||(b.lang==='ko')===(rk==='kor')))}
@@ -781,7 +781,7 @@ function shelfBooks(){
  if(sh.topic)L=L.filter(b=>tagsOf(b).includes(sh.topic));
  if(sh.series)L=L.filter(b=>b.series===sh.series);
  if(sh.unread===true)sh.unread='none';
- if(sh.unread==='none'){const hs=new Set(vals(S.entries).filter(e=>e.cat!=='jip').map(e=>e.itemId));L=L.filter(b=>!hs.has(b.id))}else if(sh.unread==='y')L=L.filter(b=>dm[b.id]);
+ if(sh.unread==='none'){const hs=new Set(vals(S.entries).filter(e=>e.cat!=='jip').map(e=>e.itemId));L=L.filter(b=>!hs.has(b.id)&&!dm[b.id])}else if(sh.unread==='y')L=L.filter(b=>dm[b.id]);
  else if(sh.unread){if(!prof(sh.unread))sh.unread='';else L=L.filter(b=>!(dm[b.id]&&dm[b.id].has(sh.unread)))}
  if(sh.missing)L=L.filter(b=>!b.pages||!b.kind||!b.area||((b.lang||'en')==='en'&&!b.ar));
  if(q)L=L.filter(b=>{const f={title:b.title,author:b.author,series:b.series}[sh.by];return (f!=null?String(f):[b.title,b.author,b.series,b.callno].join(' ')).toLowerCase().includes(q)});
@@ -789,7 +789,7 @@ function shelfBooks(){
  const key={done:b=>rd[b.id]||'',created:b=>b.created||0,title:b=>(b.title||'').toLowerCase(),author:b=>(b.author||'').toLowerCase(),series:b=>(b.series||' ').toLowerCase()+'|'+String(+b.seriesNo||0).padStart(5,'0'),ar:b=>b.ar===''?-1:+b.ar,rv:b=>b.rv==null?-1:+b.rv,sc:b=>b.sc==null?-1:+b.sc,jl:b=>b.jl?b.jl*1e6-(+b.rv||0):(sh.dir>0?9e9:-1),read:rc,area:b=>{const L=S.settings.areas||AREAS,i=L.indexOf(b.area);return String(i<0?99:i).padStart(2,'0')+(b.grade||9)+(b.rank?String(b.rank).padStart(4,'0'):'9999')+(b.title||'').toLowerCase()},rank:b=>b.rank?String(b.rank).padStart(4,'0')+(b.grade||9)+(KORD[b.kind]||9):(sh.dir>0?'\uffff':''),callno:b=>b.callno?String(b.callno).toLowerCase().replace(/\d+/g,n=>n.padStart(6,'0')):(sh.dir>0?'\uffff':'')}[sh.sort]||(b=>b.created);
  L.sort((a,b)=>{const x=key(a),y=key(b);return (x<y?-1:x>y?1:0)*sh.dir});
  if(sh.tab==='lib'&&sh.lfolder==='__ret'&&sh.sort==='created')L.sort((a,b)=>(b.ret||'').localeCompare(a.ret||''));
- return{L,dm,rd,CM}}
+ return{L,dm,rd,CM,js:SM.js}}
 /* 이 책을 몇 번 다 읽었는지 (보고 있는 아이 중 가장 많은 횟수) */
 const tms=id=>Math.max(0,...curPids().map(p=>{const X=readIdx(p,U.sh.tab==='read'&&U.sh.jp);return X.I[id]?X.K[X.I[id]].length:0}));
 const whereOf=b=>isGone(b)?'gone':b.hold==='lib'?'lib':b.hold==='own'?'own':b.hold==='wish'?'wish':isRet(b)?'ret':'none';
@@ -828,14 +828,14 @@ function jipList(L,CM){const sh=U.sh,ids=new Map(L.map((b,i)=>[b.id,i])),pids=cu
 function jipCardOf(id,ps){let h='';for(const p of ps)for(const e of jpEnts([p.id]).filter(e=>e.itemId===id&&(e.logs||[]).length).sort((a,b)=>jpSplit(a).z<jpSplit(b).z?1:-1).slice(0,5)){const x=jpSplit(e);h+=`<div style="padding:6px 0;border-top:1px solid var(--line)">${e.status==='done'?`<div style="font-size:13px"><b>${x.a!==x.z?mdN(x.a)+' ~ ':''}${mdN(x.z)}</b> · ${x.days}일${x.min?' · '+fmtMin(x.min):''}</div>${jpBar(x)}`:`<b style="font-size:13px">${+e.stop?'쉬는 중':'듣고 있어요'}</b>${jpNow(e)}`}${ps.length>1?`<div class="mut">${esc(p.name)}</div>`:''}</div>`}
  return h?`<div class="lab" style="margin-top:12px">집듣 · 실제로 들은 때</div><div class="card" style="margin-top:4px;padding:6px 14px">${h.replace('border-top:1px solid var(--line)','')}</div>`:''}
 function renderShelfList(){
- const el=$('#shelfList');if(!el)return;const{L,dm,rd,CM}=shelfBooks();const sh=U.sh;const ps=profs(),q_=!!sh.q.trim(),rt=sh.tab==='read'&&!q_;let gd=rd;
+ const el=$('#shelfList');if(!el)return;const{L,dm,rd,CM,js}=shelfBooks();const sh=U.sh;const ps=profs(),q_=!!sh.q.trim(),rt=sh.tab==='read'&&!q_;let gd=rd;
  const AC=rt?L.flatMap(b=>CM[b.id]||[]):[],cn=A=>{const n=A.filter(x=>x.n===1).length;return `${sh.jp?'끝까지 들음':'완독'} <b>${A.length}권</b> <span class="mut">새 책 ${n} · 반복 ${A.length-n}</span>`};
  {const c=$('#shcnt');if(c)c.innerHTML=rt?cn(AC):`<b>${q_?'찾은 책 ':''}${L.length}권</b>`}
  const sb=$('#selbar');if(sb){const nl=sh.sel?[...sh.sel].filter(id=>(item(id)||{}).hold==='lib').length:0,off=sh.sel&&sh.sel.size?'':'disabled';sb.className=sh.sel?'on':'';sb.innerHTML=sh.sel?`<div class="banner" style="background:var(--accbg);color:var(--accfg);margin:0;flex-wrap:wrap"><b class="sp">${sh.sel.size?sh.sel.size+'권 선택':'책을 눌러 골라 주세요'}</b><button class="btn sm" data-a="selAll">${L.length&&L.every(b=>sh.sel.has(b.id))?'선택 풀기':'모두 고르기'}</button><div style="display:flex;gap:6px;width:100%">${sh.tab==='lib'&&sh.lfolder==='__ret'?`<button class="btn pri sp" ${off} data-a="loanSel"><i class="ti ti-calendar"></i>다시 대출</button>`:sh.tab==='lib'||nl?`<button class="btn pri sp" ${nl?'':'disabled'} data-a="retSel"><i class="ti ti-arrow-back-up"></i>반납${nl?' '+nl+'권':''}</button>`:''}${rt?'':`<button class="btn danger sp" ${off} data-a="delSel"><i class="ti ti-trash"></i>삭제</button>`}<select class="sp" style="font-size:13px;min-width:0" data-ch="selAct" ${off}><option value="">다른 일 ▾</option><option value="loan">대출 체크</option><option value="series">시리즈 지정</option><option value="move">이동</option>${sh.tab==='lib'?'<option value="lf">도서관 폴더로 이동</option>':''}</select></div></div>`:''}
  if(!L.length&&q_){el.innerHTML=empty(shFs().length?'찾는 책이 없어요. 위의 필터를 지우고 다시 찾아보세요.':'모든 책장에서 찾았지만 없어요.');return}
  if(!L.length){el.innerHTML=empty(sh.tab==='read'&&sh.jp?'이 기간에 집듣한 책이 없어요.':sh.tab==='read'&&!shFs().length&&(sh.rp||'all')==='all'?'다 읽은 '+(rkOf()==='kor'?'한책':'영책')+'이 아직 없어요.':sh.tab==='read'&&sh.rp&&sh.rp!=='all'?'이 기간에 다 읽은 책이 없어요.':sh.tab==='lib'&&sh.lfolder==='__ret'?'반납한 책이 아직 없어요.':sh.tab==='lib'&&sh.lfolder&&sh.lfolder!=='__all'?'이 폴더에 대출 중인 책이 없어요.':sh.q||sh.lang||sh.ar!==''||sh.kind||sh.area||sh.topic||sh.series||sh.unread||sh.have||sh.missing?'조건에 맞는 책이 없어요.':'아직 책이 없어요. + 버튼으로 추가해 보세요.');return}
  if(rt&&sh.jp){el.innerHTML=jipList(L,CM);return}
- const dots=b=>{const s=dm[b.id];return s?`<div class="dots">${ps.filter(p=>s.has(p.id)).map(p=>`<i style="background:${pc(p).c}"></i>`).join('')}</div>`:''};
+ const ring1=p=>`<i style="box-sizing:border-box;width:11px;height:11px;background:#fff;border:2.5px solid ${pc(p).c};box-shadow:0 0 0 1px #fff"></i>`,dots=b=>{const s=dm[b.id],j=js[b.id];return s||j&&j.size?`<div class="dots">${ps.map(p=>s&&s.has(p.id)?`<i style="background:${pc(p).c}"></i>`:j&&j.has(p.id)?ring1(p):'').join('')}</div>`:''};
  const gtag=b=>sh.folder==='__allrec'&&b.grade?GN[b.grade]+' · ':'';
  const missT=b=>[!b.pages&&'쪽수',!b.kind&&'종류',!b.area&&'영역',(b.lang||'en')==='en'&&!b.ar&&'AR'].filter(Boolean).join('·');
  const meta=b=>sh.tab==='lib'&&sh.lfolder==='__ret'&&b.ret?rMD(b.ret)+' 반납':sh.missing?missT(b)+' 없음':rt&&gd[b.id]&&(sh.sort==='done'||sh.rg&&sh.rg!=='none')?(+gd[b.id].slice(5,7))+'/'+(+gd[b.id].slice(8)):sh.sort==='read'&&tms(b.id)?tms(b.id)+'번':sh.sort==='rv'?(b.rv!=null?'리뷰 '+fmtN(b.rv):''):sh.sort==='sc'?(b.sc!=null?'스크랩 '+fmtN(b.sc):''):sh.sort==='jl'?(b.jstage||''):sh.sort==='area'?gtag(b)+(b.area||'분야 없음'):sh.sort==='rank'&&b.rank?`${gtag(b)}${b.rank}위 · ${b.kind||''}`:sh.folder==='__allrec'&&b.grade&&sh.sort!=='callno'?GN[b.grade]+(b.ar?' · AR '+b.ar:''):sh.sort==='callno'&&b.callno?String(b.callno).replace(/^AR지수(\S+)\s*/,'AR$1 · '):[b.ar?'AR '+b.ar:'',b.series&&b.seriesNo?'#'+b.seriesNo:''].filter(Boolean).join(' ');
@@ -852,7 +852,7 @@ function renderShelfList(){
   /* 다시 읽은 책은 다시 읽은 달에도 나와요 */
   const G={};for(const x of AC)(G[gk(x.d)]=G[gk(x.d)]||[]).push(x);
   for(const k of Object.keys(G).sort().reverse()){gd={};for(const x of G[k])if(!gd[x.e.itemId]||x.d>gd[x.e.itemId])gd[x.e.itemId]=x.d;const A=L.filter(b=>gd[b.id]);if(sh.sort==='done')A.sort((a,b)=>(gd[a.id]<gd[b.id]?-1:gd[a.id]>gd[b.id]?1:0)*sh.dir);h+=`<div class="ghd"><b class="sp">${gl(k)}</b><span style="font-size:12px">${cn(G[k])}</span></div>`+block(A)}}
- if(ps.length>1)h+=`<div class="mut" style="margin-top:10px">${ps.map(p=>`<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${pc(p).c}"></i> ${esc(p.name)}`).join(' &nbsp;')} · 점은 다 읽은 사람</div>`;
+ if(ps.length>1||L.some(b=>js[b.id]&&js[b.id].size))h+=`<div class="mut" style="margin-top:10px">${ps.map(p=>`<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${pc(p).c}"></i> ${esc(p.name)}`).join(' &nbsp;')} · ● 다 읽음 · ○ 집듣으로 끝까지 들음</div>`;
  el.innerHTML=h}
 
 /* ---------- 보상: daily앱의 골드 · 보석병 · 쿠폰을 같이 봐요 (fam/daily/d/meta) ---------- */
@@ -1859,6 +1859,18 @@ function pastFind(it){if(!P0||!it||it.type==='video'||it.type==='wb')return -1;i
  const t=pnt(it.title);if(t.length<2)return -1;const c=P0.T.get((it.lang==='ko'?1:0)+t);if(!c)return -1;const a=sur(it.author),kr=/[가-힣]/.test(it.author||'');
  const ok=c.filter(i=>{const b=sur(P0.b[i][4]);if(!a.length||!b.length)return true;if(kr!==/[가-힣]/.test(P0.b[i][4]))return t.length>=8;return a.some(x=>b.some(y=>x===y||(kr&&(x.includes(y)||y.includes(x)))))});
  return ok.length?ok.slice().sort((x,y)=>P0.b[y][10].length-P0.b[x][10].length)[0]:-1}
+/* 책장 읽음 표시: 앱을 쓰기 전 기록에서 같은 책 찾기. 판본 이름·작가 이름·맨 앞 관사가 달라도 작가가 같으면 같은 책으로 봐요 */
+const pnl=(t,a)=>{t=String(t||'').toLowerCase().replace(/[‘’`]/g,"'").replace(/\([^()]*\)|\[[^\[\]]*\]/g,' ').replace(/\s*[:\-–,]\s*[^:]*(?:edition|판|영어|paperback|hardcover|페이퍼백|하드커버)\s*$/,' ').replace(/&/g,' and ');const w=sur(a);if(w.length>1&&!/[가-힣]/.test(a)){const n=w.join(' ');t=t.trim();if(t.startsWith(n)&&t.length>n.length+3)t=t.slice(n.length).replace(/^'s\b/,'')}return t.trim().replace(/^[\s:\-–]*/,'').replace(/^(?:the|a|an)\s+/,'').replace(/marvelous/g,'marvellous').replace(/[^0-9a-z가-힣]/g,'')};
+let PMK=null;
+function pastMk(){if(!P0||!psPid())return null;if(PMK&&PMK.v===PVER)return PMK;const X={},J={},ad=(M,k,o)=>{(M[k]=M[k]||[]).push(o)};P0.b.forEach(b=>{if(!b[10].length)return;const o={a:b[4],s:b[3]},g=b[0]?'k':'e',p=pnt(b[2]),q=pnl(b[2],b[4]);if(p)ad(X,g+p,o);if(q&&q!==p)ad(X,g+q,Object.assign({l:1},o))});
+ P0.j.forEach(x=>{const o={a:'',s:x[2]},p=pnt(x[1]),q=pnl(x[1],'');if((x[9]||[]).length){ad(J,p,o);if(q!==p)ad(J,q,o)}if((x[8]||[]).length){ad(X,'e'+p,o);if(q!==p)ad(X,'e'+q,o)}});return PMK={v:PVER,X,J,c:new Map()}}
+function pastSeen(it){const M=pastMk();if(!M||it.type!=='book')return 0;const ck=it.id+'|'+it.title+'|'+it.author+'|'+it.series+it.seriesNo,h=M.c.get(ck);if(h!=null)return h;const g=it.lang==='ko'?'k':'e',p=pnt(it.title),q=pnl(it.title,it.author),A=sur(it.author),kr=/[가-힣]/.test(it.author||''),
+  sok=o=>{const m=String(o.s||'').match(/^(.*?)\s*#\s*0*(\d+)$/);return !(m&&it.seriesNo&&it.series&&pnt(m[1])===pnt(it.series)&&+m[2]!==+it.seriesNo)},
+  au=o=>{const B=sur(o.a);if(!A.length||!B.length)return 1;if(kr!==/[가-힣]/.test(o.a))return /로알드|달/.test(it.author+o.a)&&/dahl/i.test(it.author+o.a)?2:p.length>=6?1:0;return A.some(x=>B.some(y=>x===y||(kr&&(x.includes(y)||y.includes(x)))))?2:0},
+  hit=(T,k,l)=>k.length>1&&(T[k]||[]).some(o=>sok(o)&&(l||o.l?au(o)===2||au(o)===1&&q.length>=10:au(o)>0));
+ let r=0;if(hit(M.X,g+p,0)||q!==p&&q.length>2&&hit(M.X,g+q,1))r=2;else if(g==='e'&&(p.length>3&&hit(M.J,p,0)||q!==p&&q.length>5&&(M.J[q]||[]).some(sok)))r=1;M.c.set(ck,r);return r}
+/* 누가 다 읽었나(rd) · 읽진 않았지만 집듣으로 끝까지 들었나(js) : 앱 기록 + 앱 이전 기록 */
+function seenMaps(){const rd=doneByMap(),js={},ad=(m,i,p)=>{(m[i]=m[i]||new Set()).add(p)};for(const e of vals(S.entries))if(e.status==='done'&&e.cat==='jip')ad(js,e.itemId,e.pid);const pid=psPid();if(pid&&P0)for(const b of vals(S.items)){const v=pastSeen(b);if(v===2)ad(rd,b.id,pid);else if(v===1)ad(js,b.id,pid)}for(const i in js)if(rd[i])for(const p of rd[i])js[i].delete(p);return{rd,js}}
 /* 비어 있는 칸만 채워요 (이미 적은 정보는 그대로) */
 function pastJ(it){if(!P0||!it||it.lang==='ko'||it.type!=='book')return -1;const t=pnt(it.title),c=P0.L.get(t);if(!c||t.length<4)return -1;const q=it.series?c.find(i=>pnt(pser(P0.j[i][2]))===pnt(it.series)):null;return q!=null?q:c[0]}
 const pSer=(it,s)=>{if(it.series||!s||/시리즈$|Honor Book|Classics|Puffin|문고/.test(s))return;const m=s.match(/^(.*?)\s*#\s*0*(\d+)$/);it.series=m?m[1]:s;if(m)it.seriesNo=m[2]};
